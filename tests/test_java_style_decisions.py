@@ -6,7 +6,6 @@ from repostyle.languages import java_code_tokens, java_declarations
 from repostyle.rules import (
     RS_ASSERTION_LIBRARY,
     RS_COGNITIVE_COMPLEXITY,
-    RS_DOC_VALUE_SIGNAL,
     RS_LOWERCASE_ENTRY_DESCRIPTION,
     RS_NONSTANDARD_DASH,
     RS_TERMINAL_PUNCTUATION,
@@ -199,10 +198,9 @@ class TestJavaReviewSignals:
         expected = 2 if body.startswith("try") else 3
         assert java_cognitive_complexity(code, method.body) == expected
 
-    def test_UndocumentedManyParameterMethod_IsSignaled(self) -> None:
+    def test_UndocumentedManyParameterTrivialMethod_IsQuiet(self) -> None:
         source = "class W {\n  void f(int a, int b, int c, int d) {}\n}\n"
-        violations = list(check_java_doc_value_signal(_PATH, source))
-        assert [v.rule for v in violations] == [RS_DOC_VALUE_SIGNAL]
+        assert list(check_java_doc_value_signal(_PATH, source)) == []
 
     @pytest.mark.parametrize(
         "member",

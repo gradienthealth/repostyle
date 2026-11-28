@@ -21,6 +21,11 @@ quote-style = "double"
 # D rules still enforce shape and content when a docstring exists. D203/D213
 # are mutually exclusive with D211/D212.
 #
+# D417 wants every parameter listed once an `Args:` section exists. Together
+# with RS031, which moves a parameter's caveat into `Args:`, it turns one real
+# caveat into an entry for every parameter, most of which only restate the
+# name. `Args:` lists the parameters that need words.
+#
 # TRY003 (raise-vanilla-args) flags a long literal message passed to an
 # exception. It is ignored because it fights the house preference for a
 # context-rich exception message that names what failed and with which values
@@ -38,6 +43,7 @@ ignore = [
     "D107",
     "D203",
     "D213",
+    "D417",
     "TRY003",
 ]
 # ANN401 bans typing.Any in a parameter or return annotation: an Any in a
