@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.40.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.39.0...repostyle-v0.40.0) (2026-11-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **NO-ISSUE:** drop the interrogate docstring-coverage gate ([#192](https://github.com/gradienthealth/repostyle/issues/192))
+
+### Features
+
+* **NO-ISSUE:** drop the interrogate docstring-coverage gate ([#192](https://github.com/gradienthealth/repostyle/issues/192)) ([83badcd](https://github.com/gradienthealth/repostyle/commit/83badcdd990b28e6daa7cfe8adbd8ab9048f4de7))
+
 ## [0.39.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.38.0...repostyle-v0.39.0) (2026-11-20)
 
 
