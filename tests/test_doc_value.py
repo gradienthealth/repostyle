@@ -24,9 +24,8 @@ class TestCheckDocValueSignal:
             "        if item:\n"
             "            if item.ok:\n"
             "                return item\n",
-            "def render(a, b, c, d):\n    return a\n",
         ],
-        ids=["complexity-floor", "param-floor"],
+        ids=["complexity-floor"],
     )
     def test_NonTrivialUndocumentedFunction_FlagsPresence(self, source: str) -> None:
         violations = _check(source)
@@ -36,6 +35,9 @@ class TestCheckDocValueSignal:
 
     def test_TrivialFunction_NoViolation(self) -> None:
         assert _check("def add(a, b):\n    return a + b\n") == []
+
+    def test_UndocumentedManyParameterTrivialFunction_NoViolation(self) -> None:
+        assert _check("def render(a, b, c, d):\n    return a\n") == []
 
     def test_DocumentedManyParameterFunctionWithoutArgs_NoViolation(self) -> None:
         source = (

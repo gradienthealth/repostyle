@@ -3,9 +3,6 @@
 from repostyle.rules._doc_value_analysis import (
     DOC_VALUE_COMPLEXITY_FLOOR as DOC_VALUE_COMPLEXITY_FLOOR,
 )
-from repostyle.rules._doc_value_analysis import (
-    DOC_VALUE_PARAM_FLOOR as DOC_VALUE_PARAM_FLOOR,
-)
 from repostyle.rules._doc_value_checks import (
     check_arg_described_in_prose as check_arg_described_in_prose,
 )

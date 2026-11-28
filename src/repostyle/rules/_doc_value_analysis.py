@@ -13,7 +13,6 @@ from repostyle.rules._docstring_entries import (
 )
 from repostyle.rules._function_contracts import (
     internal_has_positive_raise_verb,
-    internal_param_count,
     internal_raised_exception_types,
     internal_returns_multi_element_tuple,
     internal_split_docstring,
@@ -30,15 +29,13 @@ def internal_check_function(
 ) -> Iterator[Violation]:
     """Yields documentation faults for one function definition."""
     docstring = ast.get_docstring(node, clean=False)
-    params = internal_param_count(node)
     if docstring is None:
         score = score_block(node.body, 0)
-        if score >= DOC_VALUE_COMPLEXITY_FLOOR or params >= DOC_VALUE_PARAM_FLOOR:
-            plural = "" if params == 1 else "s"
+        if score >= DOC_VALUE_COMPLEXITY_FLOOR:
             yield internal_violation(
                 node,
                 RS_DOC_VALUE_SIGNAL,
-                f"function '{node.name}' is non-trivial (cognitive complexity {score}, {params} parameter{plural}) but has no docstring; document it",
+                f"function '{node.name}' has cognitive complexity {score} but no docstring; document it",
             )
         return
     if internal_returns_multi_element_tuple(node) and (
@@ -52,8 +49,6 @@ def internal_check_function(
 
 
 DOC_VALUE_COMPLEXITY_FLOOR = 5
-
-DOC_VALUE_PARAM_FLOOR = 4
 
 InternalRETURNS_SECTION_PATTERN = re.compile(
     "^[ \\t]*(Returns|Yields):\\s*$", re.MULTILINE

@@ -179,10 +179,12 @@ _RAISES_SECTION_PATTERN = re.compile("^[ \\t]*Raises:\\s*$", re.MULTILINE)
 def check_doc_value_signal(path: Path, source: str) -> Iterator[Violation]:
     """Warns when a non-trivial public function is under-documented.
 
-    A public function with no docstring earns a warning when it is complex or
-    many-argumented; a documented public function earns one when it returns a
-    multi-element `tuple` but has no `Returns:` section. Trivial, non-public,
-    test, and `@overload` definitions never fire.
+    A public function with no docstring earns a warning when its cognitive
+    complexity reaches the floor; a parameter count alone does not, since
+    well-named, typed parameters explain themselves. A documented public
+    function earns one when it returns a multi-element `tuple` but has no
+    `Returns:` section. Trivial, non-public, test, and `@overload` definitions
+    never fire.
     """
     for node in internal_public_functions(path, source):
         yield from internal_check_function(node)

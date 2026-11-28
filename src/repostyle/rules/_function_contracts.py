@@ -93,11 +93,6 @@ def internal_has_return_annotation(
     return not (isinstance(annotation, ast.Constant) and annotation.value is None)
 
 
-def internal_param_count(node: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
-    """Counts a function's parameters, excluding a leading `self`/`cls`."""
-    return len(internal_param_names(node))
-
-
 def internal_param_names(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
     """Lists a function's parameter names, excluding a leading `self`/`cls`."""
     args = node.args

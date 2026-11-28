@@ -141,7 +141,7 @@ name = "doc-value-signal"
 summary = "A non-trivial public function is under-documented (no docstring, or a tuple return with no `Returns:`)."
 rationale = "The rule fires only where a docstring earns its keep, so the fix is a real docstring, not boilerplate. State the function's own contract descriptively, in the third person; do not narrate its mechanics."
 examples = []
-signals = ["No docstring on a complex or many-argumented function: add a descriptive summary of its contract.", "A multi-element tuple return: add a `Returns:` section naming each element in order, which one summary line cannot."]
+signals = ["No docstring on a complex function: add a descriptive summary of its contract.", "A multi-element tuple return: add a `Returns:` section naming each element in order, which one summary line cannot."]
 reference = []
 
 [RS019]
