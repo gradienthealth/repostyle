@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.41.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.40.0...repostyle-v0.41.0) (2026-11-28)
+
+
+### Features
+
+* **NO-ISSUE:** ask for a docstring on complexity alone and let Args: list only the parameters that need words ([#194](https://github.com/gradienthealth/repostyle/issues/194)) ([093309d](https://github.com/gradienthealth/repostyle/commit/093309d0337b630667a2ba5540977c35a81aa3c5))
+
 ## [0.40.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.39.0...repostyle-v0.40.0) (2026-11-28)
 
 
