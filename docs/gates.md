@@ -38,7 +38,6 @@ repos:
       - id: repostyle-bandit
       - id: repostyle-vulture
       - id: repostyle-deptry
-      - id: repostyle-interrogate
       - id: repostyle-codespell
       - id: repostyle-shellcheck
       - id: repostyle-shfmt
@@ -49,16 +48,6 @@ One `rev` update moves the complete suite. Python tools read their own tables fr
 ```toml
 [tool.bandit]
 exclude_dirs = ["tests"]
-
-[tool.interrogate]
-fail-under = 30
-ignore-init-method = true
-ignore-init-module = true
-ignore-magic = true
-ignore-private = true
-ignore-semiprivate = true
-ignore-nested-functions = true
-exclude = ["tests"]
 
 [tool.vulture]
 paths = ["src", "vulture_whitelist.py"]
