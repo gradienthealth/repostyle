@@ -20,6 +20,7 @@ A docstring covers what *this* unit does: its inputs, outputs, behavior, edge ca
 - Change history ("previously this returned a list, now...") → cut it. That lives in the commit and the pull request.
 - A rejected alternative ("we considered a cache but...") → cut it. The docstring states the contract, not the design debate.
 - A project-wide invariant the `CLAUDE.md` already owns → cut it. Do not duplicate it per unit.
+- A docstring that only repeats the unit's name, signature, or types (an attribute documented as "The series.") → delete it. A unit those already explain needs no docstring; RS018 asks for one only where complexity warrants it.
 - A constraint that genuinely shaped this unit → keep it, restated from the unit's own perspective. Write "rejects timestamps before the epoch", not "because downstream BigQuery cannot store them".
 
 RS018 flags the presence and shape of under-documentation. Whether the prose is about the right subject is judgment.

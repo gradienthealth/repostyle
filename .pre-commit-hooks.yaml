@@ -38,15 +38,6 @@
   pass_filenames: false
   types: [python]
 
-- id: repostyle-interrogate
-  name: interrogate (via repostyle)
-  description: Docstring-coverage floor, reading [tool.interrogate] from the repo.
-  entry: interrogate --config=pyproject.toml
-  language: python
-  additional_dependencies: ["interrogate==1.7.0"]
-  pass_filenames: false
-  types: [python]
-
 - id: repostyle-codespell
   name: codespell (via repostyle)
   description: Spell-check, reading [tool.codespell] from the repo.
