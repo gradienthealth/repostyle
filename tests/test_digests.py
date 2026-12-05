@@ -51,6 +51,16 @@ class TestCheckFieldNameDigest:
                 5,
                 id="dunder-dict-into-hmac",
             ),
+            pytest.param(
+                "import hashlib\n"
+                "def fingerprint(settings):\n"
+                "    hasher = hashlib.sha256()\n"
+                "    for key, value in vars(settings).items():\n"
+                "        hasher.update(f'{key}={value}'.encode())\n"
+                "    return hasher.hexdigest()\n",
+                5,
+                id="for-items-into-update",
+            ),
         ],
     )
     def test_DigestOverAttributeNames_IsFlagged(self, source: str, line: int) -> None:
@@ -68,6 +78,21 @@ class TestCheckFieldNameDigest:
                 "    content = json.dumps([action, change.site_code])\n"
                 "    return hashlib.sha256(content.encode()).hexdigest()\n",
                 id="ordered-values",
+            ),
+            pytest.param(
+                "import dataclasses\n"
+                "import hashlib\n"
+                "import json\n"
+                "def digest(facts):\n"
+                "    values = list(dataclasses.asdict(facts).values())\n"
+                "    return hashlib.sha256(json.dumps(values).encode()).hexdigest()\n",
+                id="mapping-values",
+            ),
+            pytest.param(
+                "import hashlib\n"
+                "def digest(record):\n"
+                "    return hashlib.sha256(vars(record)['uid'].encode()).hexdigest()\n",
+                id="mapping-subscript",
             ),
             pytest.param(
                 "import dataclasses\n"

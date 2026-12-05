@@ -72,13 +72,10 @@ def _scope_violations(scope: ast.AST, imports: _Imports) -> Iterator[Violation]:
     own = tuple(_own_nodes(scope))
     keyed = _keyed_names(own, imports)
     hashers = {
-        target.id
-        for node in own
-        if isinstance(node, ast.Assign)
-        and isinstance(node.value, ast.Call)
-        and _is_digest_call(node.value, imports)
-        for target in node.targets
-        if isinstance(target, ast.Name)
+        name
+        for target, value in _assignments(own)
+        if isinstance(value, ast.Call) and _is_digest_call(value, imports)
+        for name in _bound_names(target)
     }
     for node in own:
         if not isinstance(node, ast.Call):
@@ -134,22 +131,21 @@ def _keyed_names(own: tuple[ast.AST, ...], imports: _Imports) -> dict[str, str]:
     """Maps each name holding an attribute-name mapping to that mapping.
 
     The search repeats until no assignment adds a name, so a chain of
-    assignments carries the mapping whatever order the statements run in.
+    assignments carries the mapping whatever order the statements run in. Every
+    name a tuple target or `for` target binds counts, so the key of
+    `for key, value in vars(x).items()` is followed.
     """
     assignments = [
-        (target, node.value)
-        for node in own
-        if isinstance(node, ast.Assign | ast.AnnAssign | ast.AugAssign)
-        and node.value is not None
-        for target in (node.targets if isinstance(node, ast.Assign) else [node.target])
+        (name, value)
+        for target, value in _assignments(own)
+        for name in _bound_names(target)
     ]
     keyed: dict[str, str] = {}
     changed = True
     while changed:
         changed = False
-        for target, value in assignments:
-            name = _base_name(target)
-            if name is None or name in keyed:
+        for name, value in assignments:
+            if name in keyed:
                 continue
             source = _keyed_source(value, imports, keyed)
             if source is not None:
@@ -158,11 +154,28 @@ def _keyed_names(own: tuple[ast.AST, ...], imports: _Imports) -> dict[str, str]:
     return keyed
 
 
-def _base_name(target: ast.expr) -> str | None:
-    """Returns the name an assignment target binds or updates in place."""
-    while isinstance(target, ast.Subscript):
-        target = target.value
-    return target.id if isinstance(target, ast.Name) else None
+def _assignments(own: tuple[ast.AST, ...]) -> Iterator[tuple[ast.expr, ast.expr]]:
+    """Yields each `(target, value)` pair an assignment or `for` loop binds."""
+    for node in own:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                yield target, node.value
+        elif isinstance(node, ast.AnnAssign | ast.AugAssign | ast.NamedExpr):
+            if node.value is not None:
+                yield node.target, node.value
+        elif isinstance(node, ast.For | ast.AsyncFor):
+            yield node.target, node.iter
+
+
+def _bound_names(target: ast.expr) -> Iterator[str]:
+    """Yields each name an assignment target binds or updates in place."""
+    if isinstance(target, ast.Tuple | ast.List):
+        for element in target.elts:
+            yield from _bound_names(element)
+    elif isinstance(target, ast.Starred | ast.Subscript):
+        yield from _bound_names(target.value)
+    elif isinstance(target, ast.Name):
+        yield target.id
 
 
 def _keyed_source(
@@ -170,9 +183,11 @@ def _keyed_source(
 ) -> str | None:
     """Returns the source text of an attribute-name mapping in `expression`.
 
-    A name assigned such a mapping resolves to the mapping it was assigned.
+    A name assigned such a mapping resolves to the mapping it was assigned. A
+    mapping read by subscript or through `.values()` gives up its keys, so it
+    does not count.
     """
-    for node in ast.walk(expression):
+    for node in _key_carriers(expression):
         if _is_field_map(node, imports):
             return ast.unparse(node)
         if isinstance(node, ast.Name) and node.id in keyed:
@@ -189,6 +204,22 @@ def _is_field_map(node: ast.AST, imports: _Imports) -> bool:
     if isinstance(node.func, ast.Name) and node.func.id == "vars":
         return len(node.args) == 1
     return _qualified(node.func, imports) == "dataclasses.asdict"
+
+
+def _key_carriers(expression: ast.AST) -> Iterator[ast.AST]:
+    """Yields the nodes of `expression` whose keys can reach its value."""
+    pending = [expression]
+    while pending:
+        node = pending.pop()
+        yield node
+        if isinstance(node, ast.Subscript):
+            pending.append(node.slice)
+        elif not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "values"
+        ):
+            pending.extend(ast.iter_child_nodes(node))
 
 
 def _own_nodes(scope: ast.AST) -> Iterator[ast.AST]:
