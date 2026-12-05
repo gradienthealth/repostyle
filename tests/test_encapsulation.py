@@ -84,8 +84,14 @@ class TestCheckPrivateImportInOptedInTests:
             ("src/myapp/core/engine.py", "from myapp.core._engine import run\n"),
             ("src/myapp/core/engine.py", "from myapp.core.engine import _QUERY\n"),
             ("myapp/core/engine.py", "import myapp.core._engine\n"),
+            ("helpers.py", "from helpers import _build\n"),
         ],
-        ids=["src_layout_private_module", "private_name", "flat_layout"],
+        ids=[
+            "src_layout_private_module",
+            "private_name",
+            "flat_layout",
+            "top_level_module",
+        ],
     )
     def test_OptedInTestReachingInternal_FlagsViolation(
         self, tmp_path: Path, package: str, source: str
@@ -113,6 +119,16 @@ class TestCheckPrivateImportInOptedInTests:
         _write_config(tmp_path, globs)
         _write(tmp_path, "src/myapp/core/engine.py", "")
         target = _write(tmp_path, "tests/integration/test_service.py", source)
+        assert list(check_private_import(target, source)) == []
+
+    def test_OptedInTestImportingPackageAboveConfig_NoViolation(
+        self, tmp_path: Path
+    ) -> None:
+        _write(tmp_path, "myapp/core/engine.py", "")
+        service = tmp_path / "services" / "foo"
+        _write_config(service, '["tests/*"]')
+        source = "from myapp.core._engine import run\n"
+        target = _write(service, "tests/test_service.py", source)
         assert list(check_private_import(target, source)) == []
 
     def test_OptedInTestImportingOwnPackageSupport_NoViolation(
@@ -148,6 +164,7 @@ def _write(tmp_path: Path, relative: str, source: str) -> Path:
 
 def _write_config(tmp_path: Path, globs: str) -> None:
     """Writes a `pyproject.toml` opting the given test globs into RS048."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
     (tmp_path / "pyproject.toml").write_text(
         f"[tool.repostyle]\nprivate-import-test-globs = {globs}\n", encoding="utf-8"
     )

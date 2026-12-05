@@ -62,7 +62,8 @@ def check_private_import(path: Path, source: str) -> Iterator[Violation]:
     if tree is None:
         return
     importer = _dotted_module(path)
-    is_first_party = opted_in or importer.split(".", 1)[0].__eq__
+    importer_top = importer.split(".", 1)[0]
+    is_first_party = opted_in or (lambda top: top == importer_top)
     for node in _walk_tree(tree):
         for dotted in _import_candidates(node, is_first_party):
             owner = _private_owner(dotted, is_first_party)
