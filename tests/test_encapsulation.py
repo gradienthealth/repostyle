@@ -106,8 +106,13 @@ class TestCheckPrivateImportInTests:
         violations = list(check_private_import(target, source))
         assert [v.rule for v in violations] == [RS_PRIVATE_IMPORT]
 
-    def test_TestMatchingConfiguredGlob_FlagsViolation(self, tmp_path: Path) -> None:
-        _write_config(tmp_path, '["tests/unit/*"]')
+    @pytest.mark.parametrize(
+        "globs", ['["tests/unit/*"]', "true"], ids=["matching_glob", "not_a_list"]
+    )
+    def test_TestUnderGlobSetting_FlagsViolation(
+        self, tmp_path: Path, globs: str
+    ) -> None:
+        _write_config(tmp_path, globs)
         _write(tmp_path, "src/myapp/core/engine.py", "")
         source = "from myapp.core._engine import run\n"
         target = _write(tmp_path, "tests/unit/test_service.py", source)

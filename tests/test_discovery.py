@@ -241,7 +241,7 @@ class TestGitignorePatterns:
                 ["sub/out/x.py", "src/x.py"],
             ),
             ("# a comment\n\n   \ngen/\n", ["gen/x.py"], ["src/x.py"]),
-            ("out/\n!out/keep\n", [], ["out/x.py", "out/keep/x.py"]),
+            ("out/\n!out/keep\ngen/\n", ["gen/x.py"], ["out/x.py", "out/keep/x.py"]),
             ("out/\n!keep\n", [], ["out/x.py"]),
             ("", [], ["out/x.py"]),
         ],

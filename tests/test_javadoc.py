@@ -60,6 +60,10 @@ class TestJavadocSegmentation:
             (RS_TERMINAL_PUNCTUATION, 5),
         ]
 
+    def test_HtmlTagsAroundTheSummary_AreStripped(self) -> None:
+        source = _javadoc("<p>Returns the count.</p>")
+        assert list(check_docstring_terminal_punctuation(_PATH, source)) == []
+
     def test_TagCaption_IsProseButCodeTagIsNot(self) -> None:
         source = _DOCUMENTED_METHOD.replace(
             "{@code items}", "{@code gcp_items}"

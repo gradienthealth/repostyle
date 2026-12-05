@@ -117,17 +117,16 @@ def _import_candidates(
 def _test_first_party(path: Path) -> Callable[[str], bool] | None:
     """Returns the first-party predicate for a checked test module, if any.
 
-    Every test module is checked unless `private-import-test-globs` is set, in
-    which case only the modules it matches are; an empty list checks none. A
-    checked test's first-party roots are the packages and modules importable
-    from its directory or any ancestor up to the config file's, or up to the
-    filesystem root without one, directly or under `src`.
+    Every test module is checked unless `private-import-test-globs` is set to a
+    list, in which case only the modules it matches are; an empty list checks
+    none. A checked test's first-party roots are the packages and modules
+    importable from its directory or any ancestor up to the config file's, or
+    up to the filesystem root without one, directly or under `src`.
     """
     config = find_config_file(path)
     table = _repostyle_table(config)
-    if _TEST_GLOBS_KEY in table and not _matches_config_glob(
-        path, config, table, _TEST_GLOBS_KEY
-    ):
+    is_scoped = isinstance(table.get(_TEST_GLOBS_KEY), list)
+    if is_scoped and not _matches_config_glob(path, config, table, _TEST_GLOBS_KEY):
         return None
     directory = path.resolve().parent
     stop = config.resolve().parent if config else Path(directory.anchor)
