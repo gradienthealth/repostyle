@@ -592,6 +592,14 @@ examples = [{ bad = "# ingest_command.py\nsettings = ProductSettings(name_cleani
 signals = []
 reference = []
 
+[RS075]
+name = "duplicate-type-name"
+summary = "A public class or type alias name is defined in only one non-test module of a package."
+rationale = "Two definitions of one name drift apart as each gains members the other lacks, and an import can pick the wrong one. A reader seeing the name cannot tell which definition it means without reading the import. Keep one definition and import it everywhere, or, when the two mean different things, rename one so each name says which. The rule compares top-level classes, `type` statements, and `TypeAlias` annotations whose names have no leading underscore. A name used only inside its module takes the underscore. A scope is the top-level package; a repository whose subpackages ship independently lists them in `type-name-scopes`. A class that subclasses a base of its own name, such as a gRPC servicer over its generated stub, does not count, and test modules are skipped."
+examples = [{ bad = "# progress.py\ntype Clock = Callable[[], datetime]\n\n# geocode_cache.py\ntype Clock = Callable[[], datetime]", good = "# clock.py\ntype Clock = Callable[[], datetime]\n\n# progress.py and geocode_cache.py\nfrom pkg.clock import Clock", note = "When two classes share a name but mean different things, such as a domain `SplitKey` and the table row an HTML page renders from it, rename one: `SplitKeyRow`." }]
+signals = []
+reference = []
+
 [RS076]
 name = "field-name-digest"
 summary = "A digest is taken over an ordered list of values, not over `dataclasses.asdict`, `vars`, or `__dict__`."

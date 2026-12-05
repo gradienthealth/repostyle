@@ -27,6 +27,7 @@ from repostyle.rules._violation import (
     RS_DOCSTRING_SECTION_ORDER,
     RS_DOUBLE_SPACE_AFTER_PERIOD,
     RS_DUPLICATE_DOCSTRING_SECTION,
+    RS_DUPLICATE_TYPE_NAME,
     RS_ELEMENT_ORDER,
     RS_EMPTY_CATCH_REASON,
     RS_EXCESSIVE_MOCKING,
@@ -78,6 +79,7 @@ from repostyle.rules.plumbing import (
 from repostyle.rules.testing_reuse import (
     check_shared_test_helper,
 )
+from repostyle.rules.type_names import check_duplicate_type_name
 from repostyle.rules.visibility import check_should_be_private
 
 # The single-file check contract every RULES entry holds: a `(path, source)`
@@ -112,6 +114,7 @@ PACKAGE_RULES: dict[str, tuple[PackageCheck, ...]] = {
     RS_SHARED_TEST_HELPER: (check_shared_test_helper,),
     RS_FORWARDED_COLLABORATOR: (check_forwarded_collaborator,),
     RS_PARALLEL_CONSTRUCTION: (check_parallel_construction,),
+    RS_DUPLICATE_TYPE_NAME: (check_duplicate_type_name,),
 }
 
 
@@ -131,6 +134,7 @@ RULE_SEVERITY: dict[str, Severity] = {
     RS_SOURCE_MODULE_SIZE: Severity.WARNING,
     RS_FORWARDED_COLLABORATOR: Severity.WARNING,
     RS_PARALLEL_CONSTRUCTION: Severity.WARNING,
+    RS_DUPLICATE_TYPE_NAME: Severity.WARNING,
     RS_DOC_VALUE_SIGNAL: Severity.WARNING,
     RS_ELEMENT_ORDER: Severity.WARNING,
     RS_SUMMARY_COMMENT_AS_DOCSTRING: Severity.WARNING,
