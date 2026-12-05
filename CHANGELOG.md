@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.42.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.41.0...repostyle-v0.42.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **NO-ISSUE:** check private imports in tests by default ([#201](https://github.com/gradienthealth/repostyle/issues/201))
+* **NO-ISSUE:** honor __all__ only on public modules in RS029, check constants, and flag test-only names (RS077) ([#200](https://github.com/gradienthealth/repostyle/issues/200))
+* **NO-ISSUE:** flag a public type name defined in two modules of a package ([#199](https://github.com/gradienthealth/repostyle/issues/199))
+
+### Features
+
+* **NO-ISSUE:** check private imports in tests by default ([#201](https://github.com/gradienthealth/repostyle/issues/201)) ([c732b94](https://github.com/gradienthealth/repostyle/commit/c732b94950910030401a3424b5cab62a0c582264))
+* **NO-ISSUE:** flag a digest taken over dataclasses.asdict, vars, or __dict__ (RS076) ([#196](https://github.com/gradienthealth/repostyle/issues/196)) ([f51d640](https://github.com/gradienthealth/repostyle/commit/f51d6405b09351094f519ed7863ff75ea2c2a2fe))
+* **NO-ISSUE:** flag a public type name defined in two modules of a package ([#199](https://github.com/gradienthealth/repostyle/issues/199)) ([cc6faa1](https://github.com/gradienthealth/repostyle/commit/cc6faa19ea1140eba130a50a292420410c7c4913))
+* **NO-ISSUE:** honor __all__ only on public modules in RS029, check constants, and flag test-only names (RS077) ([#200](https://github.com/gradienthealth/repostyle/issues/200)) ([749ae45](https://github.com/gradienthealth/repostyle/commit/749ae45f5af7e8a92c74bd9d8baf75050069dd33))
+* **NO-ISSUE:** let a repository hold its tests to RS048's private-import boundary ([#197](https://github.com/gradienthealth/repostyle/issues/197)) ([47480ef](https://github.com/gradienthealth/repostyle/commit/47480effc22f4c0da87a4ad4579a8b4c7c5d659e))
+
 ## [0.41.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.40.0...repostyle-v0.41.0) (2026-11-28)
 
 
