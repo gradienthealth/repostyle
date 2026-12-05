@@ -18,18 +18,21 @@ class SignatureFacts:
     """What one module's top-level definitions show callers."""
 
     refs: dict[str, set[str]] = field(default_factory=dict)
-    """Each top-level definition mapped to the names its signature mentions."""
+    """Each top-level name mapped to the names its signatures mention.
+
+    The signatures of every definition of a name are merged, so the stubs of an
+    `@overload` count.
+    """
     exceptions: set[str] = field(default_factory=set)
     """Top-level classes that derive from an exception type."""
 
 
 def signature_facts(tree: ast.Module) -> SignatureFacts:
     """Collects the signature references and exception classes of a module."""
-    refs = {
-        node.name: _definition_refs(node)
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)
-    }
+    refs: dict[str, set[str]] = {}
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            refs.setdefault(node.name, set()).update(_definition_refs(node))
     return SignatureFacts(refs=refs, exceptions=_exception_classes(tree))
 
 

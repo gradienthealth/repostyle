@@ -162,8 +162,12 @@ class TestCheckShouldBePrivate:
             "class Item:\n    pass\n\n\nclass Batch:\n"
             "    def first(self) -> Item:\n        return Item()\n\n\n"
             "def run() -> Batch:\n    return Batch()\n",
+            "from typing import overload\n\n\nclass Item:\n    pass\n\n\n"
+            "@overload\ndef run(x: int) -> Item: ...\n\n\n"
+            "@overload\ndef run(x: str) -> None: ...\n\n\n"
+            "def run(x):\n    return Item()\n",
         ],
-        ids=["return", "string", "field", "constructor", "method"],
+        ids=["return", "string", "field", "constructor", "method", "overload"],
     )
     def test_TypeInPublicSignature_NoViolation(
         self, tmp_path: Path, source: str
@@ -206,8 +210,11 @@ class TestCheckShouldBePrivate:
             "\n\ndef _check():\n    raise Stale\n",
             "import errors\n\n\nclass StaleError(errors.BaseError):\n    pass\n"
             "\n\ndef _check():\n    raise StaleError\n",
+            "class Detail:\n    pass\n\n\nclass StaleError(ValueError):\n"
+            "    def __init__(self, detail: Detail):\n        pass\n\n\n"
+            "def _check():\n    raise StaleError(Detail())\n",
         ],
-        ids=["builtin-base", "local-base", "imported-base"],
+        ids=["builtin-base", "local-base", "imported-base", "argument-type"],
     )
     def test_ExceptionClass_NoViolation(self, tmp_path: Path, source: str) -> None:
         files = _pkg(tmp_path, {"mod.py": source})

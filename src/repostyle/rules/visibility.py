@@ -52,9 +52,9 @@ def check_should_be_private(
     is an exception class, which propagates out of the module and shows in
     tracebacks, `except` clauses, and logged error types; and a type that a
     public definition's signature mentions, since callers receive and pass its
-    instances. A definition is public when another module references it or it
-    is on the declared surface, and a type a public signature mentions extends
-    the surface with its own signature in turn.
+    instances. A definition is public when another module references it, it is
+    on the declared surface, or it is an exception class, and a type a public
+    signature mentions extends the surface with its own signature in turn.
     """
     package = build_index(files)
     if package is None:
@@ -68,7 +68,8 @@ def check_should_be_private(
             if package.referencing.get(name, own) == own
         }
         public = {name for name, _, _, _ in module.public_defs} - local
-        escaping = _signature_closure(public, module) | module.signature.exceptions
+        public |= module.signature.exceptions
+        escaping = _signature_closure(public, module)
         for name, line, col, _ in candidates:
             if name not in local or name not in module.name_loads or name in escaping:
                 continue
