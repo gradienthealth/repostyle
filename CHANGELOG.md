@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.42.1](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.42.0...repostyle-v0.42.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **NO-ISSUE:** flag from-imports of banned modules in RS017 ([#202](https://github.com/gradienthealth/repostyle/issues/202)) ([317e0c4](https://github.com/gradienthealth/repostyle/commit/317e0c44b1ff6ba5d015a994c1f7b7a0d9ef830b))
+
 ## [0.42.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.41.0...repostyle-v0.42.0) (2026-12-05)
 
 
