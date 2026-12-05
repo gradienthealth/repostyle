@@ -47,16 +47,30 @@ def check_should_be_private(
     tests included, and absent from the declared public surface. A name used
     nowhere is dead code, not an internal-only name, and is left to a different
     tool.
+
+    A name that reaches callers without being named by them is public too. That
+    is an exception class, which propagates out of the module and shows in
+    tracebacks, `except` clauses, and logged error types; and a type that a
+    public definition's signature mentions, since callers receive and pass its
+    instances. A definition is public when another module references it or it
+    is on the declared surface, and a type a public signature mentions extends
+    the surface with its own signature in turn.
     """
     package = build_index(files)
     if package is None:
         return
     for module in package.modules:
         own = {module.path}
-        for name, line, col, _ in package.candidates(module):
-            if name not in module.name_loads:
-                continue
-            if (paths := package.referencing.get(name)) is not None and paths != own:
+        candidates = list(package.candidates(module))
+        local = {
+            name
+            for name, _, _, _ in candidates
+            if package.referencing.get(name, own) == own
+        }
+        public = {name for name, _, _, _ in module.public_defs} - local
+        escaping = _signature_closure(public, module) | module.signature.exceptions
+        for name, line, col, _ in candidates:
+            if name not in local or name not in module.name_loads or name in escaping:
                 continue
             yield (
                 module.path,
@@ -123,3 +137,14 @@ def _production_imports(modules: Sequence[ModuleFacts]) -> set[tuple[str, ...]]:
         if not _is_test_file(module.path):
             imported |= module.imported_modules | module.star_imports
     return imported
+
+
+def _signature_closure(public: set[str], module: ModuleFacts) -> set[str]:
+    """Returns `public` and every name its signatures reach, transitively."""
+    reached = set(public)
+    pending = list(public)
+    while pending:
+        for name in module.signature.refs.get(pending.pop(), set()) - reached:
+            reached.add(name)
+            pending.append(name)
+    return reached
