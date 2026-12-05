@@ -9,6 +9,12 @@ This is the enforcement dual of the `should-be-private` rule (RS029): that rule
 asks a package to hide what only it uses, this one asks other code to respect
 the hiding.
 
+A test module is exempt by default, since many repositories test private
+helpers directly. A repository that holds its tests to the same boundary lists
+them under `private-import-test-globs`; a test module that matches is checked,
+and because a test usually sits outside the package it imports, any package
+importable from an enclosing directory counts as first-party there.
+
 The rule scopes to imports that stay within one distribution -- the target and
 the importer share a top-level package -- so it polices a repo's own layering
 without flagging a reach into an installed third-party dependency, whose
@@ -21,10 +27,18 @@ documented `__init__` surface.
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from functools import lru_cache
 from pathlib import Path
 
-from repostyle._shared import _is_test_file, _parse_python, _walk_tree
+from repostyle._shared import (
+    _is_test_file,
+    _matches_config_glob,
+    _parse_python,
+    _repostyle_table,
+    _walk_tree,
+    find_config_file,
+)
 from repostyle.rules._violation import RS_PRIVATE_IMPORT, Violation
 
 
@@ -35,20 +49,23 @@ def check_private_import(path: Path, source: str) -> Iterator[Violation]:
     belongs to a package the importing file does not live inside, since that
     member is internal to its own package and reachable only through the public
     surface that package re-exports. An import that stays within the owning
-    package, one crossing into a third-party distribution, and one in a test
-    module -- where reaching a unit under test's internals is expected -- are
-    all left alone.
+    package and one crossing into a third-party distribution are left alone. A
+    test module is left alone unless it matches `private-import-test-globs`; a
+    matching one is checked against every package importable from its enclosing
+    directories up to the config file, not only its own top-level package.
     """
-    if _is_test_file(path):
+    is_test = _is_test_file(path)
+    opted_in = _first_party_test(path) if is_test else None
+    if is_test and opted_in is None:
         return
     tree = _parse_python(path, source)
     if tree is None:
         return
     importer = _dotted_module(path)
-    importer_top = importer.split(".", 1)[0]
+    is_first_party = opted_in or importer.split(".", 1)[0].__eq__
     for node in _walk_tree(tree):
-        for dotted in _import_candidates(node, importer_top):
-            owner = _private_owner(dotted, importer_top)
+        for dotted in _import_candidates(node, is_first_party):
+            owner = _private_owner(dotted, is_first_party)
             if owner is not None and not _is_inside(importer, owner):
                 yield _violation(node, dotted, owner)
 
@@ -76,7 +93,25 @@ def _dotted_module(path: Path) -> str:
     return ".".join(parts)
 
 
-def _import_candidates(node: ast.AST, importer_top: str) -> list[str]:
+def _first_party_test(path: Path) -> Callable[[str], bool] | None:
+    """Returns the first-party predicate for an opted-in test module, if any.
+
+    A test module is opted in when it matches `private-import-test-globs`. Its
+    first-party roots are the packages and modules importable from its
+    directory or any ancestor up to the config file's, directly or under `src`.
+    """
+    config = find_config_file(path)
+    if config is None or not _matches_config_glob(
+        path, config, _repostyle_table(config), "private-import-test-globs"
+    ):
+        return None
+    directory, stop = path.resolve().parent, config.resolve().parent
+    return lambda top: _importable_from(top, directory, stop)
+
+
+def _import_candidates(
+    node: ast.AST, is_first_party: Callable[[str], bool]
+) -> list[str]:
     """Returns the dotted import targets a statement should be tested against.
 
     A private module is reported once for the whole statement; a public module
@@ -86,10 +121,26 @@ def _import_candidates(node: ast.AST, importer_top: str) -> list[str]:
     if isinstance(node, ast.Import):
         return [alias.name for alias in node.names]
     if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-        if _private_owner(node.module, importer_top) is not None:
+        if _private_owner(node.module, is_first_party) is not None:
             return [node.module]
         return [f"{node.module}.{alias.name}" for alias in node.names]
     return []
+
+
+@lru_cache(maxsize=1024)
+def _importable_from(top: str, directory: Path, stop: Path) -> bool:
+    """Reports whether `top` is importable from `directory` or an ancestor.
+
+    Looks in `directory` and each ancestor through `stop`, directly and under a
+    `src` folder, for a `top` package with an `__init__.py` or a `top.py`.
+    """
+    for candidate in (directory, *directory.parents):
+        for base in (candidate, candidate / "src"):
+            if (base / top / "__init__.py").is_file() or (base / f"{top}.py").is_file():
+                return True
+        if candidate == stop:
+            return False
+    return False
 
 
 def _is_inside(importer: str, owner: str) -> bool:
@@ -97,7 +148,7 @@ def _is_inside(importer: str, owner: str) -> bool:
     return importer == owner or importer.startswith(f"{owner}.")
 
 
-def _private_owner(dotted: str, importer_top: str) -> str | None:
+def _private_owner(dotted: str, is_first_party: Callable[[str], bool]) -> str | None:
     """Returns the package a first-party dotted path is internal to, if any.
 
     The owner is the dotted prefix before the shallowest single-underscore
@@ -106,7 +157,7 @@ def _private_owner(dotted: str, importer_top: str) -> str | None:
     whose private component is itself the top-level package all return `None`.
     """
     components = dotted.split(".")
-    if components[0] != importer_top:
+    if not is_first_party(components[0]):
         return None
     for index, component in enumerate(components):
         if component.startswith("_") and not component.startswith("__"):
