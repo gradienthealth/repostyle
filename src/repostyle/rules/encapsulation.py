@@ -9,11 +9,11 @@ This is the enforcement dual of the `should-be-private` rule (RS029): that rule
 asks a package to hide what only it uses, this one asks other code to respect
 the hiding.
 
-A test module is exempt by default, since many repositories test private
-helpers directly. A repository that holds its tests to the same boundary lists
-them under `private-import-test-globs`; a test module that matches is checked,
-and because a test usually sits outside the package it imports, any package
-importable from an enclosing directory counts as first-party there.
+Test modules are held to the same boundary, so a test exercises the public
+surface production code uses. Because a test usually sits outside the package
+it imports, any package importable from an enclosing directory counts as
+first-party there. A repository that sets `private-import-test-globs` checks
+only the test modules it matches, and `[]` exempts every test module.
 
 The rule scopes to imports that stay within one distribution -- the target and
 the importer share a top-level package -- so it polices a repo's own layering
@@ -41,6 +41,8 @@ from repostyle._shared import (
 )
 from repostyle.rules._violation import RS_PRIVATE_IMPORT, Violation
 
+_TEST_GLOBS_KEY = "private-import-test-globs"
+
 
 def check_private_import(path: Path, source: str) -> Iterator[Violation]:
     """Flags a first-party import that reaches a package's private internals.
@@ -50,20 +52,20 @@ def check_private_import(path: Path, source: str) -> Iterator[Violation]:
     member is internal to its own package and reachable only through the public
     surface that package re-exports. An import that stays within the owning
     package and one crossing into a third-party distribution are left alone. A
-    test module is left alone unless it matches `private-import-test-globs`; a
-    matching one is checked against every package importable from its enclosing
-    directories up to the config file, not only its own top-level package.
+    test module is checked against every package importable from its enclosing
+    directories up to the config file, not only its own top-level package,
+    unless `private-import-test-globs` is set and does not match it.
     """
     is_test = _is_test_file(path)
-    opted_in = _first_party_test(path) if is_test else None
-    if is_test and opted_in is None:
+    test_first_party = _test_first_party(path) if is_test else None
+    if is_test and test_first_party is None:
         return
     tree = _parse_python(path, source)
     if tree is None:
         return
     importer = _dotted_module(path)
     importer_top = importer.split(".", 1)[0]
-    is_first_party = opted_in or (lambda top: top == importer_top)
+    is_first_party = test_first_party or (lambda top: top == importer_top)
     for node in _walk_tree(tree):
         for dotted in _import_candidates(node, is_first_party):
             owner = _private_owner(dotted, is_first_party)
@@ -94,22 +96,6 @@ def _dotted_module(path: Path) -> str:
     return ".".join(parts)
 
 
-def _first_party_test(path: Path) -> Callable[[str], bool] | None:
-    """Returns the first-party predicate for an opted-in test module, if any.
-
-    A test module is opted in when it matches `private-import-test-globs`. Its
-    first-party roots are the packages and modules importable from its
-    directory or any ancestor up to the config file's, directly or under `src`.
-    """
-    config = find_config_file(path)
-    if config is None or not _matches_config_glob(
-        path, config, _repostyle_table(config), "private-import-test-globs"
-    ):
-        return None
-    directory, stop = path.resolve().parent, config.resolve().parent
-    return lambda top: _importable_from(top, directory, stop)
-
-
 def _import_candidates(
     node: ast.AST, is_first_party: Callable[[str], bool]
 ) -> list[str]:
@@ -126,6 +112,26 @@ def _import_candidates(
             return [node.module]
         return [f"{node.module}.{alias.name}" for alias in node.names]
     return []
+
+
+def _test_first_party(path: Path) -> Callable[[str], bool] | None:
+    """Returns the first-party predicate for a checked test module, if any.
+
+    Every test module is checked unless `private-import-test-globs` is set, in
+    which case only the modules it matches are; an empty list checks none. A
+    checked test's first-party roots are the packages and modules importable
+    from its directory or any ancestor up to the config file's, or up to the
+    filesystem root without one, directly or under `src`.
+    """
+    config = find_config_file(path)
+    table = _repostyle_table(config)
+    if _TEST_GLOBS_KEY in table and not _matches_config_glob(
+        path, config, table, _TEST_GLOBS_KEY
+    ):
+        return None
+    directory = path.resolve().parent
+    stop = config.resolve().parent if config else Path(directory.anchor)
+    return lambda top: _importable_from(top, directory, stop)
 
 
 @lru_cache(maxsize=1024)

@@ -2,18 +2,17 @@ from pathlib import Path
 
 import pytest
 
-from repostyle._shared import (
-    _gitignore_prunes_dir,
-    _GitignoreRules,
-    _parse_gitignore,
-)
 from repostyle.rules import (
     RS_SHOULD_BE_PRIVATE,
 )
 from repostyle.runner import (
-    _package_files,
     expand_paths,
     lint_package,
+)
+
+_HELPER_MODULE = (
+    '__all__ = ["run"]\n\n\ndef helper():\n    return 1\n\n\n'
+    "def run():\n    return helper()\n"
 )
 
 _UNDERWRAPPED_DOCSTRING = 'def f():\n    """Summary.\n\n    aaa\n    bbb\n    """\n'
@@ -147,53 +146,19 @@ class TestLintPackage:
         counts and the name is left public.
         """
         _write_exclude_config(tmp_path, '["_grpc/*.py"]')
-        target = tmp_path / "app.py"
-        target.write_text(
-            '__all__ = ["run"]\n\n\ndef helper():\n    return 1\n\n\n'
-            "def run():\n    return helper()\n",
-            encoding="utf-8",
-        )
-        generated = tmp_path / "_grpc"
-        generated.mkdir()
-        (generated / "stub.py").write_text(
-            "def go():\n    return helper()\n", encoding="utf-8"
-        )
-        findings = lint_package([target], {RS_SHOULD_BE_PRIVATE}, root_paths=[tmp_path])
-        assert findings == {}
+        assert not _is_helper_flagged(tmp_path, "_grpc/stub.py")
 
 
 class TestPackageWalkPruning:
-    """The whole-package index prunes vendored trees but not excluded files.
-
-    Reading and tokenizing every file under a working-tree virtualenv was what
-    made a run go CPU-bound for minutes in a venv-heavy repo, so a `venv`
-    subtree must never be descended. An `exclude` glob, by contrast, silences a
-    file's findings without removing it from the cross-module index, so RS029
-    still counts a reference from excluded generated code.
-    """
-
     def test_VenvDirectory_PrunedFromPackageIndex(self, tmp_path: Path) -> None:
-        """A working-tree `venv/` is pruned by the structural skip alone."""
-        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
-        vendored = tmp_path / "venv" / "lib"
-        vendored.mkdir(parents=True)
-        (vendored / "dep.py").write_text("x = 1\n", encoding="utf-8")
-        (tmp_path / "app.py").write_text("y = 2\n", encoding="utf-8")
-        read = {path.resolve() for path, _ in _package_files(tmp_path)}
-        assert read == {(tmp_path / "app.py").resolve()}
+        """A working-tree `venv/` is pruned by the structural skip alone.
 
-    def test_ExcludedFile_StillReadIntoPackageIndex(self, tmp_path: Path) -> None:
-        """An `exclude` glob keeps a file in the package index (RS029)."""
-        _write_exclude_config(tmp_path, '["_grpc/*.py"]')
-        generated = tmp_path / "_grpc"
-        generated.mkdir()
-        (generated / "stub.py").write_text("x = 1\n", encoding="utf-8")
-        (tmp_path / "app.py").write_text("y = 2\n", encoding="utf-8")
-        read = {path.resolve() for path, _ in _package_files(tmp_path)}
-        assert read == {
-            (tmp_path / "app.py").resolve(),
-            (generated / "stub.py").resolve(),
-        }
+        Reading and tokenizing every file under a working-tree virtualenv was
+        what made a run go CPU-bound for minutes in a venv-heavy repo, so a
+        `venv` subtree must never be descended.
+        """
+        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
+        assert _is_helper_flagged(tmp_path, "venv/lib/dep.py")
 
 
 class TestNestedCheckoutPruning:
@@ -206,26 +171,11 @@ class TestNestedCheckoutPruning:
     repo and stays in the index.
     """
 
-    def test_LinkedWorktree_PrunedFromPackageIndex(self, tmp_path: Path) -> None:
-        """A worktree's `.git` file marks the tree as a separate checkout."""
-        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
-        worktree = tmp_path / ".claude" / "worktrees" / "wt"
-        worktree.mkdir(parents=True)
-        (worktree / ".git").write_text("gitdir: /elsewhere\n", encoding="utf-8")
-        (worktree / "copy.py").write_text("x = 1\n", encoding="utf-8")
-        (tmp_path / "app.py").write_text("y = 2\n", encoding="utf-8")
-        read = {path.resolve() for path, _ in _package_files(tmp_path)}
-        assert read == {(tmp_path / "app.py").resolve()}
-
     def test_ClonedRepository_PrunedFromPackageIndex(self, tmp_path: Path) -> None:
-        """A clone's `.git` directory marks the tree the same way."""
+        """A clone's `.git` directory marks the tree as a separate checkout."""
         (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
-        clone = tmp_path / "vendor" / "dep"
-        (clone / ".git").mkdir(parents=True)
-        (clone / "dep.py").write_text("x = 1\n", encoding="utf-8")
-        (tmp_path / "app.py").write_text("y = 2\n", encoding="utf-8")
-        read = {path.resolve() for path, _ in _package_files(tmp_path)}
-        assert read == {(tmp_path / "app.py").resolve()}
+        (tmp_path / "vendor" / "dep" / ".git").mkdir(parents=True)
+        assert _is_helper_flagged(tmp_path, "vendor/dep/dep.py")
 
     def test_NestedCheckout_DroppedFromDirectoryExpansion(self, tmp_path: Path) -> None:
         """The same prune applies when a directory argument is expanded."""
@@ -247,21 +197,13 @@ class TestNestedCheckoutPruning:
         subproject = tmp_path / "packages" / "sub"
         subproject.mkdir(parents=True)
         (subproject / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
-        (subproject / "mod.py").write_text("x = 1\n", encoding="utf-8")
-        (tmp_path / "app.py").write_text("y = 2\n", encoding="utf-8")
-        read = {path.resolve() for path, _ in _package_files(tmp_path)}
-        assert read == {
-            (tmp_path / "app.py").resolve(),
-            (subproject / "mod.py").resolve(),
-        }
+        assert not _is_helper_flagged(tmp_path, "packages/sub/mod.py")
 
     def test_WalkRoot_NeverPrunedByItsOwnGit(self, tmp_path: Path) -> None:
         """A run from inside a checkout walks it, since only children prune."""
         (tmp_path / ".git").write_text("gitdir: /elsewhere\n", encoding="utf-8")
         (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
-        (tmp_path / "app.py").write_text("y = 2\n", encoding="utf-8")
-        read = {path.resolve() for path, _ in _package_files(tmp_path)}
-        assert read == {(tmp_path / "app.py").resolve()}
+        assert _is_helper_flagged(tmp_path)
 
     def test_WorktreeCopyOfAModule_NoLongerMasksTheFinding(
         self, tmp_path: Path
@@ -287,74 +229,41 @@ class TestNestedCheckoutPruning:
         assert [v.line for v in findings[target.resolve()]] == [4]
 
 
-class TestParseGitignore:
-    """Parsing a repo's `.gitignore` into repostyle's pruning rules."""
+class TestGitignorePatterns:
+    """Which directories a `.gitignore` prunes from the walk when respected."""
 
-    def test_DirectoryPatterns_SplitIntoAnchoredAndBare(self, tmp_path: Path) -> None:
-        gitignore = tmp_path / ".gitignore"
-        gitignore.write_text(
-            "/build\nvenv/\nsrc/generated\nnode_modules\n", encoding="utf-8"
-        )
-        assert _parse_gitignore(gitignore) == _GitignoreRules(
-            anchored=("build", "src/generated"),
-            bare=("venv", "node_modules"),
-            negated_prefixes=(),
-            is_disabled=False,
-        )
-
-    def test_BlankAndCommentLines_AreIgnored(self, tmp_path: Path) -> None:
-        gitignore = tmp_path / ".gitignore"
-        gitignore.write_text("# a comment\n\n   \nvenv/\n", encoding="utf-8")
-        assert _parse_gitignore(gitignore).bare == ("venv",)
-
-    def test_AnchoredNegation_RecordsGuardedPrefix(self, tmp_path: Path) -> None:
-        gitignore = tmp_path / ".gitignore"
-        gitignore.write_text("build/\n!build/keep\n", encoding="utf-8")
-        rules = _parse_gitignore(gitignore)
-        assert rules.negated_prefixes == ("build/keep",)
-        assert not rules.is_disabled
-
-    def test_UnanchoredNegation_DisablesPruning(self, tmp_path: Path) -> None:
-        gitignore = tmp_path / ".gitignore"
-        gitignore.write_text("build/\n!keep\n", encoding="utf-8")
-        assert _parse_gitignore(gitignore).is_disabled
-
-    def test_AbsentFile_ParsesToEmptyRules(self, tmp_path: Path) -> None:
-        empty = _GitignoreRules((), (), (), is_disabled=False)
-        assert _parse_gitignore(None) == empty
-        assert _parse_gitignore(tmp_path / "absent") == empty
-
-
-class TestGitignorePrunesDir:
-    """Matching a directory against the parsed `.gitignore` rules."""
-
-    def test_BareName_PrunesAtAnyDepth(self, tmp_path: Path) -> None:
-        pyproject = tmp_path / "pyproject.toml"
-        rules = _GitignoreRules((), ("venv",), (), is_disabled=False)
-        assert _gitignore_prunes_dir(tmp_path / "venv", pyproject, rules)
-        assert _gitignore_prunes_dir(tmp_path / "src" / "venv", pyproject, rules)
-        assert not _gitignore_prunes_dir(tmp_path / "src", pyproject, rules)
-
-    def test_AnchoredName_PrunesOnlyAtRoot(self, tmp_path: Path) -> None:
-        pyproject = tmp_path / "pyproject.toml"
-        rules = _GitignoreRules(("build",), (), (), is_disabled=False)
-        assert _gitignore_prunes_dir(tmp_path / "build", pyproject, rules)
-        assert not _gitignore_prunes_dir(tmp_path / "sub" / "build", pyproject, rules)
-
-    def test_NegatedSubtree_SparesEnclosingDirectory(self, tmp_path: Path) -> None:
-        pyproject = tmp_path / "pyproject.toml"
-        rules = _GitignoreRules((), ("build",), ("build/keep",), is_disabled=False)
-        assert not _gitignore_prunes_dir(tmp_path / "build", pyproject, rules)
-
-    def test_Disabled_PrunesNothing(self, tmp_path: Path) -> None:
-        pyproject = tmp_path / "pyproject.toml"
-        rules = _GitignoreRules((), ("venv",), (), is_disabled=True)
-        assert not _gitignore_prunes_dir(tmp_path / "venv", pyproject, rules)
-
-    def test_NoPatterns_PrunesNothing(self, tmp_path: Path) -> None:
-        pyproject = tmp_path / "pyproject.toml"
-        rules = _GitignoreRules((), (), (), is_disabled=False)
-        assert not _gitignore_prunes_dir(tmp_path / "venv", pyproject, rules)
+    @pytest.mark.parametrize(
+        ("gitignore", "pruned", "kept"),
+        [
+            (
+                "/out\ngen/\nsrc/generated\n",
+                ["out/x.py", "gen/x.py", "src/gen/x.py", "src/generated/x.py"],
+                ["sub/out/x.py", "src/x.py"],
+            ),
+            ("# a comment\n\n   \ngen/\n", ["gen/x.py"], ["src/x.py"]),
+            ("out/\n!out/keep\n", [], ["out/x.py", "out/keep/x.py"]),
+            ("out/\n!keep\n", [], ["out/x.py"]),
+            ("", [], ["out/x.py"]),
+        ],
+        ids=[
+            "anchored_and_bare",
+            "comments_and_blanks",
+            "negated_subtree_spares_parent",
+            "unanchored_negation_disables",
+            "empty",
+        ],
+    )
+    def test_GitignoreLine_PrunesMatchingDirectories(
+        self, tmp_path: Path, gitignore: str, pruned: list[str], kept: list[str]
+    ) -> None:
+        _write_gitignore_repo(tmp_path, should_respect=True, gitignore=gitignore)
+        for relative in [*pruned, *kept]:
+            target = tmp_path / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("x = 1\n", encoding="utf-8")
+        expanded = expand_paths([tmp_path])
+        assert {tmp_path / relative for relative in pruned}.isdisjoint(expanded)
+        assert {tmp_path / relative for relative in kept} <= set(expanded)
 
 
 class TestWalkGitignorePruning:
@@ -382,14 +291,6 @@ class TestWalkGitignorePruning:
         (tmp_path / "app.py").write_text("y = 2\n", encoding="utf-8")
         assert tmp_path / "vendored" / "dep.py" in expand_paths([tmp_path])
 
-    def test_RespectGitignore_HidesTreeFromPackageIndex(self, tmp_path: Path) -> None:
-        _write_gitignore_repo(tmp_path, should_respect=True, gitignore="_generated/\n")
-        (tmp_path / "_generated").mkdir()
-        (tmp_path / "_generated" / "stub.py").write_text("x = 1\n", encoding="utf-8")
-        (tmp_path / "app.py").write_text("y = 2\n", encoding="utf-8")
-        read = {path.resolve() for path, _ in _package_files(tmp_path)}
-        assert read == {(tmp_path / "app.py").resolve()}
-
     def test_GitignoredFileReference_DropsNameFromIndex(self, tmp_path: Path) -> None:
         """A reference from a gitignored file no longer keeps a name public.
 
@@ -399,19 +300,23 @@ class TestWalkGitignorePruning:
         is the clean split from the exclude case, which keeps `helper` public.
         """
         _write_gitignore_repo(tmp_path, should_respect=True, gitignore="_grpc/\n")
-        target = tmp_path / "app.py"
-        target.write_text(
-            '__all__ = ["run"]\n\n\ndef helper():\n    return 1\n\n\n'
-            "def run():\n    return helper()\n",
-            encoding="utf-8",
-        )
-        generated = tmp_path / "_grpc"
-        generated.mkdir()
-        (generated / "stub.py").write_text(
-            "def go():\n    return helper()\n", encoding="utf-8"
-        )
-        findings = lint_package([target], {RS_SHOULD_BE_PRIVATE}, root_paths=[tmp_path])
-        assert target.resolve() in findings
+        assert _is_helper_flagged(tmp_path, "_grpc/stub.py")
+
+
+def _is_helper_flagged(tmp_path: Path, *callers: str) -> bool:
+    """Reports whether RS029 flags the `helper` an `app.py` defines.
+
+    `helper` is used inside `app.py` and called from each file in `callers`, so
+    a finding means the package index read none of those callers.
+    """
+    target = tmp_path / "app.py"
+    target.write_text(_HELPER_MODULE, encoding="utf-8")
+    for caller in callers:
+        path = tmp_path / caller
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("def go():\n    return helper()\n", encoding="utf-8")
+    findings = lint_package([target], {RS_SHOULD_BE_PRIVATE}, root_paths=[tmp_path])
+    return target.resolve() in findings
 
 
 def _write_exclude_config(tmp_path: Path, exclude: str) -> None:

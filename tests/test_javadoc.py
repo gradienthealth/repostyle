@@ -19,7 +19,6 @@ from repostyle.rules import (
     check_imperative_docstring_opening,
     check_nonstandard_dash_in_docstrings,
 )
-from repostyle.rules._doc_blocks import internal_doc_blocks
 from repostyle.runner import fix_path
 
 _PATH = Path("src/main/java/io/example/Widget.java")
@@ -51,29 +50,22 @@ class Widget {
 
 
 class TestJavadocSegmentation:
-    def test_DocumentedMethod_SplitsIntoSummaryBodyBulletsAndTags(self) -> None:
-        (block,) = internal_doc_blocks(_PATH, _DOCUMENTED_METHOD)
-        assert [(unit.kind, unit.text) for unit in block.units] == [
-            ("summary", "Returns the count of `items` held, or zero when empty."),
-            ("body", "The count is read under the lock."),
-            ("bullet", "one item"),
-            ("bullet", "another item"),
-            ("tag", "@param items the items to count"),
-            ("tag", "@return the count"),
+    def test_UnpunctuatedProse_FlagsSummaryAndBodyButNotBulletsOrTags(self) -> None:
+        source = _DOCUMENTED_METHOD.replace("when empty.", "when empty").replace(
+            "the lock.", "the lock"
+        )
+        violations = list(check_docstring_terminal_punctuation(_PATH, source))
+        assert [(v.rule, v.line) for v in violations] == [
+            (RS_TERMINAL_PUNCTUATION, 3),
+            (RS_TERMINAL_PUNCTUATION, 5),
         ]
 
-    def test_DocumentedMethod_AnchorsOnTheOpeningDelimiter(self) -> None:
-        (block,) = internal_doc_blocks(_PATH, _DOCUMENTED_METHOD)
-        assert (block.lineno, block.col) == (2, 3)
-
-    def test_ScanLines_BlankGutterCodeTagsAndCaptions(self) -> None:
-        (block,) = internal_doc_blocks(_PATH, _DOCUMENTED_METHOD)
-        lines = dict(block.scan_lines)
-        assert (
-            lines[3].strip()
-            == "Returns the count of               held, or zero when empty."
-        )
-        assert lines[16].strip() == "the items to count"
+    def test_TagCaption_IsProseButCodeTagIsNot(self) -> None:
+        source = _DOCUMENTED_METHOD.replace(
+            "{@code items}", "{@code gcp_items}"
+        ).replace("the items to count", "the gcp items to count")
+        violations = list(check_disfavored_gcp_term_in_docstrings(_PATH, source))
+        assert [(v.rule, v.line) for v in violations] == [(RS_DISFAVORED_GCP_TERM, 16)]
 
     def test_InlineTagWrappedAcrossLines_IsBlankedWhole(self) -> None:
         source = _javadoc(
@@ -187,8 +179,7 @@ class TestJavadocBoundaries:
             "  <tr><td>one</td></tr>",
             "</table>",
         )
-        (block,) = internal_doc_blocks(_PATH, source)
-        assert [unit.kind for unit in block.units] == ["summary"]
+        assert list(check_docstring_terminal_punctuation(_PATH, source)) == []
 
 
 class TestJavadocFixes:

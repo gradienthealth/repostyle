@@ -39,11 +39,6 @@ class TestCheckPrivateImport:
         target = _write(tmp_path, "src/myapp/core/__init__.py", source)
         assert list(check_private_import(target, source)) == []
 
-    def test_TestModuleReachingInternal_NoViolation(self, tmp_path: Path) -> None:
-        source = "from myapp.core._engine import run\n"
-        target = _write(tmp_path, "tests/test_service.py", source)
-        assert list(check_private_import(target, source)) == []
-
     def test_FileOutsideAnyPackage_NoViolation(self, tmp_path: Path) -> None:
         source = "from myapp.core._engine import run\n"
         target = tmp_path / "script.py"
@@ -77,7 +72,7 @@ class TestCheckPrivateImport:
         assert violations[0].line == 1
 
 
-class TestCheckPrivateImportInOptedInTests:
+class TestCheckPrivateImportInTests:
     @pytest.mark.parametrize(
         ("package", "source"),
         [
@@ -93,10 +88,10 @@ class TestCheckPrivateImportInOptedInTests:
             "top_level_module",
         ],
     )
-    def test_OptedInTestReachingInternal_FlagsViolation(
+    def test_TestReachingInternal_FlagsViolation(
         self, tmp_path: Path, package: str, source: str
     ) -> None:
-        _write_config(tmp_path, '["tests/*"]')
+        _write_config(tmp_path, None)
         _write(tmp_path, package, "")
         target = _write(tmp_path, "tests/unit/test_service.py", source)
         violations = list(check_private_import(target, source))
@@ -104,37 +99,54 @@ class TestCheckPrivateImportInOptedInTests:
         assert violations[0].rule == RS_PRIVATE_IMPORT
         assert violations[0].line == 1
 
+    def test_TestWithoutConfigFile_FlagsViolation(self, tmp_path: Path) -> None:
+        _write(tmp_path, "src/myapp/core/engine.py", "")
+        source = "from myapp.core._engine import run\n"
+        target = _write(tmp_path, "tests/test_service.py", source)
+        violations = list(check_private_import(target, source))
+        assert [v.rule for v in violations] == [RS_PRIVATE_IMPORT]
+
+    def test_TestMatchingConfiguredGlob_FlagsViolation(self, tmp_path: Path) -> None:
+        _write_config(tmp_path, '["tests/unit/*"]')
+        _write(tmp_path, "src/myapp/core/engine.py", "")
+        source = "from myapp.core._engine import run\n"
+        target = _write(tmp_path, "tests/unit/test_service.py", source)
+        violations = list(check_private_import(target, source))
+        assert [v.rule for v in violations] == [RS_PRIVATE_IMPORT]
+
     @pytest.mark.parametrize(
         ("globs", "source"),
         [
+            ("[]", "from myapp.core._engine import run\n"),
             ('["tests/unit/*"]', "from myapp.core._engine import run\n"),
-            ('["tests/*"]', "from numpy.core import _multiarray\n"),
-            ('["tests/*"]', "from myapp.core import run\n"),
+            (None, "from numpy.core import _multiarray\n"),
+            (None, "from myapp.core import run\n"),
         ],
-        ids=["glob_misses_file", "third_party_internal", "public_surface"],
+        ids=[
+            "empty_globs_exempt_tests",
+            "glob_misses_file",
+            "third_party_internal",
+            "public_surface",
+        ],
     )
-    def test_OptedInTestOutsideScope_NoViolation(
-        self, tmp_path: Path, globs: str, source: str
+    def test_TestOutsideScope_NoViolation(
+        self, tmp_path: Path, globs: str | None, source: str
     ) -> None:
         _write_config(tmp_path, globs)
         _write(tmp_path, "src/myapp/core/engine.py", "")
         target = _write(tmp_path, "tests/integration/test_service.py", source)
         assert list(check_private_import(target, source)) == []
 
-    def test_OptedInTestImportingPackageAboveConfig_NoViolation(
-        self, tmp_path: Path
-    ) -> None:
+    def test_TestImportingPackageAboveConfig_NoViolation(self, tmp_path: Path) -> None:
         _write(tmp_path, "myapp/core/engine.py", "")
         service = tmp_path / "services" / "foo"
-        _write_config(service, '["tests/*"]')
+        _write_config(service, None)
         source = "from myapp.core._engine import run\n"
         target = _write(service, "tests/test_service.py", source)
         assert list(check_private_import(target, source)) == []
 
-    def test_OptedInTestImportingOwnPackageSupport_NoViolation(
-        self, tmp_path: Path
-    ) -> None:
-        _write_config(tmp_path, '["tests/*"]')
+    def test_TestImportingOwnPackageSupport_NoViolation(self, tmp_path: Path) -> None:
+        _write_config(tmp_path, None)
         (tmp_path / "tests").mkdir()
         (tmp_path / "tests" / "__init__.py").write_text("", encoding="utf-8")
         (tmp_path / "tests" / "_support.py").write_text("", encoding="utf-8")
@@ -162,9 +174,10 @@ def _write(tmp_path: Path, relative: str, source: str) -> Path:
     return target
 
 
-def _write_config(tmp_path: Path, globs: str) -> None:
-    """Writes a `pyproject.toml` opting the given test globs into RS048."""
+def _write_config(tmp_path: Path, globs: str | None) -> None:
+    """Writes a `pyproject.toml` that sets the RS048 test globs if given."""
+    setting = "" if globs is None else f"private-import-test-globs = {globs}\n"
     tmp_path.mkdir(parents=True, exist_ok=True)
     (tmp_path / "pyproject.toml").write_text(
-        f"[tool.repostyle]\nprivate-import-test-globs = {globs}\n", encoding="utf-8"
+        f"[tool.repostyle]\n{setting}", encoding="utf-8"
     )
