@@ -25,6 +25,7 @@ from repostyle._shared import (
     _walk_tree,
     find_config_file,
 )
+from repostyle.rules._signature_facts import SignatureFacts, signature_facts
 
 
 def build_index(files: Sequence[tuple[Path, str]]) -> _VisibilityIndex | None:
@@ -76,6 +77,8 @@ class ModuleFacts:
     """Identifiers this module loads by name, a precise local-use signal."""
     broad_refs: set[str] = field(default_factory=set)
     """Identifiers this module mentions, a generous cross-module signal."""
+    signature: SignatureFacts = field(default_factory=SignatureFacts)
+    """What the module's definitions show callers beyond their own names."""
 
 
 @dataclass(frozen=True)
@@ -106,6 +109,7 @@ def _module_facts(path: Path, source: str) -> ModuleFacts | None:
     facts = ModuleFacts(path=path, is_public=_is_public_module(path))
     _collect_definitions(tree, facts)
     _collect_references(tree, facts)
+    facts.signature = signature_facts(tree)
     facts.broad_refs |= facts.imported
     return facts
 

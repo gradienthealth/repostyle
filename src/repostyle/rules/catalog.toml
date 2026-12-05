@@ -227,7 +227,7 @@ reference = []
 [RS029]
 name = "should-be-private"
 summary = "A top-level function, class, or `UPPER_CASE` constant used only inside its own module carries a leading underscore."
-rationale = "An `__all__` counts as a public declaration only in a package `__init__.py` or a `public-modules` module. In an application, an `__all__` in a leaf module lists names for sibling modules rather than an API for outside callers, so honoring it would hide every helper it lists, from this rule and from vulture alike. A library whose API lives in leaf modules names those modules in `public-modules`."
+rationale = "An `__all__` counts as a public declaration only in a package `__init__.py` or a `public-modules` module. In an application, an `__all__` in a leaf module lists names for sibling modules rather than an API for outside callers, so honoring it would hide every helper it lists, from this rule and from vulture alike. A library whose API lives in leaf modules names those modules in `public-modules`. A name that reaches callers without their naming it counts as public too: an exception class, which callers see in tracebacks, `except` clauses, and logged error types, and a type that the signature of a public function, method, or class field mentions, since callers hold its instances."
 examples = []
 signals = []
 reference = []

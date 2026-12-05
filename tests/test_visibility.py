@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from repostyle.rules import (
     RS_SHOULD_BE_PRIVATE,
     RS_TEST_ONLY_NAME,
@@ -144,6 +146,78 @@ class TestCheckShouldBePrivate:
             {"mod.py": decorated},
             pyproject='[tool.repostyle]\npublic-decorators = ["fixture"]\n',
         )
+        assert list(check_should_be_private(files)) == []
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "class Item:\n    pass\n\n\ndef run() -> Item:\n    return Item()\n",
+            "class Item:\n    pass\n\n\ndef run(item: 'Item | None'):\n"
+            "    return Item()\n",
+            "class Item:\n    pass\n\n\nclass Batch:\n    items: list[Item]\n"
+            "\n\ndef run() -> Batch:\n    return Batch()\n\n\nItem()\n",
+            "class Item:\n    pass\n\n\nclass Batch:\n"
+            "    def __init__(self, item: Item):\n        pass\n\n\n"
+            "def run() -> Batch:\n    return Batch(Item())\n",
+            "class Item:\n    pass\n\n\nclass Batch:\n"
+            "    def first(self) -> Item:\n        return Item()\n\n\n"
+            "def run() -> Batch:\n    return Batch()\n",
+            "from typing import overload\n\n\nclass Item:\n    pass\n\n\n"
+            "@overload\ndef run(x: int) -> Item: ...\n\n\n"
+            "@overload\ndef run(x: str) -> None: ...\n\n\n"
+            "def run(x):\n    return Item()\n",
+        ],
+        ids=["return", "string", "field", "constructor", "method", "overload"],
+    )
+    def test_TypeInPublicSignature_NoViolation(
+        self, tmp_path: Path, source: str
+    ) -> None:
+        caller = "from pkg.mod import run\n\n\nrun()\n"
+        files = _pkg(tmp_path, {"mod.py": source, "caller.py": caller})
+        assert list(check_should_be_private(files)) == []
+
+    @pytest.mark.parametrize(
+        ("source", "flagged"),
+        [
+            (
+                "class Item:\n    pass\n\n\ndef run() -> Item:\n"
+                "    return Item()\n\n\ndef go():\n    return run()\n",
+                {"Item", "run"},
+            ),
+            (
+                "class Item:\n    pass\n\n\nclass Batch:\n"
+                "    def _first(self) -> Item:\n        return Item()\n\n\n"
+                "def go() -> Batch:\n    return Batch()\n",
+                {"Item"},
+            ),
+        ],
+        ids=["signature-of-local-function", "private-method"],
+    )
+    def test_TypeOutsidePublicSignature_FlagsViolation(
+        self, tmp_path: Path, source: str, flagged: set[str]
+    ) -> None:
+        caller = "from pkg.mod import go\n\n\ngo()\n"
+        files = _pkg(tmp_path, {"mod.py": source, "caller.py": caller})
+        names = {v.message.split("'")[1] for _, v in check_should_be_private(files)}
+        assert names == flagged
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "class StaleError(ValueError):\n    pass\n\n\n"
+            "def _check():\n    raise StaleError\n",
+            "class Base(Exception):\n    pass\n\n\nclass Stale(Base):\n    pass\n"
+            "\n\ndef _check():\n    raise Stale\n",
+            "import errors\n\n\nclass StaleError(errors.BaseError):\n    pass\n"
+            "\n\ndef _check():\n    raise StaleError\n",
+            "class Detail:\n    pass\n\n\nclass StaleError(ValueError):\n"
+            "    def __init__(self, detail: Detail):\n        pass\n\n\n"
+            "def _check():\n    raise StaleError(Detail())\n",
+        ],
+        ids=["builtin-base", "local-base", "imported-base", "argument-type"],
+    )
+    def test_ExceptionClass_NoViolation(self, tmp_path: Path, source: str) -> None:
+        files = _pkg(tmp_path, {"mod.py": source})
         assert list(check_should_be_private(files)) == []
 
 
