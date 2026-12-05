@@ -23,7 +23,7 @@ from repostyle._shared import (
 )
 from repostyle.rules._violation import RS_DUPLICATE_TYPE_NAME, Violation
 
-TYPE_NAME_SCOPES_KEY = "type-name-scopes"
+_TYPE_NAME_SCOPES_KEY = "type-name-scopes"
 _LISTED_SITES = 3
 
 
@@ -146,7 +146,7 @@ def _scope(path: Path, config: Path | None) -> Path | None:
     package = _top_package(path, root)
     if package is None:
         return None
-    globs = _string_list(_repostyle_table(config), TYPE_NAME_SCOPES_KEY)
+    globs = _string_list(_repostyle_table(config), _TYPE_NAME_SCOPES_KEY)
     inner = path.resolve().parent.relative_to(package)
     for directory in [*reversed(inner.parents), inner]:
         candidate = package / directory

@@ -343,7 +343,7 @@ def _comments(path: Path, source: str) -> list[tuple[int, int, bool, str]]:
     ]
 
 
-TQ = '"' * 3
+_TQ = '"' * 3
 
 
 class TestFoldedScalarDocFill:
@@ -427,7 +427,7 @@ class TestFoldedScalarDocFill:
         ]
 
     def test_TripleQuoteInFoldedProse_IsNeitherFlaggedNorRewrapped(self) -> None:
-        source = f"a: >-\n  He said {TQ}hi{TQ} and this is much too\n  narrow.\n"
+        source = f"a: >-\n  He said {_TQ}hi{_TQ} and this is much too\n  narrow.\n"
         assert list(check_doc_fill(Path("c.yaml"), source)) == []
         assert fix_doc_fill(Path("c.yaml"), source) == source
 

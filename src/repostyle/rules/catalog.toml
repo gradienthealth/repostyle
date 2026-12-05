@@ -226,8 +226,8 @@ reference = []
 
 [RS029]
 name = "should-be-private"
-summary = "A symbol used only inside its own package carries a leading underscore."
-rationale = ""
+summary = "A top-level function, class, or `UPPER_CASE` constant used only inside its own module carries a leading underscore."
+rationale = "An `__all__` counts as a public declaration only in a package `__init__.py` or a `public-modules` module. In an application, an `__all__` in a leaf module lists names for sibling modules rather than an API for outside callers, so honoring it would hide every helper it lists, from this rule and from vulture alike. A library whose API lives in leaf modules names those modules in `public-modules`."
 examples = []
 signals = []
 reference = []
@@ -605,5 +605,13 @@ name = "field-name-digest"
 summary = "A digest is taken over an ordered list of values, not over `dataclasses.asdict`, `vars`, or `__dict__`."
 rationale = "`dataclasses.asdict`, `vars`, and `__dict__` key each value by its Python attribute name, so a hash of the mapping, or of `json.dumps` of it, changes when a field is renamed. Every ID, cache key, or fingerprint stored from the old digest then stops matching, and nothing fails to say so. Hashing an ordered list of the values ties the digest to the data alone; a test that pins one golden digest catches a later change to the list. The rule follows the mapping through names assigned in the same function or module body, but not through a value another function returns. A mapping read by subscript or through `.values()` gives up its keys and does not count. A pydantic `model_dump` is out of scope, since its keys are usually the wire format the digest is meant to cover."
 examples = [{ bad = "content = json.dumps([action, dataclasses.asdict(change)], sort_keys=True)\nreturn hashlib.sha256(content.encode()).hexdigest()", good = "content = json.dumps([action, change.site_code, change.building_id])\nreturn hashlib.sha256(content.encode()).hexdigest()", note = "A digest that should change with every field can keep `asdict` with a suppression that says so." }]
+signals = []
+reference = []
+
+[RS077]
+name = "test-only-name"
+summary = "A public production function, class, or `UPPER_CASE` constant has a caller outside tests."
+rationale = "A name that only tests reference is kept alive by its own tests: it looks used, so neither RS029 nor vulture reports it, but no production path runs it. Delete it with the tests that call it, or move it into test support when tests need it. The rule skips a decorated definition, which a decorator may register with a framework that calls it without naming it (a CLI command, a route, a task), and a module that no production code imports, since a framework loads that module by path or name (a migration's `upgrade`, a deployed function's entry point) or it holds test data beside the source. It shares RS029's public surface, so a library keeps a tested API by naming its modules in `public-modules`."
+examples = [{ bad = "# src/pkg/codes.py\ndef parse_code(text: str) -> Code: ...\n\ndef is_well_formed(text: str) -> bool:  # only tests call this\n    ...", good = "# src/pkg/codes.py\ndef parse_code(text: str) -> Code: ...", note = "`is_well_formed` and its tests are deleted; the tests of `parse_code` cover the behavior production depends on." }]
 signals = []
 reference = []

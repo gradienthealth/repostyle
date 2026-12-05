@@ -93,11 +93,6 @@ def expand_paths(paths: Iterable[Path]) -> list[Path]:
     return _expand_paths(paths)
 
 
-def resolve_enabled_rules_for_paths(paths: Iterable[Path]) -> set[str]:
-    """Discovers config from the first path's directory and resolves rules."""
-    return resolve_rules_for_paths(paths).enabled
-
-
 def resolve_rules_for_paths(paths: Iterable[Path]) -> _ResolvedRules:
     """Discovers config from the first path's directory and resolves rules.
 
@@ -297,10 +292,6 @@ def resolve_promoted_rules(config: dict | None) -> set[str]:
             f"Known ids: {', '.join(sorted(known))}."
         )
     return known if config and config.get("warnings-as-errors") is True else promoted
-
-
-def lint_paths(paths: Iterable[Path], enabled: set[str]) -> list[Violation]:
-    return [v for path in paths for v in lint_path(path, enabled)]
 
 
 def lint_path(path: Path, enabled: set[str]) -> list[Violation]:

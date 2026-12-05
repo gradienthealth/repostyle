@@ -54,13 +54,13 @@ from repostyle.rules.naming_special import (
     disfavored_gcp_terms_in_prose as disfavored_gcp_terms_in_prose,
 )
 
-BOOLEAN_PREFIXES: frozenset[str] = frozenset({"can", "has", "is", "should"})
+_BOOLEAN_PREFIXES: frozenset[str] = frozenset({"can", "has", "is", "should"})
 
-PREDICATE_PREFIXES: frozenset[str] = BOOLEAN_PREFIXES | frozenset({"allows", "needs"})
+_PREDICATE_PREFIXES: frozenset[str] = _BOOLEAN_PREFIXES | frozenset({"allows", "needs"})
 
 _PREDICATE_ESCAPE_DECORATORS: frozenset[str] = frozenset({"override", "overload"})
 
-NEGATION_WORDS: frozenset[str] = frozenset({"no", "not"})
+_NEGATION_WORDS: frozenset[str] = frozenset({"no", "not"})
 
 
 def check_no_negated_boolean(path: Path, source: str) -> Iterator[Violation]:
@@ -150,7 +150,7 @@ def _boolean_prefix_violations(
     The accepted prefixes are `is`, `has`, `can`, and `should`.
     """
     first = next(identifier_words(name), None)
-    if first is not None and first not in BOOLEAN_PREFIXES:
+    if first is not None and first not in _BOOLEAN_PREFIXES:
         yield Violation(
             lineno,
             col_offset + 1,
@@ -191,9 +191,9 @@ def _negated_boolean_violations(
 ) -> Iterator[Violation]:
     """Yields a violation if a boolean-prefixed name embeds a negation word."""
     words = list(identifier_words(name))
-    if len(words) < 2 or words[0] not in BOOLEAN_PREFIXES:
+    if len(words) < 2 or words[0] not in _BOOLEAN_PREFIXES:
         return
-    negation = next((word for word in words[1:] if word in NEGATION_WORDS), None)
+    negation = next((word for word in words[1:] if word in _NEGATION_WORDS), None)
     if negation is not None:
         yield Violation(
             lineno,
@@ -219,7 +219,7 @@ def _predicate_naming_violation(
     word = node.name.lstrip("_")
     if "_" in word or not word:
         return
-    if word in PREDICATE_PREFIXES or word.lower().endswith("s"):
+    if word in _PREDICATE_PREFIXES or word.lower().endswith("s"):
         return
     yield Violation(
         node.lineno,

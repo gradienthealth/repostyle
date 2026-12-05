@@ -34,14 +34,14 @@ def _find_config_file_from(directory: Path) -> Path | None:
     rule.
     """
     for candidate in (directory, *directory.parents):
-        for name in CONFIG_FILE_NAMES:
+        for name in _CONFIG_FILE_NAMES:
             config = candidate / name
             if config.is_file():
                 return config
     return None
 
 
-CONFIG_FILE_NAMES = ("repostyle.toml", "pyproject.toml")
+_CONFIG_FILE_NAMES = ("repostyle.toml", "pyproject.toml")
 
 
 @lru_cache(maxsize=128)

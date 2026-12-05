@@ -18,7 +18,7 @@ from pathlib import Path
 from repostyle._shared import _parse_python, _walk_tree
 from repostyle.rules._violation import RS_OVER_BROAD_EXCEPT, Violation
 
-STRUCTURAL_BUILTINS = frozenset(
+_STRUCTURAL_BUILTINS = frozenset(
     {
         "AttributeError",
         "IndexError",
@@ -91,7 +91,7 @@ def _over_broad_violation(node: ast.ExceptHandler) -> Iterator[Violation]:
     if not isinstance(node.type, ast.Tuple) or _is_converting(node):
         return
     caught = [name for element in node.type.elts if (name := _exception_name(element))]
-    structural = _distinct_names(n for n in caught if n in STRUCTURAL_BUILTINS)
+    structural = _distinct_names(n for n in caught if n in _STRUCTURAL_BUILTINS)
     foreign = _distinct_names(n for n in caught if n not in _BUILTIN_EXCEPTIONS)
     # Two structural builtins is the threshold, because a single one is
     # routinely deliberate: `except AttributeError` on a duck-typed probe, or

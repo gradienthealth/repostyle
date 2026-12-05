@@ -1,6 +1,11 @@
 from pathlib import Path
 
-from repostyle.rules import RS_SHOULD_BE_PRIVATE, check_should_be_private
+from repostyle.rules import (
+    RS_SHOULD_BE_PRIVATE,
+    RS_TEST_ONLY_NAME,
+    check_should_be_private,
+    check_test_only_name,
+)
 from repostyle.runner import lint_package
 
 # A module whose public `run` (exported) calls a public `helper` that no other
@@ -28,9 +33,63 @@ class TestCheckShouldBePrivate:
         assert violation.rule == RS_SHOULD_BE_PRIVATE
         assert "helper" in violation.message
 
-    def test_NameInDunderAll_NoViolation(self, tmp_path: Path) -> None:
+    def test_NameInLeafModuleDunderAll_FlagsViolation(self, tmp_path: Path) -> None:
         exported = _LEAKED.replace('["run"]', '["run", "helper"]')
         files = _pkg(tmp_path, {"mod.py": exported})
+        assert [v.rule for _, v in check_should_be_private(files)] == [
+            RS_SHOULD_BE_PRIVATE
+        ]
+
+    def test_NameInPublicModuleDunderAll_NoViolation(self, tmp_path: Path) -> None:
+        exported = _LEAKED.replace('["run"]', '["run", "helper"]')
+        files = _pkg(
+            tmp_path,
+            {"mod.py": exported},
+            pyproject='[tool.repostyle]\npublic-modules = ["src/pkg/mod.py"]\n',
+        )
+        assert list(check_should_be_private(files)) == []
+
+    def test_DunderAllOfStarImportedModule_NoViolation(self, tmp_path: Path) -> None:
+        exported = _LEAKED.replace('["run"]', '["run", "helper"]')
+        files = _pkg(
+            tmp_path,
+            {"mod.py": exported, "__init__.py": "from .mod import *\n"},
+        )
+        assert list(check_should_be_private(files)) == []
+
+    def test_StarImportedModuleWithoutDunderAll_NoViolation(
+        self, tmp_path: Path
+    ) -> None:
+        files = _pkg(
+            tmp_path,
+            {
+                "mod.py": _LEAKED.replace('__all__ = ["run"]\n', ""),
+                "__init__.py": "from pkg.mod import *\n",
+            },
+        )
+        assert list(check_should_be_private(files)) == []
+
+    def test_ChainedStarImport_NoViolation(self, tmp_path: Path) -> None:
+        files = _pkg(
+            tmp_path,
+            {
+                "mod.py": _LEAKED.replace('__all__ = ["run"]\n', ""),
+                "api.py": "from .mod import *\n",
+                "__init__.py": "from .api import *\n",
+            },
+        )
+        assert list(check_should_be_private(files)) == []
+
+    def test_ConstantUsedOnlyInOwnModule_FlagsViolation(self, tmp_path: Path) -> None:
+        source = "LIMIT = 3\n\n\ndef run():\n    return LIMIT\n"
+        files = _pkg(tmp_path, {"mod.py": source})
+        violations = list(check_should_be_private(files))
+        assert [(v.line, v.rule) for _, v in violations] == [(1, RS_SHOULD_BE_PRIVATE)]
+        assert "LIMIT" in violations[0][1].message
+
+    def test_LowercaseModuleVariable_NoViolation(self, tmp_path: Path) -> None:
+        source = "limit = 3\n\n\ndef _run():\n    return limit\n"
+        files = _pkg(tmp_path, {"mod.py": source})
         assert list(check_should_be_private(files)) == []
 
     def test_NameImportedBySibling_NoViolation(self, tmp_path: Path) -> None:
@@ -88,6 +147,99 @@ class TestCheckShouldBePrivate:
         assert list(check_should_be_private(files)) == []
 
 
+# A production module whose `is_valid` only the test module calls; `parse` is
+# imported by a sibling production module, which also makes `codes` live.
+_CODES = """\
+def parse(text):
+    return text.strip()
+
+
+def is_valid(text):
+    return bool(text)
+"""
+
+_CALLER = "from pkg.codes import parse\n\n\ndef load(text):\n    return parse(text)\n"
+
+_CODES_TEST = """\
+from pkg.codes import is_valid, parse
+
+
+def test_parse():
+    assert parse(" a ") == "a"
+    assert is_valid("a")
+"""
+
+
+class TestCheckTestOnlyName:
+    def test_NameReferencedOnlyByTests_FlagsViolation(self, tmp_path: Path) -> None:
+        files = _pkg(tmp_path, {"codes.py": _CODES, "caller.py": _CALLER})
+        files += _tests(tmp_path, {"test_codes.py": _CODES_TEST})
+        violations = list(check_test_only_name(files))
+        assert [(path.name, v.rule, v.line) for path, v in violations] == [
+            ("codes.py", RS_TEST_ONLY_NAME, 5)
+        ]
+        assert "is_valid" in violations[0][1].message
+
+    def test_ConstantReferencedOnlyByTests_FlagsViolation(self, tmp_path: Path) -> None:
+        codes = _CODES + "\n\nPREFIX = 'x-'\n"
+        test = _CODES_TEST + "    assert PREFIX\n"
+        test = test.replace("import is_valid,", "import PREFIX, is_valid,")
+        files = _pkg(tmp_path, {"codes.py": codes, "caller.py": _CALLER})
+        files += _tests(tmp_path, {"test_codes.py": test})
+        names = {v.message.split("'")[1] for _, v in check_test_only_name(files)}
+        assert names == {"is_valid", "PREFIX"}
+
+    def test_NameAlsoUsedInProduction_NoViolation(self, tmp_path: Path) -> None:
+        caller = _CALLER + "\n\ndef check(text):\n    return is_valid(text)\n"
+        caller = caller.replace("import parse", "import is_valid, parse")
+        files = _pkg(tmp_path, {"codes.py": _CODES, "caller.py": caller})
+        files += _tests(tmp_path, {"test_codes.py": _CODES_TEST})
+        assert list(check_test_only_name(files)) == []
+
+    def test_NameUsedInOwnModule_NoViolation(self, tmp_path: Path) -> None:
+        codes = _CODES.replace("return text.strip()", "return is_valid(text)")
+        files = _pkg(tmp_path, {"codes.py": codes, "caller.py": _CALLER})
+        files += _tests(tmp_path, {"test_codes.py": _CODES_TEST})
+        assert list(check_test_only_name(files)) == []
+
+    def test_ModuleNoProductionCodeImports_NoViolation(self, tmp_path: Path) -> None:
+        files = _pkg(tmp_path, {"codes.py": _CODES})
+        files += _tests(tmp_path, {"test_codes.py": _CODES_TEST})
+        assert list(check_test_only_name(files)) == []
+
+    def test_NameInPublicModule_NoViolation(self, tmp_path: Path) -> None:
+        files = _pkg(
+            tmp_path,
+            {"codes.py": _CODES, "caller.py": _CALLER},
+            pyproject='[tool.repostyle]\npublic-modules = ["src/pkg/codes.py"]\n',
+        )
+        files += _tests(tmp_path, {"test_codes.py": _CODES_TEST})
+        assert list(check_test_only_name(files)) == []
+
+    def test_DecoratedName_NoViolation(self, tmp_path: Path) -> None:
+        codes = _CODES.replace("def is_valid", "@registry.command()\ndef is_valid")
+        files = _pkg(tmp_path, {"codes.py": codes, "caller.py": _CALLER})
+        files += _tests(tmp_path, {"test_codes.py": _CODES_TEST})
+        assert list(check_test_only_name(files)) == []
+
+    def test_ImportedThroughParentPackage_FlagsViolation(self, tmp_path: Path) -> None:
+        sub_caller = (
+            "from ..codes import parse\n\n\ndef load(text):\n    return parse(text)\n"
+        )
+        files = _pkg(tmp_path, {"codes.py": _CODES})
+        nested = tmp_path / "src" / "pkg" / "sub"
+        nested.mkdir()
+        (nested / "caller.py").write_text(sub_caller, encoding="utf-8")
+        files.append((nested / "caller.py", sub_caller))
+        files += _tests(tmp_path, {"test_codes.py": _CODES_TEST})
+        names = [v.message.split("'")[1] for _, v in check_test_only_name(files)]
+        assert names == ["is_valid"]
+
+    def test_UnreferencedName_NoViolation(self, tmp_path: Path) -> None:
+        files = _pkg(tmp_path, {"codes.py": _CODES, "caller.py": _CALLER})
+        assert list(check_test_only_name(files)) == []
+
+
 class TestLintPackage:
     def test_FindingsScopedToInvocationPaths(self, tmp_path: Path) -> None:
         files = _pkg(
@@ -125,16 +277,16 @@ class TestLintPackage:
         assert lint_package([mod], set()) == {}
 
     def test_RepostyleOwnSource_HasNoLeakedInternalName(self) -> None:
-        """Dogfoods RS029 over repostyle's own source the way the hook does.
+        """Dogfoods RS029 and RS077 over repostyle's own source like the hook.
 
-        Pins that no public symbol leaks internal-only scope.
+        Pins that no public symbol leaks internal-only scope or lives on tests.
         """
         package = Path(__file__).resolve().parents[1] / "src" / "repostyle"
         sources = [
             path for path in package.rglob("*.py") if "__pycache__" not in path.parts
         ]
         assert package / "__init__.py" in sources
-        assert lint_package(sources, {RS_SHOULD_BE_PRIVATE}) == {}
+        assert lint_package(sources, {RS_SHOULD_BE_PRIVATE, RS_TEST_ONLY_NAME}) == {}
 
 
 def _pkg(
@@ -148,6 +300,18 @@ def _pkg(
     files: list[tuple[Path, str]] = []
     for name, source in modules.items():
         path = package / name
+        path.write_text(source, encoding="utf-8")
+        files.append((path, source))
+    return files
+
+
+def _tests(tmp_path: Path, modules: dict[str, str]) -> list[tuple[Path, str]]:
+    """Writes test modules under `tmp_path/tests` and returns their files."""
+    directory = tmp_path / "tests"
+    directory.mkdir(exist_ok=True)
+    files: list[tuple[Path, str]] = []
+    for name, source in modules.items():
+        path = directory / name
         path.write_text(source, encoding="utf-8")
         files.append((path, source))
     return files

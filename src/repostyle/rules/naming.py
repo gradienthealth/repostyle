@@ -68,7 +68,7 @@ from repostyle.rules.naming_special import (
     disfavored_gcp_terms_in_prose as disfavored_gcp_terms_in_prose,
 )
 
-ACRONYMS: tuple[str, ...] = (
+_ACRONYMS: tuple[str, ...] = (
     "API",
     "DOB",
     "FHIR",
@@ -84,7 +84,7 @@ ACRONYMS: tuple[str, ...] = (
     "URL",
 )
 
-_CANONICAL_ACRONYMS: dict[str, str] = {word.upper(): word for word in ACRONYMS}
+_CANONICAL_ACRONYMS: dict[str, str] = {word.upper(): word for word in _ACRONYMS}
 
 _ACRONYM_SET = frozenset(_CANONICAL_ACRONYMS)
 
@@ -147,7 +147,7 @@ def effective_prose_acronyms(pyproject: Path | None) -> dict[str, str]:
         word.upper() for word in _string_list(table, "acronyms-exclude")
     )
     canonical_casing: dict[str, str] = {}
-    for word in ACRONYMS:
+    for word in _ACRONYMS:
         key = word.upper()
         if (
             key not in exclude
@@ -224,7 +224,7 @@ def _effective_acronyms(pyproject: Path | None) -> frozenset[str]:
     if not extra and not exclude:
         return _ACRONYM_SET
     return frozenset(
-        word.upper() for word in (*ACRONYMS, *extra) if word.upper() not in exclude
+        word.upper() for word in (*_ACRONYMS, *extra) if word.upper() not in exclude
     )
 
 

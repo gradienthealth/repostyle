@@ -110,7 +110,7 @@ public-modules = ["src/*/api.py"]
 public-decorators = ["fixture"]
 ```
 
-RS029 also treats `__all__`, package re-exports, and `[project.scripts]` entry points as public. `public-decorators` matches the decorator's final attribute, so `fixture` covers both `@fixture` and `@pytest.fixture`.
+RS029 and RS077 treat every name a public module defines, imports, or lists in `__all__` as public, along with what a public module re-exports through a star import and the `[project.scripts]` entry points. Public modules are each package `__init__.py` and the `public-modules` globs; an `__all__` in any other module does not count, so a library whose API lives in leaf modules lists them in `public-modules`. `public-decorators` matches the decorator's final attribute, so `fixture` covers both `@fixture` and `@pytest.fixture`.
 
 ## Configure filenames
 

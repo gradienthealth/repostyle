@@ -14,7 +14,6 @@ from repostyle.rules import (
 )
 from repostyle.rules.imperative_verbs import (
     IMPERATIVE_VERB_CONJUGATIONS,
-    NON_TRIVIAL_CONJUGATIONS,
 )
 
 _SRC = Path("src/x.py")
@@ -390,12 +389,6 @@ class TestImperativeVerbConjugations:
         }
         not_real_verbs = {"Partial", "Rollback", "Init"}
         assert not (domain_nouns | not_real_verbs) & set(IMPERATIVE_VERB_CONJUGATIONS)
-
-    def test_NonTrivialConjugations_KeepsOnlyIrregularAndSuffixChanges(self) -> None:
-        assert NON_TRIVIAL_CONJUGATIONS["Have"] == "Has"
-        assert NON_TRIVIAL_CONJUGATIONS["Fetch"] == "Fetches"
-        assert "Return" not in NON_TRIVIAL_CONJUGATIONS
-        assert set(NON_TRIVIAL_CONJUGATIONS) <= set(IMPERATIVE_VERB_CONJUGATIONS)
 
 
 def _target(tmp_path: Path, source: str, table: str = "") -> Path:

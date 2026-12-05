@@ -25,7 +25,7 @@ from repostyle.rules._violation import RS_DEEPLY_NESTED_TYPE, Violation
 # the same -- there is no exemption for `tuple` or `Callable`, since a nested
 # generic is as hard to read whatever wraps it. A PEP 604 `X | Y` union is an
 # `ast.BinOp` rather than a subscript, so it adds no level of its own.
-TYPE_NESTING_LIMIT = 2
+_TYPE_NESTING_LIMIT = 2
 
 # The old-style spelling `X: TypeAlias = <type>` puts the aliased type in the
 # assignment's value, not its annotation, so the value is inspected when the
@@ -54,13 +54,13 @@ def check_deeply_nested_type(path: Path, source: str) -> Iterator[Violation]:
         return
     for annotation in _annotation_roots(tree):
         depth = _subscript_depth(annotation)
-        if depth > TYPE_NESTING_LIMIT:
+        if depth > _TYPE_NESTING_LIMIT:
             yield Violation(
                 annotation.lineno,
                 annotation.col_offset + 1,
                 RS_DEEPLY_NESTED_TYPE,
                 f"type annotation nests subscripts {depth} levels deep; over "
-                f"the limit of {TYPE_NESTING_LIMIT}, extract a named type (a "
+                f"the limit of {_TYPE_NESTING_LIMIT}, extract a named type (a "
                 "TypeAlias, NamedTuple, or dataclass)",
             )
 

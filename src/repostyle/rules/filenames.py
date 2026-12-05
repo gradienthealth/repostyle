@@ -33,13 +33,13 @@ from repostyle.rules._violation import RS_FILENAME_CONVENTION, Violation
 # limit, a constraint that no longer applies. A repo replaces this table
 # wholesale via `[tool.repostyle.filename-extensions]`; an explicit empty table
 # disables the check.
-DEFAULT_EXTENSION_MAP: dict[str, str] = {".yml": ".yaml"}
+_DEFAULT_EXTENSION_MAP: dict[str, str] = {".yml": ".yaml"}
 
 # Google's developer documentation style guide prefers hyphens over underscores
 # in filenames, since a search engine reads a hyphen as a word break but not an
 # underscore. `filename-case` overrides this with `"snake"`, or disables the
 # check with any other value (`"none"` is the documented spelling).
-DEFAULT_FILENAME_CASE = "kebab"
+_DEFAULT_FILENAME_CASE = "kebab"
 
 # Basenames whose spelling is fixed by an external tool or an ecosystem
 # convention rather than by the repo's own naming choice, so neither the casing
@@ -124,14 +124,14 @@ def check_filename_casing(path: Path, source: str) -> Iterator[Violation]:
 
 
 def _extension_map(table: dict[str, object]) -> dict[str, str]:
-    configured = table.get("filename-extensions", DEFAULT_EXTENSION_MAP)
+    configured = table.get("filename-extensions", _DEFAULT_EXTENSION_MAP)
     if not isinstance(configured, dict):
         return {}
     return {str(key).lower(): str(value) for key, value in configured.items()}
 
 
 def _filename_case(table: dict[str, object]) -> str:
-    return str(table.get("filename-case", DEFAULT_FILENAME_CASE)).lower()
+    return str(table.get("filename-case", _DEFAULT_FILENAME_CASE)).lower()
 
 
 def _resolve_table(path: Path) -> dict[str, object] | None:

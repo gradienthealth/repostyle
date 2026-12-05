@@ -68,7 +68,7 @@ def parse_python(source: str) -> ast.Module | None:
 def is_python_test_file(path: Path) -> bool:
     """Reports whether a path is a Python test module by location or name."""
     posix = str(path).replace("\\", "/")
-    return "tests/" in posix or TEST_FILE_PATTERN.search(posix) is not None
+    return "tests/" in posix or _TEST_FILE_PATTERN.search(posix) is not None
 
 
-TEST_FILE_PATTERN = re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$")
+_TEST_FILE_PATTERN = re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$")
