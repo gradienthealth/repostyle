@@ -57,6 +57,29 @@ class TestCheckShouldBePrivate:
         )
         assert list(check_should_be_private(files)) == []
 
+    def test_StarImportedModuleWithoutDunderAll_NoViolation(
+        self, tmp_path: Path
+    ) -> None:
+        files = _pkg(
+            tmp_path,
+            {
+                "mod.py": _LEAKED.replace('__all__ = ["run"]\n', ""),
+                "__init__.py": "from pkg.mod import *\n",
+            },
+        )
+        assert list(check_should_be_private(files)) == []
+
+    def test_ChainedStarImport_NoViolation(self, tmp_path: Path) -> None:
+        files = _pkg(
+            tmp_path,
+            {
+                "mod.py": _LEAKED.replace('__all__ = ["run"]\n', ""),
+                "api.py": "from .mod import *\n",
+                "__init__.py": "from .api import *\n",
+            },
+        )
+        assert list(check_should_be_private(files)) == []
+
     def test_ConstantUsedOnlyInOwnModule_FlagsViolation(self, tmp_path: Path) -> None:
         source = "LIMIT = 3\n\n\ndef run():\n    return LIMIT\n"
         files = _pkg(tmp_path, {"mod.py": source})
@@ -192,6 +215,25 @@ class TestCheckTestOnlyName:
         )
         files += _tests(tmp_path, {"test_codes.py": _CODES_TEST})
         assert list(check_test_only_name(files)) == []
+
+    def test_DecoratedName_NoViolation(self, tmp_path: Path) -> None:
+        codes = _CODES.replace("def is_valid", "@registry.command()\ndef is_valid")
+        files = _pkg(tmp_path, {"codes.py": codes, "caller.py": _CALLER})
+        files += _tests(tmp_path, {"test_codes.py": _CODES_TEST})
+        assert list(check_test_only_name(files)) == []
+
+    def test_ImportedThroughParentPackage_FlagsViolation(self, tmp_path: Path) -> None:
+        sub_caller = (
+            "from ..codes import parse\n\n\ndef load(text):\n    return parse(text)\n"
+        )
+        files = _pkg(tmp_path, {"codes.py": _CODES})
+        nested = tmp_path / "src" / "pkg" / "sub"
+        nested.mkdir()
+        (nested / "caller.py").write_text(sub_caller, encoding="utf-8")
+        files.append((nested / "caller.py", sub_caller))
+        files += _tests(tmp_path, {"test_codes.py": _CODES_TEST})
+        names = [v.message.split("'")[1] for _, v in check_test_only_name(files)]
+        assert names == ["is_valid"]
 
     def test_UnreferencedName_NoViolation(self, tmp_path: Path) -> None:
         files = _pkg(tmp_path, {"codes.py": _CODES, "caller.py": _CALLER})

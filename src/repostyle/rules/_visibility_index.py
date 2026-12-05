@@ -19,7 +19,6 @@ from functools import lru_cache
 from pathlib import Path
 
 from repostyle._shared import (
-    _is_test_file,
     _parse_python,
     _posix,
     _repostyle_table,
@@ -46,15 +45,6 @@ def build_index(files: Sequence[tuple[Path, str]]) -> PackageIndex | None:
     )
 
 
-def production_imports(modules: Sequence[_ModuleFacts]) -> set[_ModuleKey]:
-    """Collects the modules that some non-test module imports."""
-    imported: set[_ModuleKey] = set()
-    for module in modules:
-        if not _is_test_file(module.path):
-            imported |= module.imported_modules | module.star_imports
-    return imported
-
-
 _PublicDef = tuple[str, int, int, frozenset[str]]
 
 
@@ -65,7 +55,7 @@ _CONSTANT_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
 
 
 @dataclass
-class _ModuleFacts:
+class ModuleFacts:
     """What one module contributes to the package-wide visibility pass."""
 
     path: Path
@@ -92,7 +82,7 @@ class _ModuleFacts:
 class PackageIndex:
     """The package-wide facts both visibility rules read."""
 
-    modules: list[_ModuleFacts]
+    modules: list[ModuleFacts]
     """Every parseable module in the package."""
     public: set[str]
     """Names on the declared public surface."""
@@ -101,26 +91,26 @@ class PackageIndex:
     referencing: dict[str, set[Path]]
     """Each referenced identifier mapped to the paths of modules using it."""
 
-    def candidates(self, module: _ModuleFacts) -> Iterator[tuple[str, int, int]]:
-        """Yields the names of `module` off the declared public surface."""
+    def candidates(self, module: ModuleFacts) -> Iterator[_PublicDef]:
+        """Yields the definitions of `module` off the public surface."""
         for name, line, col, decorators in module.public_defs:
             if name not in self.public and not decorators & self.decorators:
-                yield name, line, col
+                yield name, line, col, decorators
 
 
-def _module_facts(path: Path, source: str) -> _ModuleFacts | None:
+def _module_facts(path: Path, source: str) -> ModuleFacts | None:
     """Distils one module's defs, exports, imports, and references."""
     tree = _parse_python(path, source)
     if tree is None:
         return None
-    facts = _ModuleFacts(path=path, is_public=_is_public_module(path))
+    facts = ModuleFacts(path=path, is_public=_is_public_module(path))
     _collect_definitions(tree, facts)
     _collect_references(tree, facts)
     facts.broad_refs |= facts.imported
     return facts
 
 
-def _collect_definitions(tree: ast.Module, facts: _ModuleFacts) -> None:
+def _collect_definitions(tree: ast.Module, facts: ModuleFacts) -> None:
     """Records top-level public defs of `tree` and its `__all__` exports."""
     constants: set[str] = set()
     for node in tree.body:
@@ -144,7 +134,7 @@ def _collect_definitions(tree: ast.Module, facts: _ModuleFacts) -> None:
         facts.exported |= _exported_names(node)
 
 
-def _collect_references(tree: ast.AST, facts: _ModuleFacts) -> None:
+def _collect_references(tree: ast.AST, facts: ModuleFacts) -> None:
     """Records the imports, name loads, and broad references across `tree`."""
     for node in _walk_tree(tree):
         if isinstance(node, ast.Import | ast.ImportFrom):
@@ -174,7 +164,7 @@ def _bound_import_names(node: ast.Import | ast.ImportFrom) -> set[str]:
 
 
 def _collect_imported_modules(
-    node: ast.Import | ast.ImportFrom, facts: _ModuleFacts
+    node: ast.Import | ast.ImportFrom, facts: ModuleFacts
 ) -> None:
     """Records the modules an import names, resolving a relative import.
 
@@ -277,25 +267,34 @@ def _public_modules(pyproject: Path) -> tuple[str, ...]:
     return _string_list(pyproject, "public-modules")
 
 
-def _public_surface(modules: Sequence[_ModuleFacts], anchor: Path) -> set[str]:
+def _public_surface(modules: Sequence[ModuleFacts], anchor: Path) -> set[str]:
     """Collects every name the package declares as part of its public API.
 
     A public module contributes what it defines, imports, and lists in
-    `__all__`, plus the `__all__` of each module it star-imports, since that
-    list is what the star import re-exports.
+    `__all__`. So does each module it star-imports, directly or through a chain
+    of star imports, limited to its `__all__` when it has one, since that is
+    what the star import re-exports.
     """
     public: set[str] = set(_entry_point_names(anchor)) | set(_public_names(anchor))
     star_imported: set[_ModuleKey] = set()
     for module in modules:
         if module.is_public:
-            public |= module.exported
+            public |= module.exported | module.imported
             public |= {name for name, _, _, _ in module.public_defs}
-            public |= module.imported
             star_imported |= module.star_imports
-    for module in modules:
-        if is_imported(module.path, star_imported):
-            public |= module.exported
-    return public
+    reached: set[Path] = set()
+    while True:
+        newly = [
+            module
+            for module in modules
+            if module.path not in reached and is_imported(module.path, star_imported)
+        ]
+        if not newly:
+            return public
+        for module in newly:
+            reached.add(module.path)
+            public |= _star_exported_names(module)
+            star_imported |= module.star_imports
 
 
 def is_imported(path: Path, imported: set[_ModuleKey]) -> bool:
@@ -349,13 +348,24 @@ def _public_names(anchor: Path | None) -> tuple[str, ...]:
     return _string_list(pyproject, "public-names") if pyproject is not None else ()
 
 
-def _referencing_paths(modules: Sequence[_ModuleFacts]) -> dict[str, set[Path]]:
+def _referencing_paths(modules: Sequence[ModuleFacts]) -> dict[str, set[Path]]:
     """Maps each referenced identifier to the paths of the modules using it."""
     referencing: dict[str, set[Path]] = {}
     for module in modules:
         for name in module.broad_refs:
             referencing.setdefault(name, set()).add(module.path)
     return referencing
+
+
+def _star_exported_names(module: ModuleFacts) -> set[str]:
+    """Returns the names `from module import *` binds.
+
+    That is the module's `__all__` when it has one, and otherwise every public
+    name it defines or imports.
+    """
+    if module.exported:
+        return set(module.exported)
+    return module.imported | {name for name, _, _, _ in module.public_defs}
 
 
 @lru_cache(maxsize=128)

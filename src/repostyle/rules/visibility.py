@@ -10,13 +10,13 @@ its own tests.
 The public surface a repo declares is the authoritative contract, so a name is
 left alone when a public module (every `__init__.py`, plus any `public-modules`
 glob) defines it, imports it, or lists it in `__all__`, when a public module
-star-imports the `__all__` that lists it, when it is a `[project.scripts]`
-entry point, or when the `public-names` / `public-decorators` escape hatches
-name it. An `__all__` in any other module does not count: in an application it
-lists a module's names for its siblings rather than an API for outside callers,
-and honoring it would hide every helper it lists. A library whose API lives in
-leaf modules names them in `public-modules`. Cross-module reference detection
-errs toward counting a use, so the rules under- rather than over-report.
+re-exports it through a star import, when it is a `[project.scripts]` entry
+point, or when the `public-names` / `public-decorators` escape hatches name it.
+An `__all__` in any other module does not count: in an application it lists a
+module's names for its siblings rather than an API for outside callers, and
+honoring it would hide every helper it lists. A library whose API lives in leaf
+modules names them in `public-modules`. Cross-module reference detection errs
+toward counting a use, so the rules under- rather than over-report.
 """
 
 from __future__ import annotations
@@ -31,9 +31,9 @@ from repostyle.rules._violation import (
     Violation,
 )
 from repostyle.rules._visibility_index import (
+    ModuleFacts,
     build_index,
     is_imported,
-    production_imports,
 )
 
 
@@ -53,7 +53,7 @@ def check_should_be_private(
         return
     for module in package.modules:
         own = {module.path}
-        for name, line, col in package.candidates(module):
+        for name, line, col, _ in package.candidates(module):
             if name not in module.name_loads:
                 continue
             if (paths := package.referencing.get(name)) is not None and paths != own:
@@ -82,22 +82,24 @@ def check_test_only_name(
     is not production code: delete it with those tests, or move it into test
     support when tests need it.
 
-    The defining module must itself be imported by some non-test module. A
-    module that no production code imports is loaded by a framework by path or
-    name (a migration's `upgrade`, a deployed function's entry point) or is
-    test data kept beside the source, so its names are left alone. The declared
-    public surface is exempt as for RS029, so a library keeps a tested API by
-    naming its modules in `public-modules`.
+    A decorated definition is skipped, since a decorator can register it with a
+    framework that calls it (a CLI command, a route, a task) without naming it
+    anywhere. The defining module must itself be imported by some non-test
+    module. A module that no production code imports is loaded by a framework
+    by path or name (a migration's `upgrade`, a deployed function's entry
+    point) or is test data kept beside the source, so its names are left alone.
+    The declared public surface is exempt as for RS029, so a library keeps a
+    tested API by naming its modules in `public-modules`.
     """
     package = build_index(files)
     if package is None:
         return
-    imported = production_imports(package.modules)
+    imported = _production_imports(package.modules)
     for module in package.modules:
         if _is_test_file(module.path) or not is_imported(module.path, imported):
             continue
-        for name, line, col in package.candidates(module):
-            if name in module.name_loads:
+        for name, line, col, decorators in package.candidates(module):
+            if decorators or name in module.name_loads:
                 continue
             paths = package.referencing.get(name, set()) - {module.path}
             if not paths or not all(_is_test_file(path) for path in paths):
@@ -112,3 +114,12 @@ def check_test_only_name(
                     f"tests that call it, or move it into test support",
                 ),
             )
+
+
+def _production_imports(modules: Sequence[ModuleFacts]) -> set[tuple[str, ...]]:
+    """Collects the modules that some non-test module imports."""
+    imported: set[tuple[str, ...]] = set()
+    for module in modules:
+        if not _is_test_file(module.path):
+            imported |= module.imported_modules | module.star_imports
+    return imported
