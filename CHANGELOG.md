@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.42.2](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.42.1...repostyle-v0.42.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **NO-ISSUE:** treat exception classes and types in public signatures as public in RS029 ([#204](https://github.com/gradienthealth/repostyle/issues/204)) ([df44764](https://github.com/gradienthealth/repostyle/commit/df44764d1aa405b890d015f9e7624fc989b6c17b))
+
 ## [0.42.1](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.42.0...repostyle-v0.42.1) (2026-12-05)
 
 
