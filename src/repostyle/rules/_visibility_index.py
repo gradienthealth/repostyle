@@ -27,7 +27,7 @@ from repostyle._shared import (
 )
 
 
-def build_index(files: Sequence[tuple[Path, str]]) -> PackageIndex | None:
+def build_index(files: Sequence[tuple[Path, str]]) -> _VisibilityIndex | None:
     """Builds the package index, or `None` when no file parses."""
     modules = [
         facts
@@ -37,7 +37,7 @@ def build_index(files: Sequence[tuple[Path, str]]) -> PackageIndex | None:
     if not modules:
         return None
     anchor = files[0][0]
-    return PackageIndex(
+    return _VisibilityIndex(
         modules=modules,
         public=_public_surface(modules, anchor),
         decorators=_public_decorators(anchor),
@@ -79,7 +79,7 @@ class ModuleFacts:
 
 
 @dataclass(frozen=True)
-class PackageIndex:
+class _VisibilityIndex:
     """The package-wide facts both visibility rules read."""
 
     modules: list[ModuleFacts]

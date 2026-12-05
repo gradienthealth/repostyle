@@ -1,6 +1,6 @@
 # Rule reference
 
-`repostyle` ships 76 rules. Every rule has an `RSnnn` id and a default severity. Errors describe mechanical defects; warnings identify review points or newer checks whose false-positive rate still needs observation.
+`repostyle` ships 77 rules. Every rule has an `RSnnn` id and a default severity. Errors describe mechanical defects; warnings identify review points or newer checks whose false-positive rate still needs observation.
 
 Run `repostyle explain RSnnn` for a rule's full contract, rationale, examples, and references. The check-function docstring under `src/repostyle/rules/` is the canonical implementation specification.
 
@@ -17,6 +17,7 @@ Run `repostyle explain RSnnn` for a rule's full contract, rationale, examples, a
 | RS028 | error | Use `exc`, `exc2`, or a descriptive exception alias. |
 | RS044 | warning | Name a boolean-returning function as a question. |
 | RS051 | warning | Give Google Cloud resource-collection string parameters an `_id` suffix. |
+| RS075 | warning | Define each public class or type alias name once per package. |
 
 ## Documentation
 
@@ -140,7 +141,7 @@ The other rules read Python syntax and do not read Java.
 
 ## Severity
 
-Under the defaults, 20 rules hard-fail and the other 56 report warnings. Those 20 are the mechanical rules:
+Under the defaults, 20 rules hard-fail and the other 57 report warnings. Those 20 are the mechanical rules:
 
 ```text
 RS001 RS002 RS003 RS004 RS005 RS006 RS007 RS008 RS009 RS010
