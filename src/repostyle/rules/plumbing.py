@@ -34,8 +34,8 @@ from repostyle.rules._violation import (
     Violation,
 )
 
-PARALLEL_CONSTRUCTION_MIN_PAIRS_KEY = "parallel-construction-min-pairs"
-DEFAULT_PARALLEL_CONSTRUCTION_MIN_PAIRS = 8
+_PARALLEL_CONSTRUCTION_MIN_PAIRS_KEY = "parallel-construction-min-pairs"
+_DEFAULT_PARALLEL_CONSTRUCTION_MIN_PAIRS = 8
 _MIN_FORWARDED_PARAMS = 2
 _LISTED_NAMES = 6
 
@@ -79,11 +79,11 @@ def check_parallel_construction(
         return
     index = build_index(files)
     table = _repostyle_table(find_config_file(files[0][0]))
-    configured = table.get(PARALLEL_CONSTRUCTION_MIN_PAIRS_KEY)
+    configured = table.get(_PARALLEL_CONSTRUCTION_MIN_PAIRS_KEY)
     min_pairs = (
         configured
         if isinstance(configured, int) and configured > 0
-        else DEFAULT_PARALLEL_CONSTRUCTION_MIN_PAIRS
+        else _DEFAULT_PARALLEL_CONSTRUCTION_MIN_PAIRS
     )
     sites = _construction_sites(index, min_pairs)
     by_target: dict[str, list[_ConstructionSite]] = {}

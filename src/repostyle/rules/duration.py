@@ -10,7 +10,7 @@ from pathlib import Path
 from repostyle._shared import _parse_python
 from repostyle.rules._violation import RS_DURATION_AS_TIMEDELTA, Violation
 
-SECONDS_CONSTANT_PATTERN = re.compile(r"^_?[A-Z][A-Z0-9_]*_SECONDS$")
+_SECONDS_CONSTANT_PATTERN = re.compile(r"^_?[A-Z][A-Z0-9_]*_SECONDS$")
 
 
 def check_duration_as_timedelta(path: Path, source: str) -> Iterator[Violation]:
@@ -37,7 +37,7 @@ def check_duration_as_timedelta(path: Path, source: str) -> Iterator[Violation]:
         for target in targets:
             if not isinstance(target, ast.Name):
                 continue
-            if SECONDS_CONSTANT_PATTERN.match(target.id) is None:
+            if _SECONDS_CONSTANT_PATTERN.match(target.id) is None:
                 continue
             yield Violation(
                 stmt.lineno,

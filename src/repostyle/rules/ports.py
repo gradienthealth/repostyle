@@ -18,7 +18,7 @@ from repostyle._shared import (
 )
 from repostyle.rules._violation import RS_PORT_NO_IMPLEMENTATION, Violation
 
-PORT_IMPLEMENTATION_TOKENS: tuple[str, ...] = (
+_PORT_IMPLEMENTATION_TOKENS: tuple[str, ...] = (
     "bigquery",
     "boto3",
     "httpx",
@@ -29,11 +29,11 @@ PORT_IMPLEMENTATION_TOKENS: tuple[str, ...] = (
 _TokenPattern = tuple[str, re.Pattern[str]]
 _PORT_TOKEN_PATTERNS: tuple[_TokenPattern, ...] = tuple(
     (token, re.compile(rf"\b{re.escape(token)}\b", re.IGNORECASE))
-    for token in PORT_IMPLEMENTATION_TOKENS
+    for token in _PORT_IMPLEMENTATION_TOKENS
 )
 
-PORT_PATH_FRAGMENT = "application/ports/"
-PORT_PATH_GLOBS_KEY = "port-path-globs"
+_PORT_PATH_FRAGMENT = "application/ports/"
+_PORT_PATH_GLOBS_KEY = "port-path-globs"
 
 
 def check_port_no_implementation(path: Path, source: str) -> Iterator[Violation]:
@@ -70,6 +70,6 @@ def _is_in_port_scope(path: Path) -> bool:
     """
     pyproject = find_config_file(path)
     table = _repostyle_table(pyproject)
-    if _string_list(table, PORT_PATH_GLOBS_KEY):
-        return _matches_config_glob(path, pyproject, table, PORT_PATH_GLOBS_KEY)
-    return PORT_PATH_FRAGMENT in _posix(path)
+    if _string_list(table, _PORT_PATH_GLOBS_KEY):
+        return _matches_config_glob(path, pyproject, table, _PORT_PATH_GLOBS_KEY)
+    return _PORT_PATH_FRAGMENT in _posix(path)

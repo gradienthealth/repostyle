@@ -15,10 +15,8 @@ from repostyle.runner import (
     find_config_file,
     fix_path,
     lint_path,
-    lint_paths,
     load_config,
     resolve_enabled_rules,
-    resolve_enabled_rules_for_paths,
     resolve_promoted_rules,
     resolve_rules_for_paths,
 )
@@ -186,7 +184,7 @@ class TestLoadConfig:
         assert load_config(pyproject) is None
 
 
-class TestResolveEnabledRulesForPaths:
+class TestResolveRulesForPathsSelection:
     def test_NearestPyprojectResolvesSelection_WalkingUp(self, tmp_path: Path) -> None:
         pyproject = tmp_path / "pyproject.toml"
         pyproject.write_text('[tool.repostyle]\nselect = ["RS001"]\n', encoding="utf-8")
@@ -194,25 +192,14 @@ class TestResolveEnabledRulesForPaths:
         nested.mkdir(parents=True)
         target = nested / "x.py"
         target.write_text("x = 1\n", encoding="utf-8")
-        assert resolve_enabled_rules_for_paths([target]) == {RS_ACRONYM_CASING}
+        assert resolve_rules_for_paths([target]).enabled == {RS_ACRONYM_CASING}
 
     def test_NoPyprojectInTree_DefaultsToAllRules(self, tmp_path: Path) -> None:
         target = tmp_path / "lonely.py"
         target.write_text("x = 1\n", encoding="utf-8")
         if find_config_file(target) is not None:
             pytest.skip("temp tree has an ancestor pyproject.toml")
-        assert resolve_enabled_rules_for_paths([target]) == set(ALL_RULE_IDS)
-
-
-class TestLintPaths:
-    def test_AggregatesAcrossPaths(self, tmp_path: Path) -> None:
-        first = tmp_path / "a.py"
-        first.write_text("class FhirClient: ...\n", encoding="utf-8")
-        second = tmp_path / "b.py"
-        second.write_text("class StringUtils: ...\n", encoding="utf-8")
-        rules = {v.rule for v in lint_paths([first, second], set(ALL_RULE_IDS))}
-        assert RS_ACRONYM_CASING in rules
-        assert RS_DISCOURAGED_CLASS_SUFFIX in rules
+        assert resolve_rules_for_paths([target]).enabled == set(ALL_RULE_IDS)
 
 
 class TestFixPath:

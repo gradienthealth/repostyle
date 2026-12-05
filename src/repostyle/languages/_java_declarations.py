@@ -111,7 +111,7 @@ def _body_declarations(
         declaration = _declaration(header, owner, owner_kind, body)
         if declaration is not None:
             yield declaration
-            if declaration.kind in TYPE_KINDS and body is not None:
+            if declaration.kind in _TYPE_KINDS and body is not None:
                 yield from _body_declarations(
                     code, body[0], body[1], declaration.name, declaration.kind
                 )
@@ -139,7 +139,7 @@ def _member_extent(
     return None, end
 
 
-TYPE_KINDS = frozenset({"class", "interface", "enum", "record", "annotation"})
+_TYPE_KINDS = frozenset({"class", "interface", "enum", "record", "annotation"})
 
 
 _MODIFIERS = frozenset(

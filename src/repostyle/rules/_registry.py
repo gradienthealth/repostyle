@@ -63,6 +63,7 @@ from repostyle.rules._violation import (
     RS_TEMPORAL_MARKER,
     RS_TERMINAL_PUNCTUATION,
     RS_TEST_MODULE_SIZE,
+    RS_TEST_ONLY_NAME,
     RS_TEST_PARAMETRIZATION_CANDIDATE,
     RS_TOO_MANY_POSITIONAL_ARGS,
     RS_UNBACKTICKED_CODE_REFERENCE,
@@ -78,7 +79,7 @@ from repostyle.rules.plumbing import (
 from repostyle.rules.testing_reuse import (
     check_shared_test_helper,
 )
-from repostyle.rules.visibility import check_should_be_private
+from repostyle.rules.visibility import check_should_be_private, check_test_only_name
 
 # The single-file check contract every RULES entry holds: a `(path, source)`
 # pair in, a stream of violations out.
@@ -99,7 +100,7 @@ RULES: RuleTable = {
 # guard of its own; the checks in RULES see every file and guard themselves.
 RuleTable = dict[str, tuple[RuleCheck, ...]]
 
-LANGUAGE_RULES: dict[str, RuleTable] = {
+_LANGUAGE_RULES: dict[str, RuleTable] = {
     "java": JAVA_RULES,
 }
 
@@ -112,6 +113,7 @@ PACKAGE_RULES: dict[str, tuple[PackageCheck, ...]] = {
     RS_SHARED_TEST_HELPER: (check_shared_test_helper,),
     RS_FORWARDED_COLLABORATOR: (check_forwarded_collaborator,),
     RS_PARALLEL_CONSTRUCTION: (check_parallel_construction,),
+    RS_TEST_ONLY_NAME: (check_test_only_name,),
 }
 
 
@@ -139,6 +141,7 @@ RULE_SEVERITY: dict[str, Severity] = {
     RS_BOOLEAN_PREFIX_REQUIRED: Severity.WARNING,
     RS_TOO_MANY_POSITIONAL_ARGS: Severity.WARNING,
     RS_SHOULD_BE_PRIVATE: Severity.WARNING,
+    RS_TEST_ONLY_NAME: Severity.WARNING,
     RS_TERMINAL_PUNCTUATION: Severity.WARNING,
     RS_ARG_DESCRIBED_IN_PROSE: Severity.WARNING,
     RS_FIELD_DESCRIBED_IN_CLASS_DOCSTRING: Severity.WARNING,
@@ -205,7 +208,7 @@ def run_rule(rule_id: str, path: Path, source: str) -> Iterator[Violation]:
     """Runs a single rule by id over one source, yielding its violations.
 
     A rule id maps to shared checks, which see every file and guard themselves,
-    and to the checks `LANGUAGE_RULES` binds to the file's language, which see
+    and to the checks `_LANGUAGE_RULES` binds to the file's language, which see
     only that language's files. RS005, for one, runs both a markdown and a
     Python-docstring backtick check, and RS001 adds a Java check for a Java
     file.
@@ -215,7 +218,7 @@ def run_rule(rule_id: str, path: Path, source: str) -> Iterator[Violation]:
     language = language_for(path)
     if language is None:
         return
-    for check in LANGUAGE_RULES.get(language.name, {}).get(rule_id, ()):
+    for check in _LANGUAGE_RULES.get(language.name, {}).get(rule_id, ()):
         yield from check(path, source)
 
 
@@ -230,5 +233,5 @@ def run_package_rule(
 ALL_RULE_IDS: frozenset[str] = (
     frozenset(RULES)
     | frozenset(PACKAGE_RULES)
-    | frozenset(rule for table in LANGUAGE_RULES.values() for rule in table)
+    | frozenset(rule for table in _LANGUAGE_RULES.values() for rule in table)
 )

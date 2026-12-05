@@ -37,17 +37,3 @@ IMPERATIVE_VERB_CONJUGATIONS: dict[str, str] = {
 IMPERATIVE_OPENING_PATTERN = re.compile(
     r"^(" + "|".join(IMPERATIVE_VERB_CONJUGATIONS) + r")\b"
 )
-
-
-# The `explain RS034` card's reference table: only the conjugations a reader
-# cannot derive by just appending `s` (an irregular stem, or the `-es`/`-ies`
-# suffix rules), so it stays a quick reference at the list's full size instead
-# of repeating ~200 mechanically obvious entries. Compares each conjugation
-# against the plain-suffix default rather than re-deriving the branch
-# conditions of `conjugate`, so the table cannot drift from what `conjugate`
-# computes.
-NON_TRIVIAL_CONJUGATIONS: dict[str, str] = {
-    verb: conjugated
-    for verb, conjugated in IMPERATIVE_VERB_CONJUGATIONS.items()
-    if conjugated != f"{verb}s"
-}

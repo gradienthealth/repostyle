@@ -22,10 +22,10 @@ from repostyle.rules._violation import (
     Violation,
 )
 
-MAX_SOURCE_FILE_LINES_KEY = "max-source-file-lines"
-MAX_TEST_FILE_LINES_KEY = "max-test-file-lines"
-DEFAULT_MAX_SOURCE_FILE_LINES = 250
-DEFAULT_MAX_TEST_FILE_LINES = 500
+_MAX_SOURCE_FILE_LINES_KEY = "max-source-file-lines"
+_MAX_TEST_FILE_LINES_KEY = "max-test-file-lines"
+_DEFAULT_MAX_SOURCE_FILE_LINES = 250
+_DEFAULT_MAX_TEST_FILE_LINES = 500
 _SourcePosition: TypeAlias = tuple[int, int]
 _SourceSpan: TypeAlias = tuple[_SourcePosition, _SourcePosition]
 
@@ -45,7 +45,7 @@ def check_source_module_size(path: Path, source: str) -> Iterator[Violation]:
     if tree is None:
         return
     limit = _max_file_lines(
-        path, MAX_SOURCE_FILE_LINES_KEY, DEFAULT_MAX_SOURCE_FILE_LINES
+        path, _MAX_SOURCE_FILE_LINES_KEY, _DEFAULT_MAX_SOURCE_FILE_LINES
     )
     code_lines = _module_code_lines(tree, source)
     if len(code_lines) <= limit:
@@ -72,7 +72,9 @@ def check_test_module_size(path: Path, source: str) -> Iterator[Violation]:
     tree = _parse_python(path, source)
     if tree is None:
         return
-    limit = _max_file_lines(path, MAX_TEST_FILE_LINES_KEY, DEFAULT_MAX_TEST_FILE_LINES)
+    limit = _max_file_lines(
+        path, _MAX_TEST_FILE_LINES_KEY, _DEFAULT_MAX_TEST_FILE_LINES
+    )
     code_lines = _module_code_lines(tree, source)
     if len(code_lines) <= limit:
         return
