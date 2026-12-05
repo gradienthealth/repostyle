@@ -86,6 +86,14 @@ class TestCheckDuplicateTypeName:
             ),
             (
                 {
+                    "pkg/base.py": "class Repository: ...\n",
+                    "pkg/rows.py": "from pkg import base\n\n\n"
+                    "class Repository(base.Repository[int]): ...\n",
+                },
+                "",
+            ),
+            (
+                {
                     "pkg/a.py": "class Clock: ...\n",
                     "pkg/b.py": "import sys\n\nif sys.platform:\n"
                     "    class Clock: ...\n",
@@ -99,14 +107,23 @@ class TestCheckDuplicateTypeName:
                 },
                 '[tool.repostyle]\ntype-name-scopes = ["src/pkg/*"]\n',
             ),
+            (
+                {
+                    "one/a.py": "class InputData: ...\n",
+                    "two/b.py": "class InputData: ...\n",
+                },
+                '[tool.repostyle]\ntype-name-scopes = ["*"]\n',
+            ),
         ],
         ids=[
             "private-names",
             "test-module",
             "separate-packages",
             "subclass-of-namesake",
+            "subclass-of-generic-namesake",
             "nested-definition",
             "configured-scopes",
+            "scope-glob-above-packages",
         ],
     )
     def test_NameDefinedOnceInScope_NoViolation(
@@ -114,6 +131,22 @@ class TestCheckDuplicateTypeName:
     ) -> None:
         files = _tree(tmp_path, modules, pyproject)
         assert list(check_duplicate_type_name(files)) == []
+
+    def test_NestedConfigSortsFirst_EachModuleReadsItsOwn(self, tmp_path: Path) -> None:
+        modules = {
+            "components/one/a.py": "class InputData: ...\n",
+            "components/two/b.py": "class InputData: ...\n",
+        }
+        files = _tree(
+            tmp_path,
+            modules,
+            '[tool.repostyle]\ntype-name-scopes = ["src/components/*"]\n',
+        )
+        nested = tmp_path / "src" / "aaa"
+        nested.mkdir()
+        (nested / "pyproject.toml").write_text("", encoding="utf-8")
+        (nested / "x.py").write_text("", encoding="utf-8")
+        assert list(check_duplicate_type_name([(nested / "x.py", ""), *files])) == []
 
     def test_ModulesOutsideAnyPackage_NoViolation(self, tmp_path: Path) -> None:
         (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")

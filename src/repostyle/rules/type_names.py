@@ -11,7 +11,7 @@ import ast
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from fnmatch import fnmatch
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from repostyle._shared import (
     _is_test_file,
@@ -38,10 +38,11 @@ def check_duplicate_type_name(
     Two definitions of one name drift apart, and a reader or an import picks
     the wrong one: keep one definition and import it, or rename the one that
     means something else. A scope is the top-level package by default; each
-    directory matching a `type-name-scopes` glob is a scope of its own, for a
-    repository whose subpackages ship independently. A class that subclasses a
-    base of its own name, such as a servicer over its generated stub, does not
-    count. Test modules and modules outside any package are skipped.
+    directory inside it that matches a `type-name-scopes` glob is a scope of
+    its own, for a repository whose subpackages ship independently. A class
+    that subclasses a base of its own name, such as a servicer over its
+    generated stub, does not count. Test modules and modules outside any
+    package are skipped.
     """
     if not files:
         return
@@ -55,18 +56,19 @@ def check_duplicate_type_name(
 
 def _definitions_by_name(
     files: Sequence[tuple[Path, str]],
-) -> dict[tuple[str, str], list[_Definition]]:
-    """Groups non-test modules' public type definitions by scope and name."""
-    config = find_config_file(files[0][0])
-    root = config.parent.resolve() if config is not None else None
-    scope_globs = _string_list(_repostyle_table(config), TYPE_NAME_SCOPES_KEY)
-    by_name: dict[tuple[str, str], list[_Definition]] = {}
+) -> dict[tuple[Path, str], list[_Definition]]:
+    """Groups non-test modules' public type definitions by scope and name.
+
+    Each module reads its own nearest config file, as the per-file rules do.
+    """
+    by_name: dict[tuple[Path, str], list[_Definition]] = {}
     for path, source in files:
+        config = find_config_file(path)
         relative = _relative_to_pyproject(path, config)
         tree = _parse_python(path, source)
         if not isinstance(tree, ast.Module) or _is_test_file(Path(relative)):
             continue
-        scope = _scope(path, relative, root, scope_globs)
+        scope = _scope(path, config)
         if scope is None:
             continue
         for node in tree.body:
@@ -122,28 +124,36 @@ def _defined_type_name(node: ast.stmt) -> str | None:
 
 
 def _extends_namesake(node: ast.ClassDef) -> bool:
-    """Reports whether a class names a base with its own simple name."""
+    """Reports whether a class names a base with its own simple name.
+
+    A generic base such as `base.Repository[Model]` counts by its origin.
+    """
     for base in node.bases:
-        if isinstance(base, ast.Attribute) and base.attr == node.name:
+        origin = base.value if isinstance(base, ast.Subscript) else base
+        if isinstance(origin, ast.Attribute) and origin.attr == node.name:
             return True
     return False
 
 
-def _scope(
-    path: Path, relative: str, root: Path | None, scope_globs: tuple[str, ...]
-) -> str | None:
-    """Names the scope a module's type names share, or `None` outside one.
+def _scope(path: Path, config: Path | None) -> Path | None:
+    """Returns the directory whose modules share type names, `None` for none.
 
-    The shallowest ancestor directory matching a scope glob wins; otherwise the
-    scope is the module's top-level package below `root`.
+    The scope is the module's top-level package below the config file's
+    directory, or the shallowest directory inside that package, the package
+    included, that matches a `type-name-scopes` glob.
     """
+    root = config.parent.resolve() if config is not None else None
     package = _top_package(path, root)
     if package is None:
         return None
-    for parent in reversed(PurePosixPath(relative).parents):
-        if any(fnmatch(str(parent), glob) for glob in scope_globs):
-            return str(parent)
-    return str(package)
+    globs = _string_list(_repostyle_table(config), TYPE_NAME_SCOPES_KEY)
+    inner = path.resolve().parent.relative_to(package)
+    for directory in [*reversed(inner.parents), inner]:
+        candidate = package / directory
+        relative = _relative_to_pyproject(candidate, config)
+        if any(fnmatch(relative, glob) for glob in globs):
+            return candidate
+    return package
 
 
 def _top_package(path: Path, root: Path | None) -> Path | None:
