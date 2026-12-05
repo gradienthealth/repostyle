@@ -12,6 +12,7 @@ from repostyle.rules._violation import (
     RS_ELEMENT_ORDER,
     RS_EQ_HASH_PAIRING,
     RS_EXCEPTION_ALIAS,
+    RS_FIELD_NAME_DIGEST,
     RS_FILENAME_CONVENTION,
     RS_GCP_BARE_IDENTIFIER,
     RS_IMPERATIVE_DOCSTRING_OPENING,
@@ -31,6 +32,9 @@ from repostyle.rules.annotations import (
 )
 from repostyle.rules.complexity import (
     check_cognitive_complexity,
+)
+from repostyle.rules.digests import (
+    check_field_name_digest,
 )
 from repostyle.rules.docstrings import (
     check_imperative_docstring_opening,
@@ -110,4 +114,5 @@ RULES = {
     RS_RANGE_LEN_REINDEX: (check_range_len_reindex,),
     RS_PRIVATE_IMPORT: (check_private_import,),
     RS_OVER_BROAD_EXCEPT: (check_over_broad_except,),
+    RS_FIELD_NAME_DIGEST: (check_field_name_digest,),
 }
