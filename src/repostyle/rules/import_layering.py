@@ -8,7 +8,7 @@ nothing.
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator
+from collections.abc import Iterator, Set
 from fnmatch import fnmatch
 from functools import lru_cache
 from pathlib import Path
@@ -47,7 +47,7 @@ def check_banned_import_by_path(path: Path, source: str) -> Iterator[Violation]:
     if tree is None:
         return
     for node in _walk_tree(tree):
-        for name in _imported_sources(node):
+        for name in _imported_sources(node, banned):
             if _is_banned(name, banned):
                 yield Violation(
                     node.lineno,
@@ -69,15 +69,24 @@ def _banned_imports(pyproject: Path) -> tuple[_BannedImportRule, ...]:
     return tuple((glob, frozenset(sources)) for glob, sources in table.items())
 
 
-def _imported_sources(node: ast.AST) -> Iterator[str]:
-    """Yields the absolute module names an import statement names."""
+def _imported_sources(node: ast.AST, banned: Set[str]) -> Iterator[str]:
+    """Yields the absolute module names an import statement names.
+
+    `from pkg import name` names `pkg` itself when `pkg` is banned, so the
+    statement reports once; otherwise it names each `pkg.name`, which catches
+    `from google.cloud import bigquery` under a `google.cloud.bigquery` ban.
+    """
     if isinstance(node, ast.Import):
         for alias in node.names:
             yield alias.name
     elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-        yield node.module
+        if _is_banned(node.module, banned):
+            yield node.module
+            return
+        for alias in node.names:
+            yield f"{node.module}.{alias.name}"
 
 
-def _is_banned(name: str, banned: frozenset[str]) -> bool:
+def _is_banned(name: str, banned: Set[str]) -> bool:
     """Reports whether dotted module `name` is a banned source or under one."""
     return any(name == source or name.startswith(f"{source}.") for source in banned)
