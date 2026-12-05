@@ -79,12 +79,13 @@ Version-control metadata, caches, virtual environments, `node_modules`, build ou
 [tool.repostyle]
 test-naming-globs = ["tests/unit/test_*.py"]
 port-path-globs = ["src/*/application/ports/*.py"]
+private-import-test-globs = ["tests/*"]
 
 [tool.repostyle.banned-imports]
 "src/*/domain/*.py" = ["django", "requests"]
 ```
 
-`test-naming-globs` scopes RS002. `port-path-globs` scopes RS006. The `banned-imports` keys scope RS017 and their values name forbidden import roots.
+`test-naming-globs` scopes RS002. `port-path-globs` scopes RS006. `private-import-test-globs` names the test modules RS048 checks; it is empty by default, so tests may import private names until a repository opts them in. The `banned-imports` keys scope RS017 and their values name forbidden import roots.
 
 ## Configure names and prose
 
