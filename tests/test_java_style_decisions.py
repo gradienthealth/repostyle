@@ -2,7 +2,6 @@ from pathlib import Path
 
 import pytest
 
-from repostyle.languages import java_code_tokens, java_declarations
 from repostyle.rules import (
     RS_ASSERTION_LIBRARY,
     RS_COGNITIVE_COMPLEXITY,
@@ -16,13 +15,16 @@ from repostyle.rules import (
     check_javadoc_tag_punctuation,
     check_nonstandard_dash_in_docstrings,
 )
-from repostyle.rules.java._complexity import java_cognitive_complexity
 from repostyle.rules.prose_typography import fix_nonstandard_dash_in_docstrings
 from repostyle.runner import fix_path, resolve_rules_for_paths
 
 _PATH = Path("src/main/java/io/example/Widget.java")
 
 _TEST_PATH = Path("src/test/java/io/example/WidgetTest.java")
+
+_SIX_NESTED_IFS = (
+    "if (a) { if (b) { if (c) { if (d) { if (e) { if (f) { run(); } } } } } }"
+)
 
 
 class TestJavadocDash:
@@ -177,26 +179,25 @@ class TestAssertionLibrarySetting:
 
 class TestJavaReviewSignals:
     def test_DeeplyBranchedMethod_IsOverTheComplexityLimit(self) -> None:
-        body = (
-            "if (a) { if (b) { if (c) { if (d) { if (e) { if (f) { run(); } } } } } }"
-        )
-        source = f"class W {{\n  void f() {{ {body} }}\n}}\n"
+        source = f"class W {{\n  void f() {{ {_SIX_NESTED_IFS} }}\n}}\n"
         violations = list(check_java_cognitive_complexity(_PATH, source))
         assert [v.rule for v in violations] == [RS_COGNITIVE_COMPLEXITY]
 
     @pytest.mark.parametrize(
-        "body",
+        ("body", "score"),
         [
-            "try { if (a) { run(); } } finally { if (b) { run(); } }",
-            "switch (m) { case A -> { if (a) { run(); } } default -> run(); }",
+            (f"try {{ {_SIX_NESTED_IFS} }} finally {{ run(); }}", 21),
+            (
+                f"switch (m) {{ case A -> {{ {_SIX_NESTED_IFS} }} default -> run(); }}",
+                28,
+            ),
         ],
         ids=["try_finally", "switch_rule"],
     )
-    def test_NonBranchingBlock_AddsNoNesting(self, body: str) -> None:
-        code = java_code_tokens(f"class W {{ void f() {{ {body} }} }}")
-        (_, method) = java_declarations(f"class W {{ void f() {{ {body} }} }}")
-        expected = 2 if body.startswith("try") else 3
-        assert java_cognitive_complexity(code, method.body) == expected
+    def test_NonBranchingBlock_AddsNoNesting(self, body: str, score: int) -> None:
+        source = f"class W {{\n  void f() {{ {body} }}\n}}\n"
+        (violation,) = check_java_cognitive_complexity(_PATH, source)
+        assert f"cognitive complexity {score};" in violation.message
 
     def test_UndocumentedManyParameterTrivialMethod_IsQuiet(self) -> None:
         source = "class W {\n  void f(int a, int b, int c, int d) {}\n}\n"

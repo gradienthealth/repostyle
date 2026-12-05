@@ -20,8 +20,8 @@ from repostyle.rules import (
     check_java_param_described_in_prose,
     check_java_too_many_parameters,
     check_record_component_tags,
+    run_rule,
 )
-from repostyle.rules._registry import run_rule
 
 _PATH = Path("src/main/java/io/example/Widget.java")
 

@@ -1,9 +1,7 @@
 import re
 from pathlib import Path
 
-from repostyle.rules import ALL_RULE_IDS
-from repostyle.rules._registry import FIXABLE_RULES, RULE_SEVERITY
-from repostyle.rules._violation import Severity
+from repostyle.rules import ALL_RULE_IDS, FIXABLE_RULES, RULE_SEVERITY, Severity
 
 _RULE_REFERENCE = Path(__file__).resolve().parent.parent / "docs" / "rules.md"
 _TABLE_ROW = re.compile(r"^\| (RS\d{3}) \| (error|warning) \|", re.MULTILINE)
