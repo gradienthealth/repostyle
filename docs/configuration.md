@@ -85,7 +85,7 @@ private-import-test-globs = ["tests/unit/*"]
 "src/*/domain/*.py" = ["django", "requests"]
 ```
 
-`test-naming-globs` scopes RS002. `port-path-globs` scopes RS006. RS048 checks every test module by default; `private-import-test-globs` limits it to the test modules that match, and `private-import-test-globs = []` exempts all of them. List generated code, such as `_grpc` stubs, under `exclude` to silence findings inside it; a test that imports a first-party package's generated `_grpc` subpackage is still checked, so import what it needs through a public module. The `banned-imports` keys scope RS017 and their values name forbidden import roots.
+`test-naming-globs` scopes RS002. `port-path-globs` scopes RS006. RS048 checks every test module by default; `private-import-test-globs` limits it to the test modules that match, and `private-import-test-globs = []` exempts all of them. List generated code, such as `_grpc` stubs, under `exclude` to silence findings inside it; a test that imports a first-party package's generated `_grpc` subpackage is still checked, so import what it needs through a public module. The `banned-imports` keys scope RS017 and their values name forbidden modules; a ban covers each module's submodules and every absolute import form, so banning `google.cloud.bigquery` also flags `from google.cloud import bigquery`.
 
 ## Configure names and prose
 
