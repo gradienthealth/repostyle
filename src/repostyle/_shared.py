@@ -210,8 +210,7 @@ def _classify_gitignore_line(line: str) -> tuple[str, str] | None:
         return None
     negation = line.startswith("!")
     body = line[1:] if negation else line
-    if body.startswith("\\"):
-        body = body[1:]
+    body = body.removeprefix("\\")
     body = body.strip("/")
     if not body:
         return None

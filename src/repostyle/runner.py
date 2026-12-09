@@ -191,10 +191,11 @@ def _check_assertion_library_setting(config: Mapping[str, object] | None) -> Non
         return
     configured = config["assertion-library"]
     if configured not in ASSERTION_LIBRARIES:
-        raise ValueError(
+        message = (
             f"unknown `assertion-library` value {configured!r}: choose one of "
             f"{', '.join(sorted(ASSERTION_LIBRARIES))}"
         )
+        raise ValueError(message)
 
 
 def _check_baseline_setting(config: Mapping[str, object] | None) -> None:
@@ -212,10 +213,11 @@ def _check_baseline_setting(config: Mapping[str, object] | None) -> None:
     configured = config["baseline"]
     if configured is False or (isinstance(configured, str) and configured):
         return
-    raise ValueError(
+    message = (
         f"invalid `baseline` value {configured!r}: set a path to the baseline "
         "file, or `false` to opt out of a baseline"
     )
+    raise ValueError(message)
 
 
 def _check_languages_setting(config: Mapping[str, object] | None) -> None:
@@ -235,16 +237,18 @@ def _check_languages_setting(config: Mapping[str, object] | None) -> None:
     if not isinstance(configured, list) or not all(
         isinstance(name, str) for name in configured
     ):
-        raise ValueError(
+        message = (
             f"invalid `languages` value {configured!r}: list language names "
             f"from {', '.join(sorted(known))}"
         )
+        raise ValueError(message)
     unknown = set(configured) - known
     if unknown:
-        raise ValueError(
+        message = (
             f"unknown repostyle language(s): {', '.join(sorted(unknown))}. "
             f"Known languages: {', '.join(sorted(known))}."
         )
+        raise ValueError(message)
 
 
 def resolve_enabled_rules(config: Mapping[str, object] | None) -> frozenset[str]:
@@ -265,10 +269,11 @@ def resolve_enabled_rules(config: Mapping[str, object] | None) -> frozenset[str]
     ignore_set = _rule_id_set(config, "ignore")
     unknown = (select_set | ignore_set) - known
     if unknown:
-        raise ValueError(
+        message = (
             f"unknown repostyle rule id(s): {', '.join(sorted(unknown))}. "
             f"Known ids: {', '.join(sorted(known))}."
         )
+        raise ValueError(message)
     selected = select_set if select_set else known
     return selected - ignore_set
 
@@ -289,10 +294,11 @@ def resolve_promoted_rules(config: Mapping[str, object] | None) -> frozenset[str
     promoted = _rule_id_set(config, "error") if config else frozenset()
     unknown = promoted - known
     if unknown:
-        raise ValueError(
+        message = (
             f"unknown repostyle rule id(s): {', '.join(sorted(unknown))}. "
             f"Known ids: {', '.join(sorted(known))}."
         )
+        raise ValueError(message)
     return known if config and config.get("warnings-as-errors") is True else promoted
 
 
@@ -309,9 +315,8 @@ def _rule_id_set(config: Mapping[str, object], key: str) -> frozenset[str]:
     if not isinstance(raw, list | tuple) or not all(
         isinstance(item, str) for item in raw
     ):
-        raise ValueError(
-            f"invalid `{key}` value {raw!r}: expected an array of rule ids"
-        )
+        message = f"invalid `{key}` value {raw!r}: expected an array of rule ids"
+        raise ValueError(message)
     return frozenset(raw)
 
 

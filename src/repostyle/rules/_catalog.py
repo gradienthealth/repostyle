@@ -26,7 +26,8 @@ def _load_catalog() -> dict[str, RuleDoc]:
     catalog: dict[str, RuleDoc] = {}
     for rule_id, value in records.items():
         if not isinstance(value, dict):
-            raise TypeError(f"catalog entry {rule_id} must be a table")
+            message = f"catalog entry {rule_id} must be a table"
+            raise TypeError(message)
         catalog[rule_id] = RuleDoc(
             name=_string(value, "name", rule_id),
             summary=_string(value, "summary", rule_id),
@@ -42,7 +43,8 @@ def _examples(record: dict[str, Any], rule_id: str) -> tuple[Example, ...]:
     """Returns validated examples from one catalog record."""
     value = record.get("examples")
     if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
-        raise TypeError(f"catalog entry {rule_id} has invalid `examples`")
+        message = f"catalog entry {rule_id} has invalid `examples`"
+        raise TypeError(message)
     return tuple(
         Example(
             bad=_string(item, "bad", rule_id),
@@ -57,7 +59,8 @@ def _string(record: dict[str, Any], field: str, rule_id: str) -> str:
     """Returns a required string from one catalog record."""
     value = record.get(field)
     if not isinstance(value, str):
-        raise TypeError(f"catalog entry {rule_id} has invalid `{field}`")
+        message = f"catalog entry {rule_id} has invalid `{field}`"
+        raise TypeError(message)
     return value
 
 
@@ -65,7 +68,8 @@ def _strings(record: dict[str, Any], field: str, rule_id: str) -> tuple[str, ...
     """Returns a required string array from one catalog record."""
     value = record.get(field)
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        raise TypeError(f"catalog entry {rule_id} has invalid `{field}`")
+        message = f"catalog entry {rule_id} has invalid `{field}`"
+        raise TypeError(message)
     return tuple(value)
 
 

@@ -49,7 +49,7 @@ def check_java_test_naming(path: Path, source: str) -> Iterator[Violation]:
 _TEST_NAME_PATTERN = re.compile(r"^[a-z][A-Za-z0-9]*_[a-z][A-Za-z0-9]*$")
 
 
-def check_java_no_mock_library(path: Path, source: str) -> Iterator[Violation]:
+def check_java_no_mock_library(_path: Path, source: str) -> Iterator[Violation]:
     """Rejects a Java mock-library import; write a fake instead.
 
     Mockito, EasyMock, PowerMock, JMock, and MockK verify a unit by the calls

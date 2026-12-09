@@ -16,7 +16,8 @@ def __getattr__(name: str) -> object:
     """Loads and caches a public rule symbol from its owning module."""
     module_name = EXPORT_MODULES.get(name)
     if module_name is None:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+        message = f"module {__name__!r} has no attribute {name!r}"
+        raise AttributeError(message)
     value = getattr(import_module(module_name), name)
     globals()[name] = value
     return value

@@ -46,9 +46,16 @@ ignore = [
     "D417",
     "TRY003",
 ]
+# A (flake8-builtins) flags variables, parameters, and attributes that shadow
+# Python builtins (`id`, `type`, `list`), avoiding surprising name collisions.
+#
 # ANN401 bans typing.Any in a parameter or return annotation: an Any in a
 # signature opts that edge out of type checking. Only ANN401 is selected, not
 # the whole ANN group, which would demand annotations everywhere.
+#
+# ARG (flake8-unused-arguments) flags unused arguments in functions, methods,
+# and lambdas so dead parameters are removed or marked with a leading
+# underscore when a callback or protocol fixes the signature.
 #
 # Complexity and size guardrails: C90 (cyclomatic, threshold in [lint.mccabe])
 # and the PLR caps on returns/branches/statements.
@@ -73,9 +80,16 @@ ignore = [
 # `timedelta` (RS007) should never store a naive timestamp: the missing zone is
 # a latent bug the moment two environments disagree on local time.
 #
+# EM (flake8-errmsg) requires building an exception message in a variable
+# before `raise`, so tracebacks do not repeat the message on both the `raise`
+# line and the exception line.
+#
 # ERA (eradicate) flags commented-out code. The house comment rules
 # (RS020/RS021/RS022/RS038) govern comment prose but have no rule against dead
 # code left as a comment, the most common comment smell.
+#
+# FURB (refurb) flags outdated Python idioms that have a cleaner standard
+# modernization.
 #
 # G (flake8-logging-format) and LOG (flake8-logging) govern logging-call shape.
 # G flags an f-string-, %-, or +-built log message; the argument should stay a
@@ -93,6 +107,9 @@ ignore = [
 # and a mismatched implicit/explicit return -- guard-clause hygiene that keeps
 # a function's exits uniform.
 #
+# SLF (flake8-self) flags private-member access from outside the owning class;
+# this matches the house rule (RS048) that tests import no private names.
+#
 # T20 (flake8-print) flags a `print()` in production; observability goes
 # through logging, not stdout. A genuine CLI entrypoint that prints for the
 # user is exempted with a per-file ignore in the consuming repo.
@@ -101,16 +118,20 @@ ignore = [
 # a long `try` body, a `return` inside `try`. TRY003 alone is turned off in the
 # `ignore` list above.
 select = [
+    "A",       # flake8-builtins (shadowed builtins)
     "ANN401",  # any-type (ban typing.Any in annotations)
+    "ARG",     # flake8-unused-arguments (unused arguments)
     "B",       # flake8-bugbear
     "C4",      # flake8-comprehensions
     "C90",     # mccabe cyclomatic complexity
     "D",       # pydocstyle (Google convention)
     "DTZ",     # flake8-datetimez (naive datetime without tzinfo)
     "E",       # pycodestyle errors
+    "EM",      # flake8-errmsg (assign exception message to variable)
     "ERA",     # eradicate (commented-out code)
     "F",       # pyflakes
     "FBT",     # flake8-boolean-trap (boolean positional arguments)
+    "FURB",    # refurb (modernization idioms)
     "G",       # flake8-logging-format (no f-string/%/+ log message)
     "I",       # isort
     "LOG",     # flake8-logging (logging.warn, exc_info misuse)
@@ -125,6 +146,7 @@ select = [
     "RET",     # flake8-return (else-after-return, redundant else)
     "RUF",     # ruff-specific
     "SIM",     # flake8-simplify
+    "SLF",     # flake8-self (private-member access)
     "T20",     # flake8-print (print in production)
     "TID",     # flake8-tidy-imports (ban relative imports)
     "TRY",     # tryceratops (error-handling smells; TRY003 ignored)
