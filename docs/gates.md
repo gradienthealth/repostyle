@@ -98,7 +98,7 @@ reportImplicitStringConcatenation = "error"
 reportImportCycles = "error"
 ```
 
-- `explicit-override` and `reportImplicitOverride` catch orphaned overrides after a base rename.
+- `explicit-override` and `reportImplicitOverride` require `@override` on every overriding method; once it is there, renaming the base method makes the checker report the override that no longer matches.
 - `exhaustive-match` catches a `match` missing a case.
 - `redundant-expr` catches conditions and expressions whose outcome is already fixed.
 - `reportCallInDefaultInitializer` catches default arguments that evaluate a call once at definition time.

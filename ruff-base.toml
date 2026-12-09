@@ -28,9 +28,11 @@ quote-style = "double"
 #
 # TRY003 (raise-vanilla-args) flags a long literal message passed to an
 # exception. It is ignored because it fights the house preference for a
-# context-rich exception message that names what failed and with which values
-# (`raise ValueError(f"batch_size must be > 0, got {n}")`); the rest of TRY,
-# selected below, still enforces the error-handling discipline the house wants.
+# context-rich exception message that names what failed and with which values.
+# EM wants that message in a variable first, as in
+# `message = f"batch_size must be > 0, got {n}"` followed by
+# `raise ValueError(message)`. The rest of TRY, selected below, still enforces
+# the error-handling discipline the house wants.
 ignore = [
     "E501",
     "D100",
