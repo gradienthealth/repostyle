@@ -5,9 +5,7 @@ import pytest
 from repostyle.rules import (
     RS_STDLIB_TYPE_CHECKING_IMPORT,
     check_stdlib_type_checking_import,
-    fix_stdlib_type_checking_import,
 )
-from repostyle.runner import fix_path
 
 _PY314 = '[project]\nname = "pkg"\nrequires-python = ">=3.14"\n'
 _STDLIB_BLOCK = (
@@ -69,6 +67,8 @@ class TestCheckStdlibTypeCheckingImport:
             + "if TYPE_CHECKING:\n    import datetime\n",
             "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
             + "    import datetime\n\ndel TYPE_CHECKING\n",
+            'from typing import TYPE_CHECKING\n\nmatch "x":\n    case Path:\n'
+            + "        pass\n\nif TYPE_CHECKING:\n    from pathlib import Path\n",
         ],
         ids=[
             "mixed_with_first_party",
@@ -88,6 +88,7 @@ class TestCheckStdlibTypeCheckingImport:
             "relative_flag_import",
             "conditional_flag_write",
             "deleted_flag",
+            "match_capture",
         ],
     )
     def test_BlockNotOnlyStdlibImports_NoViolation(
@@ -122,90 +123,6 @@ class TestCheckStdlibTypeCheckingImport:
         target = _module(tmp_path, _STDLIB_BLOCK, pyproject)
         violations = list(check_stdlib_type_checking_import(target, _STDLIB_BLOCK))
         assert [v.line for v in violations] == [3]
-
-
-class TestFixStdlibTypeCheckingImport:
-    @pytest.mark.parametrize(
-        ("source", "expected"),
-        [
-            pytest.param(
-                _STDLIB_BLOCK,
-                "from typing import TYPE_CHECKING\n\n"
-                + "from collections.abc import Iterator\n",
-                id="single_import",
-            ),
-            pytest.param(
-                "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
-                + "    # Used in signatures.\n    import datetime\n\n    from pathlib import (\n"
-                + "        Path,\n    )\n\nX: int = 1\n",
-                "from typing import TYPE_CHECKING\n\n"
-                + "# Used in signatures.\nimport datetime\n\nfrom pathlib import (\n"
-                + "    Path,\n)\n\nX: int = 1\n",
-                id="comments_and_continuation",
-            ),
-            pytest.param(
-                "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING: import datetime\n",
-                "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING: import datetime\n",
-                id="same_line_body_untouched",
-            ),
-            pytest.param(
-                "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
-                + "    import datetime\n\n    # Trailing note.\nX = 1\n",
-                "from typing import TYPE_CHECKING\n\n"
-                + "import datetime\n\n# Trailing note.\nX = 1\n",
-                id="trailing_suite_comment",
-            ),
-            pytest.param(
-                'S = "\u2028"\nkeep = 1\nfrom typing import TYPE_CHECKING\n'
-                + "if TYPE_CHECKING:\n    import datetime\n",
-                'S = "\u2028"\nkeep = 1\nfrom typing import TYPE_CHECKING\n'
-                + "import datetime\n",
-                id="unicode_line_separator_in_string",
-            ),
-            pytest.param(
-                "from typing import TYPE_CHECKING\r\n\r\nif TYPE_CHECKING:\r\n"
-                + "    import datetime\r\n",
-                "from typing import TYPE_CHECKING\r\n\r\nimport datetime\r\n",
-                id="crlf",
-            ),
-        ],
-    )
-    def test_FlaggedBlock_HoistsItsImports(
-        self, tmp_path: Path, source: str, expected: str
-    ) -> None:
-        target = _module(tmp_path, source)
-        assert fix_stdlib_type_checking_import(target, source) == expected
-
-    @pytest.mark.parametrize(
-        "source",
-        [
-            "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n\timport datetime\n",
-            "from typing import TYPE_CHECKING\n\nif (\n    TYPE_CHECKING\n):\n"
-            + "    import datetime\n",
-            "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:  # Why.\n"
-            + "    import datetime\n",
-        ],
-        ids=["tab_indent", "multiline_header", "header_comment"],
-    )
-    def test_UnusualLayout_FlaggedButLeftForAPerson(
-        self, tmp_path: Path, source: str
-    ) -> None:
-        target = _module(tmp_path, source)
-        assert len(list(check_stdlib_type_checking_import(target, source))) == 1
-        assert fix_stdlib_type_checking_import(target, source) == source
-
-    def test_SkippedLine_LeavesBlock(self, tmp_path: Path) -> None:
-        target = _module(tmp_path, _STDLIB_BLOCK)
-        fixed = fix_stdlib_type_checking_import(target, _STDLIB_BLOCK, frozenset({3}))
-        assert fixed == _STDLIB_BLOCK
-
-    def test_FixPath_RewritesFileAndSecondRunIsStable(self, tmp_path: Path) -> None:
-        target = _module(tmp_path, _STDLIB_BLOCK)
-        _ = fix_path(target, frozenset({RS_STDLIB_TYPE_CHECKING_IMPORT}))
-        once = target.read_text(encoding="utf-8")
-        _ = fix_path(target, frozenset({RS_STDLIB_TYPE_CHECKING_IMPORT}))
-        assert "if TYPE_CHECKING" not in once
-        assert target.read_text(encoding="utf-8") == once
 
 
 def _module(tmp_path: Path, source: str, pyproject: str = _PY314) -> Path:

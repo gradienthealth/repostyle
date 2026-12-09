@@ -10,13 +10,12 @@ from __future__ import annotations
 
 import ast
 import builtins
-import re
 from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-from repostyle._shared import EMPTY_LINES, parse_python
+from repostyle._shared import parse_python
 from repostyle.rules._python_target import target_minor
 from repostyle.rules._violation import RS_STDLIB_TYPE_CHECKING_IMPORT, Violation
 
@@ -51,12 +50,9 @@ _PORTABLE_MODULES: Final = frozenset(
         "types",
         "typing",
         "uuid",
-        "zoneinfo",
     }
 )
 _BUILTIN_NAMES: Final = frozenset(dir(builtins))
-_FIXABLE_HEADER: Final = re.compile(r"if (?:typing\.)?TYPE_CHECKING:[ ]*\r?\n?")
-_PHYSICAL_LINE: Final = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$")
 
 
 def check_stdlib_type_checking_import(path: Path, source: str) -> Iterator[Violation]:
@@ -81,33 +77,6 @@ def check_stdlib_type_checking_import(path: Path, source: str) -> Iterator[Viola
             "move these standard-library imports out of `if TYPE_CHECKING:`; "
             + "annotations are deferred on Python 3.14",
         )
-
-
-def fix_stdlib_type_checking_import(
-    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
-) -> str:
-    """Hoists each flagged block's imports to module level.
-
-    Replaces the `if TYPE_CHECKING:` line and its suite with the suite
-    dedented, keeping comments inside it. Rewrites only a block whose header is
-    exactly `if TYPE_CHECKING:` or `if typing.TYPE_CHECKING:` on its own line
-    and whose suite is indented with spaces; any other block, and a block whose
-    line is in `skip_lines`, is left for a person. The `TYPE_CHECKING` import
-    may become unused; ruff's F401 fix removes it.
-    """
-    lines = _PHYSICAL_LINE.findall(source)
-    for block in reversed(_stdlib_blocks(path, source)):
-        if block.lineno in skip_lines:
-            continue
-        end = _suite_end(lines, block)
-        indent = " " * block.body[0].col_offset
-        suite = lines[block.lineno : end]
-        if not _FIXABLE_HEADER.fullmatch(lines[block.lineno - 1]) or any(
-            line.strip() and not line.startswith(indent) for line in suite
-        ):
-            continue
-        lines[block.lineno - 1 : end] = [line.removeprefix(indent) for line in suite]
-    return "".join(lines)
 
 
 def _stdlib_blocks(path: Path, source: str) -> tuple[ast.If, ...]:
@@ -138,20 +107,11 @@ def _binding_counts(tree: ast.Module) -> Counter[str]:
     """Counts every binding of every name anywhere in the module.
 
     Counts assignments, deletions, imports (`*` for a wildcard), definitions,
-    and `global` or `nonlocal` declarations, in every scope, so a name counted
-    once is bound by exactly one statement.
+    pattern captures, `except ... as` names, and `global` or `nonlocal`
+    declarations, in every scope, so a name counted once is bound by exactly
+    one statement.
     """
-    counts: Counter[str] = Counter()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store | ast.Del):
-            counts[node.id] += 1
-        elif isinstance(node, ast.Import | ast.ImportFrom):
-            counts.update(_alias_binding(alias) for alias in node.names)
-        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
-            counts[node.name] += 1
-        elif isinstance(node, ast.Global | ast.Nonlocal):
-            counts.update(node.names)
-    return counts
+    return Counter(name for node in ast.walk(tree) for name in _node_bindings(node))
 
 
 def _imports_portably(stmt: ast.stmt, bindings: Counter[str]) -> bool:
@@ -174,6 +134,31 @@ def _imports_portably(stmt: ast.stmt, bindings: Counter[str]) -> bool:
     )
 
 
+def _node_bindings(node: ast.AST) -> tuple[str, ...]:
+    """Returns the names one AST node binds, `*` for a wildcard import."""
+    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store | ast.Del):
+        names: tuple[str | None, ...] = (node.id,)
+    elif isinstance(node, ast.Import | ast.ImportFrom):
+        names = tuple(_alias_binding(alias) for alias in node.names)
+    elif isinstance(node, ast.Global | ast.Nonlocal):
+        names = tuple(node.names)
+    elif isinstance(node, ast.MatchMapping):
+        names = (node.rest,)
+    elif isinstance(
+        node,
+        ast.FunctionDef
+        | ast.AsyncFunctionDef
+        | ast.ClassDef
+        | ast.MatchAs
+        | ast.MatchStar
+        | ast.ExceptHandler,
+    ):
+        names = (node.name,)
+    else:
+        names = ()
+    return tuple(name for name in names if name)
+
+
 def _alias_binding(alias: ast.alias) -> str:
     """Returns the name an import alias binds."""
     return alias.asname or alias.name.partition(".")[0]
@@ -188,27 +173,6 @@ def _reads_flag(test: ast.expr, flags: frozenset[str]) -> bool:
         and isinstance(test.value, ast.Name)
         and f"{test.value.id}.{test.attr}" in flags
     )
-
-
-def _suite_end(lines: list[str], block: ast.If) -> int:
-    """Returns the line after a block's suite, trailing comments included.
-
-    The AST ends the suite at its last statement. Comments indented at least to
-    the suite that follow it, across blank lines, belong to it too, so they
-    move with the imports instead of staying at their old depth.
-    """
-    end = block.end_lineno or block.lineno
-    indent = " " * block.body[0].col_offset
-    scan = end
-    while scan < len(lines):
-        line = lines[scan]
-        if line.startswith(indent) and line.lstrip(" ").startswith("#"):
-            end = scan = scan + 1
-        elif not line.strip():
-            scan += 1
-        else:
-            break
-    return end
 
 
 def _type_checking_flags(tree: ast.Module, bindings: Counter[str]) -> frozenset[str]:

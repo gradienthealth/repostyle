@@ -15,7 +15,6 @@ from repostyle.rules._violation import (
     RS_FINAL_CONSTANT,
     RS_NO_DOUBLE_BACKTICKS,
     RS_NONSTANDARD_DASH,
-    RS_STDLIB_TYPE_CHECKING_IMPORT,
     RS_STRING_FILL,
     RS_TERMINAL_PUNCTUATION,
 )
@@ -41,7 +40,6 @@ from repostyle.rules.docstrings import (
     fix_nonstandard_dash_in_docstrings,
 )
 from repostyle.rules.java import fix_javadoc_tag_punctuation
-from repostyle.rules.type_checking import fix_stdlib_type_checking_import
 
 # Each fixer rewrites one rule's findings, taking `(path, source,
 # skip_lines)` and returning the rewritten source. They run in this
@@ -52,7 +50,6 @@ from repostyle.rules.type_checking import fix_stdlib_type_checking_import
 Fixer = Callable[[Path, str, frozenset[int]], str]
 FIXERS: Final[tuple[tuple[str, Fixer], ...]] = (
     (RS_FINAL_CONSTANT, fix_final_constant),
-    (RS_STDLIB_TYPE_CHECKING_IMPORT, fix_stdlib_type_checking_import),
     (RS_NO_DOUBLE_BACKTICKS, fix_double_backticks),
     (RS_DOCSTRING_SECTION_ALIAS, fix_docstring_section_alias),
     (RS_ACRONYM_CASING_IN_PROSE, fix_acronym_casing_in_docstrings),
