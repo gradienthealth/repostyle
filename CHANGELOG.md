@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.46.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.45.0...repostyle-v0.46.0) (2026-12-09)
+
+
+### Features
+
+* **PROC-4603:** require Final on public module-level constants ([#213](https://github.com/gradienthealth/repostyle/issues/213)) ([b81dc8a](https://github.com/gradienthealth/repostyle/commit/b81dc8ac9d6777ab29244eef2567d9a212e3013c))
+
 ## [0.45.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.44.0...repostyle-v0.45.0) (2026-12-09)
 
 
