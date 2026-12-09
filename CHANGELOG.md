@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.45.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.44.0...repostyle-v0.45.0) (2026-12-09)
+
+
+### Features
+
+* **PROC-4593:** select ARG, SLF, EM, FURB, and A in the shared ruff base ([#211](https://github.com/gradienthealth/repostyle/issues/211)) ([a7df5d9](https://github.com/gradienthealth/repostyle/commit/a7df5d9ec732e1d3061d5fd244d3b1f0b458d0aa))
+
 ## [0.44.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.43.0...repostyle-v0.44.0) (2026-12-09)
 
 
