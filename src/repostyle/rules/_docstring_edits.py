@@ -181,7 +181,7 @@ def internal_comment_bullet_lists(
             assert open_item is not None
             open_item[2].append(text)
             continue
-        _comment_finish_bullet_item(open_item, items)
+        items.extend(_comment_finish_bullet_item(open_item))
         open_item = None
         if _comment_ends_bullet_list(
             is_bullet=is_bullet, items=items, indent=indent, list_indent=list_indent
@@ -193,7 +193,7 @@ def internal_comment_bullet_lists(
             if not items:
                 list_indent = indent
             open_item = (lineno, column + 1, [text])
-    _comment_finish_bullet_item(open_item, items)
+    items.extend(_comment_finish_bullet_item(open_item))
     if items:
         lists.append(items)
     return lists
@@ -213,14 +213,13 @@ def _comment_ends_bullet_list(
 
 
 def _comment_finish_bullet_item(
-    open_item: tuple[int, int, list[str]] | None, items: list[InternalBulletItem]
-) -> None:
-    """Appends an open comment bullet to its current list."""
+    open_item: tuple[int, int, list[str]] | None,
+) -> list[InternalBulletItem]:
+    """Converts an open comment bullet into a one-item list, or empty."""
     if open_item is None:
-        return
+        return []
     marker_line, marker_col, parts = open_item
-    items.append(InternalBulletItem(marker_line, marker_col, " ".join(parts)))
-    return
+    return [InternalBulletItem(marker_line, marker_col, " ".join(parts))]
 
 
 def internal_comment_lines(

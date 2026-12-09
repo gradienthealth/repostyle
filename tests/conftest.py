@@ -25,3 +25,26 @@ def git(git_repo: Path) -> Callable[..., None]:
         subprocess.run(["git", *args], cwd=git_repo, check=True, capture_output=True)
 
     return run
+
+
+_ModuleFile = tuple[Path, str]
+_ModuleMap = dict[str, str]
+
+
+@pytest.fixture
+def write_package(tmp_path: Path) -> Callable[[_ModuleMap], list[_ModuleFile]]:
+    """Returns a writer creating a minimal `src/pkg` package."""
+
+    def write(modules: _ModuleMap) -> list[_ModuleFile]:
+        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
+        package = tmp_path / "src" / "pkg"
+        package.mkdir(parents=True, exist_ok=True)
+        (package / "__init__.py").write_text("", encoding="utf-8")
+        files: list[tuple[Path, str]] = []
+        for name, source in modules.items():
+            path = package / name
+            path.write_text(source, encoding="utf-8")
+            files.append((path, source))
+        return files
+
+    return write

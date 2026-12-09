@@ -2,6 +2,7 @@
 
 from repostyle.rules._violation import (
     RS_ACRONYM_CASING,
+    RS_ARGUMENT_MUTATION,
     RS_BANNED_ABBREVIATION,
     RS_BANNED_IMPORT_BY_PATH,
     RS_BOOLEAN_PREFIX_REQUIRED,
@@ -71,6 +72,9 @@ from repostyle.rules.logging_phi import (
 from repostyle.rules.module_size import (
     check_source_module_size,
 )
+from repostyle.rules.mutation import (
+    check_argument_mutation,
+)
 from repostyle.rules.naming import (
     check_acronym_casing,
     check_banned_abbreviation,
@@ -115,4 +119,5 @@ RULES = {
     RS_PRIVATE_IMPORT: (check_private_import,),
     RS_OVER_BROAD_EXCEPT: (check_over_broad_except,),
     RS_FIELD_NAME_DIGEST: (check_field_name_digest,),
+    RS_ARGUMENT_MUTATION: (check_argument_mutation,),
 }

@@ -4,6 +4,14 @@ from __future__ import annotations
 
 import ast
 
+_ANNOTATION_PARSE_ERRORS = (
+    SyntaxError,
+    ValueError,
+    UnicodeError,
+    RecursionError,
+    MemoryError,
+)
+
 
 def has_decorator(
     node: ast.FunctionDef | ast.AsyncFunctionDef, names: frozenset[str] | set[str]
@@ -21,3 +29,11 @@ def has_decorator(
         if isinstance(target, ast.Attribute) and target.attr in names:
             return True
     return False
+
+
+def parse_annotation_string(text: str) -> ast.expr | None:
+    """Parses a stringified type annotation, returning `None` on failure."""
+    try:
+        return ast.parse(text, mode="eval").body
+    except _ANNOTATION_PARSE_ERRORS:
+        return None

@@ -1,6 +1,6 @@
 # Rule reference
 
-`repostyle` ships 77 rules. Every rule has an `RSnnn` id and a default severity. Errors describe mechanical defects; warnings identify review points or newer checks whose false-positive rate still needs observation.
+`repostyle` ships 79 rules. Every rule has an `RSnnn` id and a default severity. Errors describe mechanical defects; warnings identify review points or newer checks whose false-positive rate still needs observation.
 
 Run `repostyle explain RSnnn` for a rule's full contract, rationale, examples, and references. The check-function docstring under `src/repostyle/rules/` is the canonical implementation specification.
 
@@ -103,6 +103,7 @@ These rules inspect docstrings and comments. Comment checks also cover TOML, YAM
 | RS073 | warning | Accept a collaborator instead of building it from forwarded parameters. |
 | RS074 | warning | Build a class once instead of from the same settings in two modules. |
 | RS077 | warning | Delete production names that only tests reference. |
+| RS078 | warning | Return a new value or keep state on a class instead of mutating arguments or enclosing locals. |
 
 ## Values and files
 
@@ -112,6 +113,7 @@ These rules inspect docstrings and comments. Comment checks also cover TOML, YAM
 | RS008 | error | Do not attach tracebacks to PHI-safe logger calls. |
 | RS033 | warning | Follow configured filename extension and casing conventions. |
 | RS076 | warning | Hash an ordered list of values, not a mapping keyed by attribute names. |
+| RS079 | warning | Pass or compare a record directly instead of unpacking every field into a tuple. |
 
 ## Scope-dependent rules
 
@@ -141,7 +143,7 @@ The other rules read Python syntax and do not read Java.
 
 ## Severity
 
-Under the defaults, 20 rules hard-fail and the other 57 report warnings. Those 20 are the mechanical rules:
+Under the defaults, 20 rules hard-fail and the other 59 report warnings. Those 20 are the mechanical rules:
 
 ```text
 RS001 RS002 RS003 RS004 RS005 RS006 RS007 RS008 RS009 RS010

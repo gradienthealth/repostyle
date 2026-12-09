@@ -80,6 +80,67 @@ class ModuleFacts:
     signature: SignatureFacts = field(default_factory=SignatureFacts)
     """What the module's definitions show callers beyond their own names."""
 
+    def collect_definitions(self, tree: ast.Module) -> None:
+        """Records top-level public defs and `__all__` exports from `tree`."""
+        constants: set[str] = set()
+        for node in tree.body:
+            if isinstance(
+                node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
+            ) and not node.name.startswith("_"):
+                self.public_defs.append(
+                    (
+                        node.name,
+                        node.lineno,
+                        node.col_offset + 1,
+                        _decorator_names(node),
+                    )
+                )
+            for target in _constant_targets(node):
+                if target.id not in constants:
+                    constants.add(target.id)
+                    self.public_defs.append(
+                        (target.id, target.lineno, target.col_offset + 1, frozenset())
+                    )
+            self.exported |= _exported_names(node)
+
+    def collect_references(self, tree: ast.AST) -> None:
+        """Records imports, name loads, and broad references across `tree`."""
+        for node in _walk_tree(tree):
+            if isinstance(node, ast.Import | ast.ImportFrom):
+                self.imported |= _bound_import_names(node)
+                self._collect_imported_modules(node)
+            elif isinstance(node, ast.Name):
+                self.broad_refs.add(node.id)
+                if isinstance(node.ctx, ast.Load):
+                    self.name_loads.add(node.id)
+            elif isinstance(node, ast.Attribute):
+                self.broad_refs.add(node.attr)
+
+    def _collect_imported_modules(self, node: ast.Import | ast.ImportFrom) -> None:
+        """Records the modules an import names, resolving a relative import.
+
+        `from pkg import name` records both `pkg` and `pkg.name`, since `name`
+        may be a submodule.
+        """
+        if isinstance(node, ast.Import):
+            self.imported_modules |= {
+                tuple(alias.name.split(".")) for alias in node.names
+            }
+            return
+        base: _ModuleKey = ()
+        if node.level:
+            parts = self.path.parent.parts
+            base = parts[: len(parts) - node.level + 1]
+        module = base + (tuple(node.module.split(".")) if node.module else ())
+        if not module:
+            return
+        self.imported_modules.add(module)
+        for alias in node.names:
+            if alias.name == "*":
+                self.star_imports.add(module)
+            else:
+                self.imported_modules.add((*module, alias.name))
+
 
 @dataclass(frozen=True)
 class _VisibilityIndex:
@@ -107,49 +168,11 @@ def _module_facts(path: Path, source: str) -> ModuleFacts | None:
     if tree is None:
         return None
     facts = ModuleFacts(path=path, is_public=_is_public_module(path))
-    _collect_definitions(tree, facts)
-    _collect_references(tree, facts)
+    facts.collect_definitions(tree)
+    facts.collect_references(tree)
     facts.signature = signature_facts(tree)
     facts.broad_refs |= facts.imported
     return facts
-
-
-def _collect_definitions(tree: ast.Module, facts: ModuleFacts) -> None:
-    """Records top-level public defs of `tree` and its `__all__` exports."""
-    constants: set[str] = set()
-    for node in tree.body:
-        if isinstance(
-            node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
-        ) and not node.name.startswith("_"):
-            facts.public_defs.append(
-                (
-                    node.name,
-                    node.lineno,
-                    node.col_offset + 1,
-                    _decorator_names(node),
-                )
-            )
-        for target in _constant_targets(node):
-            if target.id not in constants:
-                constants.add(target.id)
-                facts.public_defs.append(
-                    (target.id, target.lineno, target.col_offset + 1, frozenset())
-                )
-        facts.exported |= _exported_names(node)
-
-
-def _collect_references(tree: ast.AST, facts: ModuleFacts) -> None:
-    """Records the imports, name loads, and broad references across `tree`."""
-    for node in _walk_tree(tree):
-        if isinstance(node, ast.Import | ast.ImportFrom):
-            facts.imported |= _bound_import_names(node)
-            _collect_imported_modules(node, facts)
-        elif isinstance(node, ast.Name):
-            facts.broad_refs.add(node.id)
-            if isinstance(node.ctx, ast.Load):
-                facts.name_loads.add(node.id)
-        elif isinstance(node, ast.Attribute):
-            facts.broad_refs.add(node.attr)
 
 
 def _bound_import_names(node: ast.Import | ast.ImportFrom) -> set[str]:
@@ -165,32 +188,6 @@ def _bound_import_names(node: ast.Import | ast.ImportFrom) -> set[str]:
         else:
             names.add(alias.name.split(".")[0])
     return names
-
-
-def _collect_imported_modules(
-    node: ast.Import | ast.ImportFrom, facts: ModuleFacts
-) -> None:
-    """Records the modules an import names, resolving a relative import.
-
-    `from pkg import name` records both `pkg` and `pkg.name`, since `name` may
-    be a submodule.
-    """
-    if isinstance(node, ast.Import):
-        facts.imported_modules |= {tuple(alias.name.split(".")) for alias in node.names}
-        return
-    base: _ModuleKey = ()
-    if node.level:
-        parts = facts.path.parent.parts
-        base = parts[: len(parts) - node.level + 1]
-    module = base + (tuple(node.module.split(".")) if node.module else ())
-    if not module:
-        return
-    facts.imported_modules.add(module)
-    for alias in node.names:
-        if alias.name == "*":
-            facts.star_imports.add(module)
-        else:
-            facts.imported_modules.add((*module, alias.name))
 
 
 def _constant_targets(node: ast.stmt) -> list[ast.Name]:

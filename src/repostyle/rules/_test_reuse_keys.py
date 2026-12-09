@@ -33,12 +33,12 @@ def _function_key(
             expression_state=definition_state,
         ),
         tuple(
-            _node_key(decorator, definition_state)
+            definition_state.node_key(decorator)
             for decorator in function.node.decorator_list
         ),
-        _node_key(function.node.returns, definition_state),
+        definition_state.node_key(function.node.returns),
         tuple(
-            _node_key(statement, body_state)
+            body_state.node_key(statement)
             for statement in _without_docstring(function.node.body)
         ),
     )
@@ -62,12 +62,12 @@ def _parametrization_key(function: _ReuseFunction) -> tuple[object, tuple[str, .
             expression_state=definition_state,
         ),
         tuple(
-            _node_key(decorator, definition_state)
+            definition_state.node_key(decorator)
             for decorator in function.node.decorator_list
         ),
-        _node_key(function.node.returns, definition_state),
+        definition_state.node_key(function.node.returns),
         tuple(
-            _node_key(statement, body_state)
+            body_state.node_key(statement)
             for statement in _without_docstring(function.node.body)
         ),
     )
@@ -87,7 +87,7 @@ def _arguments_key(
         name = argument.arg if should_preserve_names else state.bindings[argument.arg]
         return (
             name,
-            _node_key(argument.annotation, expression_state),
+            expression_state.node_key(argument.annotation),
             argument.type_comment,
         )
 
@@ -96,9 +96,9 @@ def _arguments_key(
         tuple(argument_key(item) for item in arguments.args),
         argument_key(arguments.vararg) if arguments.vararg else None,
         tuple(argument_key(item) for item in arguments.kwonlyargs),
-        tuple(_node_key(item, expression_state) for item in arguments.kw_defaults),
+        tuple(expression_state.node_key(item) for item in arguments.kw_defaults),
         argument_key(arguments.kwarg) if arguments.kwarg else None,
-        tuple(_node_key(item, expression_state) for item in arguments.defaults),
+        tuple(expression_state.node_key(item) for item in arguments.defaults),
     )
 
 
@@ -112,7 +112,7 @@ def _setup_prefix(function: _ReuseFunction) -> tuple[tuple[object, ...], int | N
         value = _simple_assignment_value(statement)
         if value is None:
             break
-        prefix.append(_node_key(statement, state))
+        prefix.append(state.node_key(statement))
         if first_call_assignment is None and any(
             isinstance(child, ast.Call) for child in ast.walk(value)
         ):
@@ -209,60 +209,58 @@ class _NormalizationState:
     is_inside_joined_string: bool = False
     literal_values: list[str] = field(default_factory=list)
 
+    def node_key(self, node: object) -> object:
+        """Returns a hashable syntax key without source positions."""
+        if node is None or isinstance(node, str | int | float | complex | bytes | bool):
+            return node
+        if isinstance(node, list):
+            return tuple(self.node_key(item) for item in node)
+        if isinstance(node, ast.AST):
+            return self._ast_node_key(node)
+        return repr(node)
 
-def _node_key(node: object, state: _NormalizationState) -> object:
-    """Returns a hashable syntax key without source positions."""
-    if node is None or isinstance(node, str | int | float | complex | bytes | bool):
-        return node
-    if isinstance(node, list):
-        return tuple(_node_key(item, state) for item in node)
-    if isinstance(node, ast.AST):
-        return _ast_node_key(node, state)
-    return repr(node)
-
-
-def _ast_node_key(node: ast.AST, state: _NormalizationState) -> object:
-    """Returns the custom syntax key for one AST node."""
-    if isinstance(node, ast.Name):
-        identity = (
-            ("bound", state.bindings[node.id])
-            if node.id in state.bindings
-            else state.context.external_name(node.id)
-        )
-        return ("Name", identity, type(node.ctx).__name__)
-    if isinstance(node, ast.Constant):
-        if (
-            state.should_abstract_literals
-            and not state.is_inside_joined_string
-            and isinstance(node.value, _SCALAR_TYPES)
-            and not _is_multiline_string(node.value)
-        ):
-            state.literal_values.append(repr(node.value))
-            return ("Constant", type(node.value).__name__, "<value>")
-        return ("Constant", type(node.value).__name__, node.value, node.kind)
-    if isinstance(node, ast.JoinedStr):
-        previous = state.is_inside_joined_string
-        state.is_inside_joined_string = True
-        try:
-            return (
-                "JoinedStr",
-                tuple(_node_key(value, state) for value in node.values),
+    def _ast_node_key(self, node: ast.AST) -> object:
+        """Returns the custom syntax key for one AST node."""
+        if isinstance(node, ast.Name):
+            identity = (
+                ("bound", self.bindings[node.id])
+                if node.id in self.bindings
+                else self.context.external_name(node.id)
             )
-        finally:
-            state.is_inside_joined_string = previous
-    if isinstance(node, ast.ExceptHandler):
-        name = state.bindings.get(node.name, node.name) if node.name else None
-        return (
-            "ExceptHandler",
-            _node_key(node.type, state),
-            name,
-            tuple(_node_key(item, state) for item in node.body),
+            return ("Name", identity, type(node.ctx).__name__)
+        if isinstance(node, ast.Constant):
+            if (
+                self.should_abstract_literals
+                and not self.is_inside_joined_string
+                and isinstance(node.value, _SCALAR_TYPES)
+                and not _is_multiline_string(node.value)
+            ):
+                self.literal_values.append(repr(node.value))
+                return ("Constant", type(node.value).__name__, "<value>")
+            return ("Constant", type(node.value).__name__, node.value, node.kind)
+        if isinstance(node, ast.JoinedStr):
+            previous = self.is_inside_joined_string
+            self.is_inside_joined_string = True
+            try:
+                return (
+                    "JoinedStr",
+                    tuple(self.node_key(value) for value in node.values),
+                )
+            finally:
+                self.is_inside_joined_string = previous
+        if isinstance(node, ast.ExceptHandler):
+            name = self.bindings.get(node.name, node.name) if node.name else None
+            return (
+                "ExceptHandler",
+                self.node_key(node.type),
+                name,
+                tuple(self.node_key(item) for item in node.body),
+            )
+        fields = tuple(
+            (field_name, self.node_key(value))
+            for field_name, value in ast.iter_fields(node)
         )
-    fields = tuple(
-        (field_name, _node_key(value, state))
-        for field_name, value in ast.iter_fields(node)
-    )
-    return (type(node).__name__, fields)
+        return (type(node).__name__, fields)
 
 
 def _is_multiline_string(value: object) -> bool:

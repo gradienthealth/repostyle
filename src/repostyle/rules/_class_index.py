@@ -15,6 +15,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from repostyle._ast_helpers import parse_annotation_string
 from repostyle._shared import (
     _is_test_file,
     _parse_python,
@@ -81,11 +82,10 @@ def build_index(files: Sequence[tuple[Path, str]]) -> PackageIndex:
             continue
         index.sources.append((path, tree, relative))
         index.first_party_names[path] = _first_party_names(tree, roots)
-        for node in tree.body:
-            if isinstance(node, ast.ClassDef):
-                class_defs.setdefault(node.name, []).append(_class_facts(path, node))
-            elif isinstance(node, MethodDef):
-                function_names.add(node.name)
+        classes, functions = _module_definitions(path, tree)
+        function_names.update(functions)
+        for facts in classes:
+            class_defs.setdefault(facts.node.name, []).append(facts)
     index.classes = {
         name: defs[0]
         for name, defs in class_defs.items()
@@ -94,6 +94,20 @@ def build_index(files: Sequence[tuple[Path, str]]) -> PackageIndex:
         and not _is_exception(defs[0].node)
     }
     return index
+
+
+def _module_definitions(
+    path: Path, tree: ast.Module
+) -> tuple[list[ClassFacts], set[str]]:
+    """Collects top-level class facts and function names from `tree`."""
+    classes: list[ClassFacts] = []
+    functions: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef):
+            classes.append(_class_facts(path, node))
+        elif isinstance(node, MethodDef):
+            functions.add(node.name)
+    return classes, functions
 
 
 def _class_facts(path: Path, node: ast.ClassDef) -> ClassFacts:
@@ -213,14 +227,16 @@ def _is_keyword_only(node: ast.ClassDef) -> bool:
 
 def _annotation_names(note: ast.expr) -> Iterator[str]:
     """Yields each simple name an annotation mentions, quoted ones included."""
-    for node in ast.walk(note):
+    pending: list[ast.AST] = [note]
+    while pending:
+        node = pending.pop()
         if isinstance(node, ast.Name):
             yield node.id
         elif isinstance(node, ast.Attribute):
             yield node.attr
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-            try:
-                parsed = ast.parse(node.value, mode="eval")
-            except SyntaxError:
-                continue
-            yield from _annotation_names(parsed.body)
+            parsed = parse_annotation_string(node.value)
+            if parsed is not None:
+                pending.append(parsed)
+        else:
+            pending.extend(ast.iter_child_nodes(node))
