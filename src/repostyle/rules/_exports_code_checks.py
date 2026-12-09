@@ -173,6 +173,9 @@ from repostyle.rules.testing_reuse import (
 from repostyle.rules.testing_reuse import (
     check_test_parametrization_candidate as check_test_parametrization_candidate,
 )
+from repostyle.rules.type_checking import (
+    check_stdlib_type_checking_import as check_stdlib_type_checking_import,
+)
 from repostyle.rules.type_names import (
     check_duplicate_type_name as check_duplicate_type_name,
 )

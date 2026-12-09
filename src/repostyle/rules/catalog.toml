@@ -655,3 +655,11 @@ rationale = "Ruff `ARG` and pylint `W0613` count `del param` as a use, so a lead
 examples = [{ bad = "def _is_unclaimed(path: Path) -> bool:\n    del path\n    return False", good = "def _is_unclaimed(_path: Path) -> bool:\n    return False", note = "Drop the parameter altogether when no caller requires it; keep the leading underscore only when an external contract fixes the signature." }]
 signals = []
 reference = []
+
+[RS083]
+name = "stdlib-type-checking-import"
+summary = "Import standard-library modules at module level, not under `if TYPE_CHECKING:`, on Python 3.14 or later."
+rationale = "Python 3.14 evaluates annotations lazily (PEP 649), so a name used only in annotations no longer needs a guarded import, and a standard-library import costs nothing worth avoiding. The rule reports a module-level `if TYPE_CHECKING:` block with no `else` whose body holds only absolute imports of standard-library modules, when the nearest `pyproject.toml` targets 3.14 or later through ruff's `target-version` or `requires-python`. A block that also imports third-party or first-party modules is left alone, since that guard may still break an import cycle."
+examples = [{ bad = "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from collections.abc import Iterator", good = "from collections.abc import Iterator", note = "`repostyle --fix` hoists the imports; ruff's F401 fix then removes the unused `TYPE_CHECKING` import." }]
+signals = []
+reference = ["https://peps.python.org/pep-0649/"]

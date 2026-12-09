@@ -1,0 +1,54 @@
+"""Reads the lowest Python version a `pyproject.toml` targets."""
+
+from __future__ import annotations
+
+import re
+import tomllib
+from functools import lru_cache
+from pathlib import Path
+from typing import Final
+
+from repostyle._config_values import is_str_mapping
+
+_RUFF_TARGET: Final = re.compile(r"py3(\d+)")
+_LOWER_BOUND: Final = re.compile(r"(?:>=|~=|==)\s*3\.(\d+)")
+
+
+def target_minor(path: Path) -> int | None:
+    """Returns the lowest Python 3 minor version the project at `path` targets.
+
+    Reads the nearest `pyproject.toml` above `path`. Ruff's `target-version`
+    wins when set; otherwise the highest lower bound in `requires-python`
+    (`>=`, `~=`, or `==`) counts. Answers `None` when neither says.
+    """
+    start = path.resolve()
+    return _target_minor_from(start if start.is_dir() else start.parent)
+
+
+@lru_cache(maxsize=128)
+def _target_minor_from(directory: Path) -> int | None:
+    """Returns the target minor version for the nearest `pyproject.toml`."""
+    for candidate in (directory, *directory.parents):
+        pyproject = candidate / "pyproject.toml"
+        if pyproject.is_file():
+            return _read_target_minor(pyproject)
+    return None
+
+
+def _read_target_minor(pyproject: Path) -> int | None:
+    """Returns the target minor version one `pyproject.toml` declares."""
+    try:
+        data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+    tool = data.get("tool")
+    ruff = tool.get("ruff") if is_str_mapping(tool) else None
+    target = ruff.get("target-version") if is_str_mapping(ruff) else None
+    if isinstance(target, str) and (match := _RUFF_TARGET.fullmatch(target)):
+        return int(match.group(1))
+    project = data.get("project")
+    requires = project.get("requires-python") if is_str_mapping(project) else None
+    if not isinstance(requires, str):
+        return None
+    bounds = [int(minor) for minor in _LOWER_BOUND.findall(requires)]
+    return max(bounds) if bounds else None

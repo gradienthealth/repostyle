@@ -46,3 +46,6 @@ from repostyle.rules.docstrings import (
 from repostyle.rules.java import (
     fix_javadoc_tag_punctuation as fix_javadoc_tag_punctuation,
 )
+from repostyle.rules.type_checking import (
+    fix_stdlib_type_checking_import as fix_stdlib_type_checking_import,
+)

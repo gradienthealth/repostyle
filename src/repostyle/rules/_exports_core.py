@@ -6,8 +6,9 @@ from repostyle.rules._catalog import Example as Example
 from repostyle.rules._catalog import RuleDoc as RuleDoc
 from repostyle.rules._catalog import has_guidance as has_guidance
 from repostyle.rules._catalog import rule_doc as rule_doc
+from repostyle.rules._fixers import FIXABLE_RULES as FIXABLE_RULES
+from repostyle.rules._fixers import FIXERS as FIXERS
 from repostyle.rules._registry import ALL_RULE_IDS as ALL_RULE_IDS
-from repostyle.rules._registry import FIXABLE_RULES as FIXABLE_RULES
 from repostyle.rules._registry import PACKAGE_RULES as PACKAGE_RULES
 from repostyle.rules._registry import RULE_SEVERITY as RULE_SEVERITY
 from repostyle.rules._registry import RULES as RULES

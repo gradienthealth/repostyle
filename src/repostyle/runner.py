@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from pathlib import Path
 from typing import NamedTuple
@@ -30,64 +30,13 @@ from repostyle.rules import (
     ALL_RULE_IDS,
     ASSERTION_LIBRARIES,
     FIXABLE_RULES,
+    FIXERS,
     PACKAGE_RULES,
-    RS_ACRONYM_CASING_IN_PROSE,
-    RS_DISFAVORED_GCP_TERM,
-    RS_DOC_FILL,
-    RS_DOCSTRING_SECTION_ALIAS,
-    RS_DOUBLE_SPACE_AFTER_PERIOD,
-    RS_FINAL_CONSTANT,
-    RS_NO_DOUBLE_BACKTICKS,
-    RS_NONSTANDARD_DASH,
-    RS_STRING_FILL,
-    RS_TERMINAL_PUNCTUATION,
     Violation,
-    fix_acronym_casing_in_comments,
-    fix_acronym_casing_in_docstrings,
-    fix_comment_terminal_punctuation,
-    fix_disfavored_gcp_term_in_comments,
-    fix_disfavored_gcp_term_in_docstrings,
-    fix_doc_fill,
-    fix_docstring_section_alias,
-    fix_docstring_terminal_punctuation,
-    fix_double_backticks,
-    fix_double_space_in_comments,
-    fix_double_space_in_docstrings,
-    fix_final_constant,
-    fix_javadoc_tag_punctuation,
-    fix_nonstandard_dash_in_comments,
-    fix_nonstandard_dash_in_docstrings,
-    fix_string_fill,
     run_package_rule,
     run_rule,
 )
 from repostyle.suppressions import filter_suppressed, suppressed_lines
-
-# Each fixer rewrites one rule's findings, taking `(path, source,
-# skip_lines)` and returning the rewritten source. They run in this
-# order so the surface edits (backticks, dashes, terminal punctuation)
-# settle before the reflow rewraps the corrected prose -- a dash rewrite
-# changes line length, so the reflow must run after it; each re-parses
-# the source it is handed, so chaining their edits is safe.
-_Fixer = Callable[[Path, str, frozenset[int]], str]
-_FIXERS: tuple[tuple[str, _Fixer], ...] = (
-    (RS_FINAL_CONSTANT, fix_final_constant),
-    (RS_NO_DOUBLE_BACKTICKS, fix_double_backticks),
-    (RS_DOCSTRING_SECTION_ALIAS, fix_docstring_section_alias),
-    (RS_ACRONYM_CASING_IN_PROSE, fix_acronym_casing_in_docstrings),
-    (RS_ACRONYM_CASING_IN_PROSE, fix_acronym_casing_in_comments),
-    (RS_DISFAVORED_GCP_TERM, fix_disfavored_gcp_term_in_docstrings),
-    (RS_DISFAVORED_GCP_TERM, fix_disfavored_gcp_term_in_comments),
-    (RS_NONSTANDARD_DASH, fix_nonstandard_dash_in_docstrings),
-    (RS_NONSTANDARD_DASH, fix_nonstandard_dash_in_comments),
-    (RS_TERMINAL_PUNCTUATION, fix_docstring_terminal_punctuation),
-    (RS_TERMINAL_PUNCTUATION, fix_comment_terminal_punctuation),
-    (RS_TERMINAL_PUNCTUATION, fix_javadoc_tag_punctuation),
-    (RS_DOUBLE_SPACE_AFTER_PERIOD, fix_double_space_in_docstrings),
-    (RS_DOUBLE_SPACE_AFTER_PERIOD, fix_double_space_in_comments),
-    (RS_DOC_FILL, fix_doc_fill),
-    (RS_STRING_FILL, fix_string_fill),
-)
 
 
 class _ResolvedRules(NamedTuple):
@@ -275,7 +224,7 @@ def resolve_enabled_rules(config: Mapping[str, object] | None) -> frozenset[str]
     select_set = _rule_id_set(config, "select")
     ignore_set = _rule_id_set(config, "ignore")
     _check_known_rule_ids(select_set | ignore_set, known)
-    selected = select_set if select_set else known
+    selected = select_set or known
     return selected - ignore_set
 
 
@@ -388,7 +337,7 @@ def fix_path(path: Path, enabled: AbstractSet[str]) -> bool:
     """Applies each enabled fixable rule to `path` in place, reporting change.
 
     A no-op unless a fixable rule is enabled and `path` is a Python, markdown,
-    TOML, YAML, or shell file. The fixers run in `_FIXERS` order, each handed
+    TOML, YAML, or shell file. The fixers run in `FIXERS` order, each handed
     the output of the last; a comment fixer reaches every language the matching
     check reads, while a docstring fixer acts on Python alone. A whole-file
     ignore directive leaves the file untouched for that rule, and a per-line
@@ -401,7 +350,7 @@ def fix_path(path: Path, enabled: AbstractSet[str]) -> bool:
     except (OSError, UnicodeDecodeError):
         return False
     original = source
-    for rule_id, fixer in _FIXERS:
+    for rule_id, fixer in FIXERS:
         if rule_id not in enabled:
             continue
         file_suppressed, skip = suppressed_lines(path, source, rule_id)
