@@ -11,7 +11,7 @@ from typing import Final
 from repostyle._config_values import is_str_mapping
 
 _RUFF_TARGET: Final = re.compile(r"py3(\d+)")
-_LOWER_BOUND: Final = re.compile(r"(?:>=|~=|==)\s*3\.(\d+)")
+_LOWER_BOUND: Final = re.compile(r"(?:>=|~=|==|>)\s*3\.(\d+)")
 
 
 def target_minor(path: Path) -> int | None:
@@ -19,7 +19,7 @@ def target_minor(path: Path) -> int | None:
 
     Reads the nearest `pyproject.toml` above `path`. Ruff's `target-version`
     wins when set; otherwise the highest lower bound in `requires-python`
-    (`>=`, `~=`, or `==`) counts. Answers `None` when neither says.
+    (`>=`, `>`, `~=`, or `==`) counts. Answers `None` when neither says.
     """
     start = path.resolve()
     return _target_minor_from(start if start.is_dir() else start.parent)

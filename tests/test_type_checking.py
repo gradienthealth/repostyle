@@ -21,9 +21,9 @@ class TestCheckStdlibTypeCheckingImport:
         "source",
         [
             _STDLIB_BLOCK,
-            "import typing\n\nif typing.TYPE_CHECKING:\n    import os\n",
+            "import typing\n\nif typing.TYPE_CHECKING:\n    import datetime\n",
             "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
-            + "    import os.path\n    from pathlib import Path\n",
+            + "    import collections.abc\n    from pathlib import Path\n",
         ],
         ids=["from_import", "qualified_guard", "several_imports"],
     )
@@ -42,13 +42,33 @@ class TestCheckStdlibTypeCheckingImport:
             "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
             + "    from .models import Row\n",
             "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
-            + "    import os\nelse:\n    os = None\n",
+            + "    import datetime\nelse:\n    os = None\n",
             "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
             + "    from __future__ import annotations\n",
             "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
-            + "    import os\n    X = 1\n",
+            + "    import datetime\n    X = 1\n",
             "from typing import TYPE_CHECKING\n\n\ndef f() -> None:\n"
-            + "    if TYPE_CHECKING:\n        import os\n",
+            + "    if TYPE_CHECKING:\n        import datetime\n",
+            "from typing import TYPE_CHECKING\n\nif settings().TYPE_CHECKING:\n"
+            + "    import datetime\n",
+            "from typing import TYPE_CHECKING\n\nTYPE_CHECKING = True\n\n"
+            + "if TYPE_CHECKING:\n    import datetime\n",
+            "if TYPE_CHECKING:\n    import datetime\n",
+            "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
+            + "    from subprocess import STARTUPINFO\n",
+            "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    import this\n",
+            "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
+            + "    from pathlib import Path as open\n",
+            "from typing import TYPE_CHECKING\nfrom re import *\n\n"
+            + "if TYPE_CHECKING:\n    import datetime\n",
+            'from typing import TYPE_CHECKING\n\nPath = "configured"\n\n'
+            + "if TYPE_CHECKING:\n    from pathlib import Path\n",
+            "from .typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
+            + "    import datetime\n",
+            "from typing import TYPE_CHECKING\n\nif FLAG:\n    TYPE_CHECKING = True\n\n"
+            + "if TYPE_CHECKING:\n    import datetime\n",
+            "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
+            + "    import datetime\n\ndel TYPE_CHECKING\n",
         ],
         ids=[
             "mixed_with_first_party",
@@ -57,6 +77,17 @@ class TestCheckStdlibTypeCheckingImport:
             "future_import",
             "non_import_statement",
             "function_scope",
+            "call_attribute_guard",
+            "rebound_flag",
+            "unimported_flag",
+            "non_portable_module",
+            "side_effect_module",
+            "shadows_builtin",
+            "wildcard_import",
+            "collides_with_module_name",
+            "relative_flag_import",
+            "conditional_flag_write",
+            "deleted_flag",
         ],
     )
     def test_BlockNotOnlyStdlibImports_NoViolation(
@@ -78,8 +109,16 @@ class TestCheckStdlibTypeCheckingImport:
         target = _module(tmp_path, _STDLIB_BLOCK, pyproject)
         assert list(check_stdlib_type_checking_import(target, _STDLIB_BLOCK)) == []
 
-    def test_RuffTarget314_FlagsViolation(self, tmp_path: Path) -> None:
-        pyproject = '[project]\nname = "pkg"\n[tool.ruff]\ntarget-version = "py314"\n'
+    @pytest.mark.parametrize(
+        "pyproject",
+        [
+            '[project]\nname = "pkg"\n[tool.ruff]\ntarget-version = "py314"\n',
+            '[project]\nname = "pkg"\nrequires-python = ">3.14"\n',
+            '[project]\nname = "pkg"\nrequires-python = "~=3.14"\n',
+        ],
+        ids=["ruff_target", "strict_bound", "compatible_release"],
+    )
+    def test_Target314_FlagsViolation(self, tmp_path: Path, pyproject: str) -> None:
         target = _module(tmp_path, _STDLIB_BLOCK, pyproject)
         violations = list(check_stdlib_type_checking_import(target, _STDLIB_BLOCK))
         assert [v.line for v in violations] == [3]
@@ -97,17 +136,37 @@ class TestFixStdlibTypeCheckingImport:
             ),
             pytest.param(
                 "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
-                + "    # Used in signatures.\n    import os\n\n    from pathlib import (\n"
+                + "    # Used in signatures.\n    import datetime\n\n    from pathlib import (\n"
                 + "        Path,\n    )\n\nX: int = 1\n",
                 "from typing import TYPE_CHECKING\n\n"
-                + "# Used in signatures.\nimport os\n\nfrom pathlib import (\n"
+                + "# Used in signatures.\nimport datetime\n\nfrom pathlib import (\n"
                 + "    Path,\n)\n\nX: int = 1\n",
                 id="comments_and_continuation",
             ),
             pytest.param(
-                "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING: import os\n",
-                "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING: import os\n",
+                "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING: import datetime\n",
+                "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING: import datetime\n",
                 id="same_line_body_untouched",
+            ),
+            pytest.param(
+                "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
+                + "    import datetime\n\n    # Trailing note.\nX = 1\n",
+                "from typing import TYPE_CHECKING\n\n"
+                + "import datetime\n\n# Trailing note.\nX = 1\n",
+                id="trailing_suite_comment",
+            ),
+            pytest.param(
+                'S = "\u2028"\nkeep = 1\nfrom typing import TYPE_CHECKING\n'
+                + "if TYPE_CHECKING:\n    import datetime\n",
+                'S = "\u2028"\nkeep = 1\nfrom typing import TYPE_CHECKING\n'
+                + "import datetime\n",
+                id="unicode_line_separator_in_string",
+            ),
+            pytest.param(
+                "from typing import TYPE_CHECKING\r\n\r\nif TYPE_CHECKING:\r\n"
+                + "    import datetime\r\n",
+                "from typing import TYPE_CHECKING\r\n\r\nimport datetime\r\n",
+                id="crlf",
             ),
         ],
     )
@@ -116,6 +175,24 @@ class TestFixStdlibTypeCheckingImport:
     ) -> None:
         target = _module(tmp_path, source)
         assert fix_stdlib_type_checking_import(target, source) == expected
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n\timport datetime\n",
+            "from typing import TYPE_CHECKING\n\nif (\n    TYPE_CHECKING\n):\n"
+            + "    import datetime\n",
+            "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:  # Why.\n"
+            + "    import datetime\n",
+        ],
+        ids=["tab_indent", "multiline_header", "header_comment"],
+    )
+    def test_UnusualLayout_FlaggedButLeftForAPerson(
+        self, tmp_path: Path, source: str
+    ) -> None:
+        target = _module(tmp_path, source)
+        assert len(list(check_stdlib_type_checking_import(target, source))) == 1
+        assert fix_stdlib_type_checking_import(target, source) == source
 
     def test_SkippedLine_LeavesBlock(self, tmp_path: Path) -> None:
         target = _module(tmp_path, _STDLIB_BLOCK)
