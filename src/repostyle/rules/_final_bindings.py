@@ -1,7 +1,7 @@
 """Verified typing import resolution for RS081.
 
 Collects verified `typing` / `typing_extensions` imports and recognizes
-`Final`, `TypeAlias`, and typing factory calls.
+`Final`, `TypeAlias`, and aliased typing factory imports.
 """
 
 from __future__ import annotations
@@ -43,8 +43,6 @@ class TypingBindings:
     """Names bound solely to `TypeAlias` in `typing` or `typing_extensions`."""
     typing_modules: frozenset[str]
     """Names bound solely to the `typing` or `typing_extensions` module."""
-    collections_modules: frozenset[str]
-    """Names bound solely to the `collections` module."""
     factory_names: frozenset[str]
     """Names bound solely to a typing factory constructor."""
     non_typing_bound: frozenset[str]
@@ -98,35 +96,12 @@ def is_type_alias_annotation(annotation: ast.expr, bindings: TypingBindings) -> 
     return False
 
 
-def is_typing_factory_call(value: ast.expr, bindings: TypingBindings) -> bool:
-    """Reports whether `value` calls a typing factory such as `TypeVar`."""
-    if not isinstance(value, ast.Call):
-        return False
-    func = value.func
-    if isinstance(func, ast.Name):
-        if func.id in bindings.factory_names:
-            return True
-        return (
-            func.id in _TYPING_FACTORIES or func.id == "namedtuple"
-        ) and func.id not in bindings.non_typing_bound
-    if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
-        if func.attr in _TYPING_FACTORIES and (
-            func.value.id in bindings.typing_modules or func.value.id in _TYPING_MODULES
-        ):
-            return True
-        return (
-            func.attr == "namedtuple" and func.value.id in bindings.collections_modules
-        )
-    return False
-
-
 @dataclass
 class _BindingAccumulator:
     """Mutable accumulator for one module's typing and non-typing bindings."""
 
     typing_symbols: dict[str, set[_SymbolTarget]] = field(default_factory=dict)
     typing_modules: dict[str, set[str]] = field(default_factory=dict)
-    collections_modules: set[str] = field(default_factory=set)
     non_typing: set[str] = field(default_factory=set)
 
     def freeze(self) -> TypingBindings:
@@ -143,9 +118,6 @@ class _BindingAccumulator:
             final_names=self._exclusive_names(frozenset({"Final"})),
             type_alias_names=self._exclusive_names(frozenset({"TypeAlias"})),
             typing_modules=verified_typing,
-            collections_modules=frozenset(
-                self.collections_modules - set(self.typing_symbols)
-            ),
             factory_names=self._exclusive_names(
                 _TYPING_FACTORIES | frozenset({"namedtuple"})
             ),
@@ -162,8 +134,6 @@ class _BindingAccumulator:
                 self.typing_modules.setdefault(bound, set()).add(target)
             else:
                 self.non_typing.add(bound)
-            if target == "collections":
-                self.collections_modules.add(bound)
 
     def record_import_from(self, node: ast.ImportFrom) -> None:
         """Records symbol bindings from a `from ... import` statement."""

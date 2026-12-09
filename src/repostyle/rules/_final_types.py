@@ -1,8 +1,8 @@
 """Conservative value-vs-type-alias classifier for RS081.
 
 Only expressions that are unambiguously runtime values -- literals, calls other
-than typing factories, containers, comprehensions, slices, arithmetic, and
-references to literal module bindings -- qualify for unannotated `NAME = v`
+than type-producing factories, containers, comprehensions, slices, arithmetic,
+and references to literal module bindings -- qualify for unannotated `NAME = v`
 constants. Bare imported names, attributes, generic-looking subscripts, and
 `A | B` unions without a non-type operand are left alone as possible aliases.
 """
@@ -11,9 +11,8 @@ from __future__ import annotations
 
 import ast
 
-_ALWAYS_VALUE_NODES = (
+_NON_CALL_VALUE_NODES = (
     ast.BoolOp,
-    ast.Call,
     ast.Compare,
     ast.Constant,
     ast.Dict,
@@ -28,9 +27,8 @@ _ALWAYS_VALUE_NODES = (
     ast.Tuple,
     ast.UnaryOp,
 )
-_BITOR_VALUE_NODES = (
+_BITOR_NON_CALL_VALUE_NODES = (
     ast.BoolOp,
-    ast.Call,
     ast.Compare,
     ast.Dict,
     ast.DictComp,
@@ -44,27 +42,48 @@ _BITOR_VALUE_NODES = (
     ast.Tuple,
     ast.UnaryOp,
 )
+_TYPE_PRODUCING_CALLS = frozenset(
+    {
+        "Enum",
+        "Flag",
+        "IntEnum",
+        "IntFlag",
+        "NamedTuple",
+        "NewType",
+        "ParamSpec",
+        "StrEnum",
+        "TypeAliasType",
+        "TypeVar",
+        "TypeVarTuple",
+        "TypedDict",
+        "namedtuple",
+        "type",
+    }
+)
 
 
-def is_clearly_non_type_value(expr: ast.expr, local_literals: set[str]) -> bool:
+def is_clearly_non_type_value(
+    expr: ast.expr, local_literals: set[str], factory_names: frozenset[str]
+) -> bool:
     """Reports whether an unannotated initializer is clearly not a type."""
-    if isinstance(expr, _ALWAYS_VALUE_NODES):
+    if isinstance(expr, _NON_CALL_VALUE_NODES):
         return True
+    if isinstance(expr, ast.Call):
+        return not is_type_producing_call(expr, factory_names)
     if isinstance(expr, ast.Name):
         return expr.id in local_literals
     if isinstance(expr, ast.BinOp):
         return not isinstance(expr.op, ast.BitOr) or _has_non_type_bitor_leaf(
-            expr, local_literals
+            expr, local_literals, factory_names
         )
     if isinstance(expr, ast.Subscript):
         return isinstance(expr.slice, ast.Slice) or _is_value_subscript_base(
-            expr.value, local_literals
+            expr.value, local_literals, factory_names
         )
-    if isinstance(expr, ast.IfExp):
-        return is_clearly_non_type_value(
-            expr.body, local_literals
-        ) and is_clearly_non_type_value(expr.orelse, local_literals)
-    return False
+    return isinstance(expr, ast.IfExp) and (
+        is_clearly_non_type_value(expr.body, local_literals, factory_names)
+        and is_clearly_non_type_value(expr.orelse, local_literals, factory_names)
+    )
 
 
 def is_literal_expression(expr: ast.expr, local_literals: set[str]) -> bool:
@@ -84,7 +103,9 @@ def is_literal_expression(expr: ast.expr, local_literals: set[str]) -> bool:
     return _is_literal_op(expr, local_literals)
 
 
-def _has_non_type_bitor_leaf(expr: ast.BinOp, local_literals: set[str]) -> bool:
+def _has_non_type_bitor_leaf(
+    expr: ast.BinOp, local_literals: set[str], factory_names: frozenset[str]
+) -> bool:
     """Reports whether a `|` chain has an operand that cannot be a type."""
     pending: list[ast.expr] = [expr]
     while pending:
@@ -92,7 +113,7 @@ def _has_non_type_bitor_leaf(expr: ast.BinOp, local_literals: set[str]) -> bool:
         if isinstance(current, ast.BinOp) and isinstance(current.op, ast.BitOr):
             pending.append(current.right)
             pending.append(current.left)
-        elif _is_non_type_bitor_leaf(current, local_literals):
+        elif _is_non_type_bitor_leaf(current, local_literals, factory_names):
             return True
     return False
 
@@ -108,10 +129,14 @@ def _is_literal_op(expr: ast.expr, local_literals: set[str]) -> bool:
     return False
 
 
-def _is_non_type_bitor_leaf(leaf: ast.expr, local_literals: set[str]) -> bool:
+def _is_non_type_bitor_leaf(
+    leaf: ast.expr, local_literals: set[str], factory_names: frozenset[str]
+) -> bool:
     """Reports whether one `|` leaf cannot participate in a PEP 604 union."""
-    if isinstance(leaf, _BITOR_VALUE_NODES):
+    if isinstance(leaf, _BITOR_NON_CALL_VALUE_NODES):
         return True
+    if isinstance(leaf, ast.Call):
+        return not is_type_producing_call(leaf, factory_names)
     if isinstance(leaf, ast.Constant):
         return leaf.value is not None and not isinstance(leaf.value, str)
     if isinstance(leaf, ast.BinOp):
@@ -119,8 +144,22 @@ def _is_non_type_bitor_leaf(leaf: ast.expr, local_literals: set[str]) -> bool:
     return isinstance(leaf, ast.Name) and leaf.id in local_literals
 
 
-def _is_value_subscript_base(base: ast.expr, local_literals: set[str]) -> bool:
+def _is_value_subscript_base(
+    base: ast.expr, local_literals: set[str], factory_names: frozenset[str]
+) -> bool:
     """Reports whether a subscript target is unambiguously a runtime value."""
-    if isinstance(base, _ALWAYS_VALUE_NODES):
+    if isinstance(base, _NON_CALL_VALUE_NODES):
         return True
+    if isinstance(base, ast.Call):
+        return not is_type_producing_call(base, factory_names)
     return isinstance(base, ast.Name) and base.id in local_literals
+
+
+def is_type_producing_call(expr: ast.expr, factory_names: frozenset[str]) -> bool:
+    """Reports whether `expr` calls a type-producing factory by name."""
+    if not isinstance(expr, ast.Call):
+        return False
+    func = expr.func
+    if isinstance(func, ast.Name):
+        return func.id in _TYPE_PRODUCING_CALLS or func.id in factory_names
+    return isinstance(func, ast.Attribute) and func.attr in _TYPE_PRODUCING_CALLS

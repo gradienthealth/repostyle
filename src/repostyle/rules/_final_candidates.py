@@ -12,12 +12,12 @@ from repostyle.rules._final_bindings import (
     collect_typing_bindings,
     is_final_annotation,
     is_type_alias_annotation,
-    is_typing_factory_call,
 )
 from repostyle.rules._final_scopes import has_wildcard_import, module_binding_counts
 from repostyle.rules._final_types import (
     is_clearly_non_type_value,
     is_literal_expression,
+    is_type_producing_call,
 )
 
 _PUBLIC_CONSTANT_PATTERN = re.compile(r"^[A-Z][A-Z0-9_]*$")
@@ -67,10 +67,10 @@ def _is_eligible_constant(
     """Reports whether a single-name assignment needs a `Final` annotation."""
     if _PUBLIC_CONSTANT_PATTERN.match(name) is None or counts[name] != 1:
         return False
-    if is_typing_factory_call(value, bindings):
+    if is_type_producing_call(value, bindings.factory_names):
         return False
     if annotation is None:
-        return is_clearly_non_type_value(value, local_literals)
+        return is_clearly_non_type_value(value, local_literals, bindings.factory_names)
     return not is_type_alias_annotation(annotation, bindings) and not (
         is_final_annotation(annotation, bindings)
     )

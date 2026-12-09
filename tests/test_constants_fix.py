@@ -39,6 +39,18 @@ class TestFixFinalConstantRewrites:
                 id="preserves-shebang-and-coding",
             ),
             pytest.param(
+                "# comment\n# coding: latin-1\nLIMIT = 3\n",
+                "# comment\n# coding: latin-1\n"
+                "from typing import Final\n\nLIMIT: Final = 3\n",
+                id="preserves-line2-coding-after-plain-comment",
+            ),
+            pytest.param(
+                '"""doc"""\n# coding: latin-1\nLIMIT = 3\n',
+                '"""doc"""\n# coding: latin-1\n\n'
+                "from typing import Final\n\nLIMIT: Final = 3\n",
+                id="preserves-line2-coding-after-docstring",
+            ),
+            pytest.param(
                 "from typing import Final\n\nLIMIT = 3\nPORTS: tuple[int, ...] = (80,)\n",
                 "from typing import Final\n\n"
                 "LIMIT: Final = 3\nPORTS: Final[tuple[int, ...]] = (80,)\n",
@@ -161,6 +173,14 @@ class TestFixFinalConstantWithheld:
             pytest.param(
                 "from __future__ import annotations; COUNT = 1\n",
                 id="future-import-shares-line-with-constant",
+            ),
+            pytest.param(
+                "LIMIT = 3\n# coding: latin-1\n",
+                id="coding-comment-below-constant-on-line-2",
+            ),
+            pytest.param(
+                "X = 1\nfrom typing import Final\n",
+                id="late-unconditional-final-import",
             ),
         ],
     )

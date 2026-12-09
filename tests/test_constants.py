@@ -16,6 +16,7 @@ class TestCheckFinalConstantFlags:
         "source",
         [
             pytest.param("LIMIT = 3\n", id="unannotated-int"),
+            pytest.param('X = "Foo"\n', id="unannotated-string-stays-flagged"),
             pytest.param("LIMIT: int = 3\n", id="annotated-int"),
             pytest.param("X = 1\n", id="single-letter-uppercase"),
             pytest.param("MAX_RETRY_2 = 5\n", id="digits-and-underscores"),
@@ -357,6 +358,31 @@ class TestCheckFinalConstantExemptions:
             pytest.param(
                 'import typing\nUSER_ID = typing.NewType("USER_ID", int)\n',
                 id="qualified-factory",
+            ),
+            pytest.param(
+                "from factories import NewType, TypeVar\n"
+                'ID = NewType("ID", int)\nT = TypeVar("T")\n',
+                id="reexported-typing-factories",
+            ),
+            pytest.param("X = type(obj)\n", id="type-call"),
+            pytest.param(
+                'from enum import Enum\nCOLOR = Enum("COLOR", ["RED"])\n',
+                id="functional-enum",
+            ),
+            pytest.param(
+                'import enum\nCOLOR = enum.Enum("COLOR", ["RED"])\n',
+                id="qualified-functional-enum",
+            ),
+            pytest.param(
+                'CODE = IntEnum("CODE", ["A"])\n'
+                'STATUS = StrEnum("STATUS", ["OK"])\n'
+                'BITS = Flag("BITS", ["R"])\n'
+                'MASK = IntFlag("MASK", ["R"])\n',
+                id="enum-subclass-factories",
+            ),
+            pytest.param(
+                'X = NewType("A", int) | str\nY = type(obj) | None\n',
+                id="type-producing-call-in-union",
             ),
         ],
     )
