@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.43.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.42.2...repostyle-v0.43.0) (2026-12-09)
+
+
+### Features
+
+* **PROC-4581:** flag argument mutation and records unpacked into tuples ([#206](https://github.com/gradienthealth/repostyle/issues/206)) ([68bc18e](https://github.com/gradienthealth/repostyle/commit/68bc18e019495677fb4c36eaea90ab8a297a6bf1))
+
 ## [0.42.2](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.42.1...repostyle-v0.42.2) (2026-12-05)
 
 
