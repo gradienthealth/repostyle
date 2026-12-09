@@ -19,7 +19,9 @@ _EXCEPTION_SUFFIXES = ("Error", "Exception", "Warning")
 class SignatureFacts:
     """What one module's top-level definitions show callers."""
 
-    refs: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    refs: Mapping[str, frozenset[str]] = field(
+        default_factory=dict[str, frozenset[str]]
+    )
     """Each top-level name mapped to the names its signatures mention.
 
     The signatures of every definition of a name are merged, so the stubs of an

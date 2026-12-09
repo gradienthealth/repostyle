@@ -43,12 +43,14 @@ class TestSaveAndLoad:
 
     def test_MalformedFile_LoadsAsNone(self, tmp_path: Path) -> None:
         path = tmp_path / "b.json"
-        path.write_text("{not json", encoding="utf-8")
+        _ = path.write_text("{not json", encoding="utf-8")
         assert baseline.load(path) is None
 
     def test_UnknownSchema_LoadsAsNone(self, tmp_path: Path) -> None:
         path = tmp_path / "b.json"
-        path.write_text('{"schema": 99, "rules": [], "counts": {}}', encoding="utf-8")
+        _ = path.write_text(
+            '{"schema": 99, "rules": [], "counts": {}}', encoding="utf-8"
+        )
         assert baseline.load(path) is None
 
 

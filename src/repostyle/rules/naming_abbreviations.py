@@ -9,9 +9,9 @@ from pathlib import Path
 from typing import Final
 
 from repostyle._shared import (
-    _blank_prose_spans,
-    _parse_python,
-    _walk_tree,
+    blank_prose_spans,
+    parse_python,
+    walk_tree,
 )
 from repostyle.rules._violation import (
     RS_BANNED_ABBREVIATION,
@@ -77,10 +77,10 @@ def check_banned_abbreviation(path: Path, source: str) -> Iterator[Violation]:
     are both left alone. An import without an alias is left alone too, since
     the imported name is the source module's to spell, not this file's.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         for name, lineno, col_offset in _abbreviation_named_targets(node):
             yield from _abbreviation_violations(name, lineno, col_offset)
 
@@ -102,7 +102,7 @@ def miscased_acronyms_in_prose(
     RS049's docstring and comment checks, which supply the prose region and
     resolve `canonical_casing` from config.
     """
-    masked = _blank_prose_spans(text)
+    masked = blank_prose_spans(text)
     for match in _PROSE_ACRONYM_TOKEN.finditer(masked):
         token = match.group()
         canonical = canonical_casing.get(token.upper())

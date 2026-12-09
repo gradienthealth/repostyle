@@ -146,7 +146,7 @@ class TestCheckFilenameCasing:
 
 def _target(tmp_path: Path, name: str, table: str = "") -> Path:
     if table:
-        (tmp_path / "pyproject.toml").write_text(table, encoding="utf-8")
+        _ = (tmp_path / "pyproject.toml").write_text(table, encoding="utf-8")
     target = tmp_path / name
-    target.write_text(_SOURCE, encoding="utf-8")
+    _ = target.write_text(_SOURCE, encoding="utf-8")
     return target

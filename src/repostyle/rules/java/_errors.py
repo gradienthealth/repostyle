@@ -39,7 +39,7 @@ def check_empty_catch_reason(path: Path, source: str) -> Iterator[Violation]:
             token.column + 1,
             RS_EMPTY_CATCH_REASON,
             "an empty `catch` block must say why ignoring the exception is safe; "
-            "write the reason in a comment inside the block",
+            + "write the reason in a comment inside the block",
         )
 
 

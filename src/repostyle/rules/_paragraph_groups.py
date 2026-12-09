@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from repostyle._shared import (
-    _LIST_ITEM_PATTERN,
-    _VERBATIM_LINE_PATTERN,
+    LIST_ITEM_PATTERN,
+    VERBATIM_LINE_PATTERN,
 )
 from repostyle.rules._display_width import (
     InternalFillLine,
@@ -66,7 +66,7 @@ class InternalParagraphGrouper:
             return True
         if (
             self._starts_entry(line)
-            or _LIST_ITEM_PATTERN.match(line.text)
+            or LIST_ITEM_PATTERN.match(line.text)
             or InternalLABEL_LINE_PATTERN.match(line.text)
         ):
             self.close()
@@ -104,7 +104,7 @@ class InternalParagraphGrouper:
         if self._in_fence or line.text.startswith((">>>", "... ")):
             self.close()
             return True
-        if _VERBATIM_LINE_PATTERN.match(
+        if VERBATIM_LINE_PATTERN.match(
             line.text
         ) or InternalPREFORMATTED_LINE_PATTERN.search(line.text):
             self.close()

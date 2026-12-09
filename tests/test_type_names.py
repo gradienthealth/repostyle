@@ -80,7 +80,7 @@ class TestCheckDuplicateTypeName:
                 {
                     "pkg/_grpc/stub_pb2_grpc.py": "class Servicer: ...\n",
                     "pkg/servicer.py": "from pkg._grpc import stub_pb2_grpc\n\n\n"
-                    "class Servicer(stub_pb2_grpc.Servicer): ...\n",
+                    + "class Servicer(stub_pb2_grpc.Servicer): ...\n",
                 },
                 "",
             ),
@@ -88,7 +88,7 @@ class TestCheckDuplicateTypeName:
                 {
                     "pkg/base.py": "class Repository: ...\n",
                     "pkg/rows.py": "from pkg import base\n\n\n"
-                    "class Repository(base.Repository[int]): ...\n",
+                    + "class Repository(base.Repository[int]): ...\n",
                 },
                 "",
             ),
@@ -96,7 +96,7 @@ class TestCheckDuplicateTypeName:
                 {
                     "pkg/a.py": "class Clock: ...\n",
                     "pkg/b.py": "import sys\n\nif sys.platform:\n"
-                    "    class Clock: ...\n",
+                    + "    class Clock: ...\n",
                 },
                 "",
             ),
@@ -144,17 +144,17 @@ class TestCheckDuplicateTypeName:
         )
         nested = tmp_path / "src" / "aaa"
         nested.mkdir()
-        (nested / "pyproject.toml").write_text("", encoding="utf-8")
-        (nested / "x.py").write_text("", encoding="utf-8")
+        _ = (nested / "pyproject.toml").write_text("", encoding="utf-8")
+        _ = (nested / "x.py").write_text("", encoding="utf-8")
         assert list(check_duplicate_type_name([(nested / "x.py", ""), *files])) == []
 
     def test_ModulesOutsideAnyPackage_NoViolation(self, tmp_path: Path) -> None:
-        (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
-        files = []
+        _ = (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+        files: list[tuple[Path, str]] = []
         for name in ("a.py", "b.py"):
             path = tmp_path / "scripts" / name
             path.parent.mkdir(exist_ok=True)
-            path.write_text("class Clock: ...\n", encoding="utf-8")
+            _ = path.write_text("class Clock: ...\n", encoding="utf-8")
             files.append((path, "class Clock: ...\n"))
         assert list(check_duplicate_type_name(files)) == []
 
@@ -163,7 +163,7 @@ def _tree(
     tmp_path: Path, modules: dict[str, str], pyproject: str = ""
 ) -> list[tuple[Path, str]]:
     """Writes `modules` under `tmp_path/src` as packages, returning them."""
-    (tmp_path / "pyproject.toml").write_text(pyproject, encoding="utf-8")
+    _ = (tmp_path / "pyproject.toml").write_text(pyproject, encoding="utf-8")
     src = tmp_path / "src"
     files: list[tuple[Path, str]] = []
     for name, source in modules.items():
@@ -173,6 +173,6 @@ def _tree(
             if parent == src:
                 break
             (parent / "__init__.py").touch()
-        path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding="utf-8")
         files.append((path, source))
     return files

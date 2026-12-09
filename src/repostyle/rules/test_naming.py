@@ -9,13 +9,13 @@ from pathlib import Path
 from typing import Final
 
 from repostyle._shared import (
-    _matches_config_glob,
-    _parse_python,
-    _posix,
-    _repostyle_table,
-    _string_list,
-    _walk_tree,
     find_config_file,
+    matches_config_glob,
+    parse_python,
+    posix,
+    repostyle_table,
+    string_list,
+    walk_tree,
 )
 from repostyle.rules._violation import RS_TEST_NAMING, Violation
 
@@ -30,10 +30,10 @@ def check_test_naming(path: Path, source: str) -> Iterator[Violation]:
         return
     if path.name in {"conftest.py", "__init__.py"}:
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         if not node.name.startswith("test_") or TEST_NAME_PATTERN.match(node.name):
@@ -49,7 +49,7 @@ def check_test_naming(path: Path, source: str) -> Iterator[Violation]:
 def _is_in_test_naming_scope(path: Path) -> bool:
     """Reports whether `path` falls in the test-naming scope."""
     pyproject = find_config_file(path)
-    table = _repostyle_table(pyproject)
-    if _string_list(table, TEST_NAMING_GLOBS_KEY):
-        return _matches_config_glob(path, pyproject, table, TEST_NAMING_GLOBS_KEY)
-    return UNIT_TEST_PATH_FRAGMENT in _posix(path)
+    table = repostyle_table(pyproject)
+    if string_list(table, TEST_NAMING_GLOBS_KEY):
+        return matches_config_glob(path, pyproject, table, TEST_NAMING_GLOBS_KEY)
+    return UNIT_TEST_PATH_FRAGMENT in posix(path)

@@ -9,12 +9,12 @@ from functools import lru_cache
 from pathlib import Path
 
 from repostyle._shared import (
-    _comment_text,
-    _is_prose_comment,
-    _parse_python,
-    _repostyle_table,
-    _string_list,
+    comment_text,
     find_config_file,
+    is_prose_comment,
+    parse_python,
+    repostyle_table,
+    string_list,
 )
 from repostyle.rules._doc_blocks import internal_doc_blocks
 from repostyle.rules._docstring_edits import (
@@ -53,7 +53,7 @@ def check_summary_comment_as_docstring(path: Path, source: str) -> Iterator[Viol
     a standalone prose comment carries a summary that this package's own
     docstring-content rules cannot see; move it into the docstring slot.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
     comments, _ = internal_comment_lines(source)
@@ -66,7 +66,7 @@ def check_summary_comment_as_docstring(path: Path, source: str) -> Iterator[Viol
         if line is None:
             continue
         column, text = comments[line]
-        if not _is_prose_comment(_comment_text(text)):
+        if not is_prose_comment(comment_text(text)):
             continue
         yield Violation(
             line,
@@ -83,7 +83,7 @@ def check_field_comment_as_docstring(path: Path, source: str) -> Iterator[Violat
     string-literal field docstring should carry that text as the per-field
     docstring the house style prefers.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
     _, trailing = internal_comment_lines(source)
@@ -92,7 +92,7 @@ def check_field_comment_as_docstring(path: Path, source: str) -> Iterator[Violat
             if not isinstance(stmt, ast.AnnAssign):
                 continue
             comment = trailing.get(stmt.end_lineno or stmt.lineno)
-            if comment is None or not _is_prose_comment(_comment_text(comment)):
+            if comment is None or not is_prose_comment(comment_text(comment)):
                 continue
             if internal_field_has_docstring(node.body, index):
                 continue
@@ -187,9 +187,9 @@ def _effective_conjugations(pyproject: Path | None) -> dict[str, str]:
     repo excluding every verb (its own plus any extra) is left with an empty
     map.
     """
-    table = _repostyle_table(pyproject)
-    extra = _string_list(table, "imperative-verbs-extra")
-    exclude = frozenset(_string_list(table, "imperative-verbs-exclude"))
+    table = repostyle_table(pyproject)
+    extra = string_list(table, "imperative-verbs-extra")
+    exclude = frozenset(string_list(table, "imperative-verbs-exclude"))
     if not extra and (not exclude):
         return IMPERATIVE_VERB_CONJUGATIONS
     verbs = dict.fromkeys(

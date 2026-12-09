@@ -43,8 +43,8 @@ def check_java_duration_constant(source: str) -> Iterator[Violation]:
             declaration.column + 1,
             RS_DURATION_AS_TIMEDELTA,
             f"'{declaration.name}' is a duration held as a raw "
-            f"{declaration.type_text}; declare a `Duration` with "
-            f"`Duration.{factory}(...)` instead",
+            + f"{declaration.type_text}; declare a `Duration` with "
+            + f"`Duration.{factory}(...)` instead",
         )
 
 
@@ -91,8 +91,8 @@ def check_java_too_many_parameters(source: str) -> Iterator[Violation]:
             declaration.column + 1,
             RS_TOO_MANY_POSITIONAL_ARGS,
             f"{declaration.kind} '{declaration.name}' has {count} parameters; over "
-            f"the limit of {MAX_POSITIONAL_ARGS}, group them into a parameter "
-            f"object or builder",
+            + f"the limit of {MAX_POSITIONAL_ARGS}, group them into a parameter "
+            + "object or builder",
         )
 
 
@@ -126,8 +126,8 @@ def check_java_param_described_in_prose(source: str) -> Iterator[Violation]:
                 declaration.column + 1,
                 RS_ARG_DESCRIBED_IN_PROSE,
                 f"parameter '{parameter.name}' is described in the Javadoc prose "
-                f"of '{declaration.name}'; move the description into an "
-                f"`@param {parameter.name}` tag",
+                + f"of '{declaration.name}'; move the description into an "
+                + f"`@param {parameter.name}` tag",
             )
 
 
@@ -156,7 +156,7 @@ def check_record_component_tags(source: str) -> Iterator[Violation]:
                 component.column + 1,
                 RS_RECORD_COMPONENT_UNDOCUMENTED,
                 f"record component '{component.name}' has no `@param` tag in "
-                f"the Javadoc of '{declaration.name}'; document it there",
+                + f"the Javadoc of '{declaration.name}'; document it there",
             )
 
 

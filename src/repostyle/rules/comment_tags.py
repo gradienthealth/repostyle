@@ -8,11 +8,12 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Final
 
+from repostyle._config_values import comment_tags, comment_ticket_pattern
 from repostyle._shared import (
-    _comment_text,
-    _repostyle_table,
-    _standalone_comment_blocks,
+    comment_text,
     find_config_file,
+    repostyle_table,
+    standalone_comment_blocks,
 )
 from repostyle.languages import (
     COMMENT_SUFFIXES,
@@ -67,8 +68,8 @@ def check_comment_tag_format(path: Path, source: str) -> Iterator[Violation]:
             column + 1,
             RS_COMMENT_TAG_FORMAT,
             f"comment tag is not canonical; write '{canonical_tag}(TICKET): "
-            "message' with an allowed tag and a ticket matching the configured "
-            "pattern",
+            + "message' with an allowed tag and a ticket matching the configured "
+            + "pattern",
         )
 
 
@@ -91,12 +92,12 @@ def check_tag_comment_continuation_indent(
         return
     tags, _ = _resolve_config(path)
     allowed = {tag.upper() for tag in tags}
-    for block in _standalone_comment_blocks(path, source):
+    for block in standalone_comment_blocks(path, source):
         if len(block) < 2 or _leading_tag(block[0][2], allowed) is None:
             continue
         base_column = _comment_text_column(block[0][2])
         for lineno, column, string in block[1:]:
-            if not _comment_text(string) or _leading_tag(string, allowed):
+            if not comment_text(string) or _leading_tag(string, allowed):
                 continue
             if _comment_text_column(string) <= base_column:
                 yield Violation(
@@ -104,8 +105,8 @@ def check_tag_comment_continuation_indent(
                     column + 1,
                     RS_TAG_COMMENT_CONTINUATION_INDENT,
                     "tag-comment continuation is not indented past the tag; "
-                    "indent it, or set it off with a blank line if it is a new "
-                    "comment",
+                    + "indent it, or set it off with a blank line if it is a new "
+                    + "comment",
                 )
 
 
@@ -167,7 +168,8 @@ def _comment_tag_config(pyproject: Path) -> tuple[tuple[str, ...], str]:
     Returns the configured allowed tag tuple and ticket-pattern regex, each
     falling back to its default when the table omits it.
     """
-    table = _repostyle_table(pyproject)
-    tags = tuple(table.get("comment-tags", DEFAULT_TAGS))
-    pattern = table.get("comment-ticket-pattern", DEFAULT_TICKET_PATTERN)
-    return tags, pattern
+    table = repostyle_table(pyproject)
+    return (
+        comment_tags(table, DEFAULT_TAGS),
+        comment_ticket_pattern(table, DEFAULT_TICKET_PATTERN),
+    )

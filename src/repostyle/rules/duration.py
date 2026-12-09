@@ -7,7 +7,7 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import _parse_python
+from repostyle._shared import parse_python
 from repostyle.rules._violation import RS_DURATION_AS_TIMEDELTA, Violation
 
 _SECONDS_CONSTANT_PATTERN = re.compile(r"^_?[A-Z][A-Z0-9_]*_SECONDS$")
@@ -23,7 +23,7 @@ def check_duration_as_timedelta(path: Path, source: str) -> Iterator[Violation]:
     payloads, external library APIs), and those live on settings or domain
     fields inside class bodies, not at module scope.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
     for stmt in tree.body:
@@ -44,7 +44,7 @@ def check_duration_as_timedelta(path: Path, source: str) -> Iterator[Violation]:
                 stmt.col_offset + 1,
                 RS_DURATION_AS_TIMEDELTA,
                 f"'{target.id}' is a module-level duration; "
-                f"use `timedelta(seconds={value.value})` instead",
+                + f"use `timedelta(seconds={value.value})` instead",
             )
 
 

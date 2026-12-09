@@ -1,4 +1,6 @@
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Protocol
 
 import pytest
 
@@ -12,28 +14,28 @@ _OVERFLOWS = '"""Summary.\n\n`' + "word " * 16 + 'x`\n"""\n'
 # two-column settings list whose interior padding carries the alignment.
 _LINE_CONTINUATIONS = (
     "#        [--setenv=HTTP_PROXY=http://proxy:3128] \\\n"
-    "#        [--setenv=NO_PROXY=localhost,127.0.0.1] \\\n"
-    "#        ./bootstrap.sh\n"
+    + "#        [--setenv=NO_PROXY=localhost,127.0.0.1] \\\n"
+    + "#        ./bootstrap.sh\n"
 )
 _ALIGNED_LIST = (
     "# Reads its settings from /etc/reconciler/reconcile.env:\n"
-    "#   RELEASE_URI   gs:// prefix the deploy workflow publishes to\n"
-    "#   COMPOSE_DIR   directory holding docker-compose.yaml, env, and .env.local\n"
-    "#   ENVIRONMENT   environment name, for the beacon\n"
-    "#   BEACON_LOG    Cloud Logging log name for the deploy beacon\n"
+    + "#   RELEASE_URI   gs:// prefix the deploy workflow publishes to\n"
+    + "#   COMPOSE_DIR   directory holding docker-compose.yaml, env, and .env.local\n"
+    + "#   ENVIRONMENT   environment name, for the beacon\n"
+    + "#   BEACON_LOG    Cloud Logging log name for the deploy beacon\n"
 )
 # Prose spaced two-per-sentence, the convention the preformatted test has to
 # stay clear of: an alignment gap is wider, so this is a paragraph.
 _TWO_SPACE_SENTENCES = (
     "# This sentence ends here.  And this one runs well past the limit, so the"
-    " rule has something to report.\n"
+    + " rule has something to report.\n"
 )
 # A tab-indented block from a shell script, each line inside 79 characters but
 # past the limit once the tab reaches its stop.
 _TAB_INDENTED = (
     "\t# here on a re-run. Only worth saying when a source was actually named: a\n"
-    "\t# run that omitted it has the destination itself missing, which is the\n"
-    "\t# first-run case above.\n"
+    + "\t# run that omitted it has the destination itself missing, which is the\n"
+    + "\t# first-run case above.\n"
 )
 
 
@@ -53,9 +55,9 @@ class TestReflowDocFill:
 
     def test_GoogleSectionEntry_WrapsAsHangingIndent(self) -> None:
         source = (
-            'def f(alpha):\n    """Summary.\n\n'
-            "    Args:\n        alpha: " + "word " * 20 + "end.\n"
-            '    """\n'
+            ('def f(alpha):\n    """Summary.\n\n' + "    Args:\n        alpha: ")
+            + "word " * 20
+            + ("end.\n" + '    """\n')
         )
         body = fix_doc_fill(_PY, source).splitlines()
         entry = next(i for i, line in enumerate(body) if "alpha:" in line)
@@ -112,7 +114,7 @@ class TestReflowDocFill:
             pytest.param("# Note\n# ruff: noqa: E501\n# Next\n", id="ruff-pragma"),
             pytest.param(
                 "# pyright: reportUnknownMemberType=false, "
-                "reportUnknownVariableType=false, reportUnknownArgumentType=false\n",
+                + "reportUnknownVariableType=false, reportUnknownArgumentType=false\n",
                 id="overlong-pragma-not-wrapped",
             ),
         ],
@@ -153,8 +155,8 @@ class TestReflowDocFill:
     def test_SpanHardWrappedAcrossLines_LeavesUnitUntouched(self) -> None:
         source = (
             '"""Summary.\n\n'
-            "It mirrors ruff's `too-many-positional-\n"
-            'arguments` semantics here.\n"""\n'
+            + "It mirrors ruff's `too-many-positional-\n"
+            + 'arguments` semantics here.\n"""\n'
         )
         assert fix_doc_fill(_PY, source) == source
 
@@ -244,9 +246,19 @@ class TestReflowDocFill:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         source = 'def f():\n    """Summary.\n\n    aaa\n    bbb\n    """\n'
+
+        def identity_reflow(
+            unit: Sequence[_RenderedLine], _columns: int
+        ) -> tuple[str, ...]:
+            return tuple(line.rendered for line in unit)
+
         monkeypatch.setitem(
             fix_doc_fill.__globals__,
             "internal_reflow_unit",
-            lambda unit, _columns: tuple(line.rendered for line in unit),
+            identity_reflow,
         )
         assert fix_doc_fill(_PY, source) is source
+
+
+class _RenderedLine(Protocol):
+    rendered: str

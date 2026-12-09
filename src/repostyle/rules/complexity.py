@@ -14,7 +14,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-from repostyle._shared import _parse_python, _walk_tree
+from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import RS_COGNITIVE_COMPLEXITY, Violation
 
 COGNITIVE_COMPLEXITY_LIMIT: Final = 15
@@ -31,10 +31,10 @@ def check_cognitive_complexity(path: Path, source: str) -> Iterator[Violation]:
     inside another adds more for its depth. A function scoring over the limit
     is reported at its `def` line as a warning.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         score = score_block(node.body, 0)
@@ -44,7 +44,7 @@ def check_cognitive_complexity(path: Path, source: str) -> Iterator[Violation]:
                 node.col_offset + 1,
                 RS_COGNITIVE_COMPLEXITY,
                 f"function '{node.name}' has cognitive complexity {score}; over "
-                f"the limit of {COGNITIVE_COMPLEXITY_LIMIT}, consider simplifying",
+                + f"the limit of {COGNITIVE_COMPLEXITY_LIMIT}, consider simplifying",
             )
 
 

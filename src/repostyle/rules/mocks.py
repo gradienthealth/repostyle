@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-from repostyle._shared import _is_test_file, _parse_python, _posix, _walk_tree
+from repostyle._shared import is_test_file, parse_python, posix, walk_tree
 from repostyle.rules._fixture_resolution import internal_test_functions
 from repostyle.rules._violation import (
     RS_BEHAVIOR_VERIFICATION_ONLY,
@@ -26,12 +26,14 @@ MOCK_CONSTRUCTORS: Final = frozenset(
 
 def check_no_mock_patch(path: Path, source: str) -> Iterator[Violation]:
     """Rejects mock-library imports outside the fake implementation tree."""
-    if FAKES_PATH_FRAGMENT in _posix(path):
+    if FAKES_PATH_FRAGMENT in posix(path):
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
+        if not isinstance(node, ast.Import | ast.ImportFrom):
+            continue
         offending = _offending_mock_import(node)
         if offending is None:
             continue
@@ -45,9 +47,9 @@ def check_no_mock_patch(path: Path, source: str) -> Iterator[Violation]:
 
 def check_excessive_mocking(path: Path, source: str) -> Iterator[Violation]:
     """Warns when a test builds many mock objects."""
-    if not _is_test_file(path):
+    if not is_test_file(path):
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     for function in internal_test_functions(tree):
@@ -69,9 +71,9 @@ def check_excessive_mocking(path: Path, source: str) -> Iterator[Violation]:
 
 def check_behavior_verification_only(path: Path, source: str) -> Iterator[Violation]:
     """Warns when a test asserts call choreography but no observable state."""
-    if not _is_test_file(path):
+    if not is_test_file(path):
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     for function in internal_test_functions(tree):

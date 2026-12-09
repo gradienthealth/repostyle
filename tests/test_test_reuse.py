@@ -185,7 +185,7 @@ class TestCheckSharedTestHelper:
     def test_ExcludedPeer_IsNeitherEvidenceNorFinding(self, tmp_path: Path) -> None:
         _write_config(tmp_path, exclude='["tests/generated/*.py"]')
         target = _write(tmp_path / "tests" / "test_one.py", _helper_source("one"))
-        _write(
+        _ = _write(
             tmp_path / "tests" / "generated" / "test_two.py",
             _helper_source("two"),
         )
@@ -276,7 +276,7 @@ def test_Parse_AcceptsGamma():
             _PARAMETRIZATION_SOURCE.replace(
                 "def test_parse_AcceptsAlpha():",
                 '@pytest.mark.parametrize("value", ["alpha"])\n'
-                "def test_parse_AcceptsAlpha(value):",
+                + "def test_parse_AcceptsAlpha(value):",
             ),
             _PARAMETRIZATION_SOURCE.replace('parse("alpha")', 'parse(f"alpha")'),
             _PARAMETRIZATION_SOURCE.replace('parse("alpha")', "eval('alpha')"),
@@ -548,7 +548,7 @@ class TestTestReuseIntegration:
     def test_WarningPromotion_ChangesCliExitStatus(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        (tmp_path / "pyproject.toml").write_text(
+        _ = (tmp_path / "pyproject.toml").write_text(
             '[tool.repostyle]\nselect = ["RS064"]\n', encoding="utf-8"
         )
         target = _write(tmp_path / "tests" / "test_parser.py", _PARAMETRIZATION_SOURCE)
@@ -567,11 +567,11 @@ class TestTestReuseIntegration:
 def _fixture_source(parameter: str) -> str:
     return (
         "import pytest\n\n"
-        "@pytest.fixture\n"
-        f"def record({parameter}):\n"
-        f"    value = {parameter}.make()\n"
-        "    value.prepare()\n"
-        "    return value\n"
+        + "@pytest.fixture\n"
+        + f"def record({parameter}):\n"
+        + f"    value = {parameter}.make()\n"
+        + "    value.prepare()\n"
+        + "    return value\n"
     )
 
 
@@ -584,21 +584,21 @@ def _helper_source(
 ) -> str:
     return (
         f"{import_line}\n\n"
-        f"def {name}({parameter}):\n"
-        f"    {local} = make({parameter})\n"
-        f"    {local}.prepare()\n"
-        f"    return {local}\n"
+        + f"def {name}({parameter}):\n"
+        + f"    {local} = make({parameter})\n"
+        + f"    {local}.prepare()\n"
+        + f"    return {local}\n"
     )
 
 
 def _write(path: Path, source: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(source, encoding="utf-8")
+    _ = path.write_text(source, encoding="utf-8")
     return path
 
 
 def _write_config(tmp_path: Path, *, exclude: str | None = None) -> None:
     suffix = f"\nexclude = {exclude}" if exclude else ""
-    (tmp_path / "pyproject.toml").write_text(
+    _ = (tmp_path / "pyproject.toml").write_text(
         f"[tool.repostyle]{suffix}\n", encoding="utf-8"
     )

@@ -30,54 +30,54 @@ class TestCheckRecordUnpackedToTuple:
         [
             pytest.param(
                 "from pkg.models import ScannerKey\n\n"
-                "def key_of(scanner: ScannerKey) -> tuple[str, str, str]:\n"
-                "    return (scanner.manufacturer, scanner.model, "
-                "scanner.serial_number)\n",
+                + "def key_of(scanner: ScannerKey) -> tuple[str, str, str]:\n"
+                + "    return (scanner.manufacturer, scanner.model, "
+                + "scanner.serial_number)\n",
                 4,
                 id="parameter-annotation",
             ),
             pytest.param(
                 "from pkg.models import ScannerKey\n\n"
-                "def key_of(scanner: ScannerKey | None):\n"
-                "    if scanner is None:\n"
-                "        return None\n"
-                "    return (scanner.manufacturer, scanner.model, "
-                "scanner.serial_number)\n",
+                + "def key_of(scanner: ScannerKey | None):\n"
+                + "    if scanner is None:\n"
+                + "        return None\n"
+                + "    return (scanner.manufacturer, scanner.model, "
+                + "scanner.serial_number)\n",
                 6,
                 id="optional-pipe-annotation",
             ),
             pytest.param(
                 "from typing import Optional\n"
-                "from pkg.models import ScannerKey\n\n"
-                "def key_of(scanner: Optional[ScannerKey]):\n"
-                "    return (scanner.manufacturer, scanner.model, "
-                "scanner.serial_number)\n",
+                + "from pkg.models import ScannerKey\n\n"
+                + "def key_of(scanner: Optional[ScannerKey]):\n"
+                + "    return (scanner.manufacturer, scanner.model, "
+                + "scanner.serial_number)\n",
                 5,
                 id="typing-optional-annotation",
             ),
             pytest.param(
                 "from pkg.models import ScannerKey\n\n"
-                'def key_of(scanner: "ScannerKey"):\n'
-                "    return (scanner.manufacturer, scanner.model, "
-                "scanner.serial_number)\n",
+                + 'def key_of(scanner: "ScannerKey"):\n'
+                + "    return (scanner.manufacturer, scanner.model, "
+                + "scanner.serial_number)\n",
                 4,
                 id="string-annotation",
             ),
             pytest.param(
                 "from pkg.models import ScannerKey\n\n"
-                "def key_of(raw):\n"
-                "    scanner: ScannerKey = raw\n"
-                "    return (scanner.manufacturer, scanner.model, "
-                "scanner.serial_number)\n",
+                + "def key_of(raw):\n"
+                + "    scanner: ScannerKey = raw\n"
+                + "    return (scanner.manufacturer, scanner.model, "
+                + "scanner.serial_number)\n",
                 5,
                 id="local-annotation",
             ),
             pytest.param(
                 "from pkg.models import ScannerKey\n\n"
-                "def key_of(a: str, b: str, c: str):\n"
-                "    scanner = ScannerKey(a, b, c)\n"
-                "    return (scanner.manufacturer, scanner.model, "
-                "scanner.serial_number)\n",
+                + "def key_of(a: str, b: str, c: str):\n"
+                + "    scanner = ScannerKey(a, b, c)\n"
+                + "    return (scanner.manufacturer, scanner.model, "
+                + "scanner.serial_number)\n",
                 5,
                 id="local-constructor-call",
             ),
@@ -105,11 +105,11 @@ class TestCheckRecordUnpackedToTuple:
             {
                 "models.py": (
                     "from typing import NamedTuple\n\n"
-                    "class Pair(NamedTuple):\n"
-                    "    left: str\n"
-                    "    right: str\n\n"
-                    "def unpack(pair: Pair) -> tuple[str, str]:\n"
-                    "    return (pair.left, pair.right)\n"
+                    + "class Pair(NamedTuple):\n"
+                    + "    left: str\n"
+                    + "    right: str\n\n"
+                    + "def unpack(pair: Pair) -> tuple[str, str]:\n"
+                    + "    return (pair.left, pair.right)\n"
                 ),
             }
         )
@@ -128,13 +128,13 @@ class TestCheckRecordUnpackedToTuple:
             {
                 "models.py": (
                     "from dataclasses import KW_ONLY, dataclass\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class Building:\n"
-                    "    _: KW_ONLY\n"
-                    "    institution: str\n"
-                    "    building_id: str\n\n"
-                    "def key_of(item: Building) -> tuple[str, str]:\n"
-                    "    return (item.institution, item.building_id)\n"
+                    + "@dataclass(frozen=True)\n"
+                    + "class Building:\n"
+                    + "    _: KW_ONLY\n"
+                    + "    institution: str\n"
+                    + "    building_id: str\n\n"
+                    + "def key_of(item: Building) -> tuple[str, str]:\n"
+                    + "    return (item.institution, item.building_id)\n"
                 ),
             }
         )
@@ -151,7 +151,7 @@ class TestCheckRecordUnpackedToTuple:
             ),
             pytest.param(
                 "(scanner.manufacturer, scanner.model, scanner.serial_number, "
-                "scanner.extra)",
+                + "scanner.extra)",
                 id="extra-field",
             ),
             pytest.param(
@@ -176,8 +176,8 @@ class TestCheckRecordUnpackedToTuple:
                 "models.py": _SCANNER_DATACLASS,
                 "lookup.py": (
                     "from pkg.models import ScannerKey\n\n"
-                    "def read(self, cls, scanner: ScannerKey, other: ScannerKey):\n"
-                    f"    return {expression}\n"
+                    + "def read(self, cls, scanner: ScannerKey, other: ScannerKey):\n"
+                    + f"    return {expression}\n"
                 ),
             }
         )
@@ -192,8 +192,8 @@ class TestCheckRecordUnpackedToTuple:
                 "models.py": _SCANNER_DATACLASS,
                 "assign.py": (
                     "from pkg.models import ScannerKey\n\n"
-                    "def copy_into(dst: ScannerKey, values):\n"
-                    "    dst.manufacturer, dst.model, dst.serial_number = values\n"
+                    + "def copy_into(dst: ScannerKey, values):\n"
+                    + "    dst.manufacturer, dst.model, dst.serial_number = values\n"
                 ),
             }
         )
@@ -207,14 +207,14 @@ class TestCheckRecordUnpackedToTuple:
             {
                 "models.py": (
                     "from dataclasses import dataclass\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class Single:\n"
-                    "    code: str\n\n"
-                    "class Plain:\n"
-                    "    left: str\n"
-                    "    right: str\n\n"
-                    "def read(one: Single, plain: Plain):\n"
-                    "    return (one.code,), (plain.left, plain.right)\n"
+                    + "@dataclass(frozen=True)\n"
+                    + "class Single:\n"
+                    + "    code: str\n\n"
+                    + "class Plain:\n"
+                    + "    left: str\n"
+                    + "    right: str\n\n"
+                    + "def read(one: Single, plain: Plain):\n"
+                    + "    return (one.code,), (plain.left, plain.right)\n"
                 ),
             }
         )
@@ -223,19 +223,19 @@ class TestCheckRecordUnpackedToTuple:
 
     def test_TestFiles_AreSkipped(self, tmp_path: Path) -> None:
         pyproject = tmp_path / "pyproject.toml"
-        pyproject.write_text("[tool.repostyle]\n", encoding="utf-8")
+        _ = pyproject.write_text("[tool.repostyle]\n", encoding="utf-8")
         models = tmp_path / "src" / "pkg" / "models.py"
         models.parent.mkdir(parents=True)
-        models.write_text(_SCANNER_DATACLASS, encoding="utf-8")
+        _ = models.write_text(_SCANNER_DATACLASS, encoding="utf-8")
         test_file = tmp_path / "tests" / "test_lookup.py"
         test_file.parent.mkdir(parents=True)
         test_source = (
             "from pkg.models import ScannerKey\n\n"
-            "def test_Unpack(scanner: ScannerKey):\n"
-            "    assert (scanner.manufacturer, scanner.model, "
-            "scanner.serial_number)\n"
+            + "def test_Unpack(scanner: ScannerKey):\n"
+            + "    assert (scanner.manufacturer, scanner.model, "
+            + "scanner.serial_number)\n"
         )
-        test_file.write_text(test_source, encoding="utf-8")
+        _ = test_file.write_text(test_source, encoding="utf-8")
 
         findings = list(
             check_record_unpacked_to_tuple(
@@ -253,9 +253,9 @@ class TestCheckRecordUnpackedToTuple:
                 "models.py": _SCANNER_DATACLASS,
                 "lookup.py": (
                     "from pkg.models import ScannerKey\n\n"
-                    "def key_of(scanner: ScannerKey):\n"
-                    "    return (scanner.manufacturer, scanner.model, "
-                    f"scanner.serial_number)  # style: ignore[{RS_RECORD_UNPACKED_TO_TUPLE}]\n"
+                    + "def key_of(scanner: ScannerKey):\n"
+                    + "    return (scanner.manufacturer, scanner.model, "
+                    + f"scanner.serial_number)  # style: ignore[{RS_RECORD_UNPACKED_TO_TUPLE}]\n"
                 ),
             }
         )

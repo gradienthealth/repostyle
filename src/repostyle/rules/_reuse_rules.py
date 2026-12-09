@@ -21,13 +21,13 @@ from repostyle.rules._reuse_analysis import (
     internal_test_name_terms,
 )
 from repostyle.rules._test_reuse_context import (
-    _is_parametrized,
-    _ReuseFunction,
-    _unsupported_reuse,
+    ReuseFunction,
+    is_parametrized,
+    unsupported_reuse,
 )
 from repostyle.rules._test_reuse_keys import (
-    _parametrization_key,
-    _setup_prefix,
+    parametrization_key,
+    setup_prefix,
 )
 from repostyle.rules._violation import (
     RS_REPEATED_TEST_SETUP,
@@ -49,9 +49,9 @@ def check_repeated_test_setup(path: Path, source: str) -> Iterator[Violation]:
         return
     by_scope: dict[str, list[InternalSetupCandidate]] = defaultdict(list)
     for function in internal_reuse_functions(path, source):
-        if not function.node.name.startswith("test_") or _unsupported_reuse(function):
+        if not function.node.name.startswith("test_") or unsupported_reuse(function):
             continue
-        prefix, first_call_assignment = _setup_prefix(function)
+        prefix, first_call_assignment = setup_prefix(function)
         if len(prefix) >= 2:
             by_scope[function.scope].append(
                 InternalSetupCandidate(function, prefix, first_call_assignment)
@@ -77,7 +77,7 @@ def check_shared_test_helper(
     The finding marks a candidate for one shared helper or fixture; matching
     syntax does not establish shared lifecycle or semantics.
     """
-    groups: dict[object, list[_ReuseFunction]] = defaultdict(list)
+    groups: dict[tuple[str, object], list[ReuseFunction]] = defaultdict(list)
     for candidate in internal_shared_helper_candidates(files):
         groups[candidate.category, candidate.key].append(candidate.function)
     for (kind, _), members in groups.items():
@@ -117,11 +117,11 @@ def check_test_parametrization_candidate(
     for function in internal_reuse_functions(path, source):
         if not function.node.name.startswith("test_"):
             continue
-        if _unsupported_reuse(function) or _is_parametrized(
+        if unsupported_reuse(function) or is_parametrized(
             function.node, function.context
         ):
             continue
-        key, values = _parametrization_key(function)
+        key, values = parametrization_key(function)
         groups[key].append(_ParametrizationCandidate(function, values))
     for structurally_matching in groups.values():
         for members in _contract_groups(structurally_matching):
@@ -164,7 +164,7 @@ def _contract_groups(
     return selected
 
 
-def _display_location(function: _ReuseFunction) -> str:
+def _display_location(function: ReuseFunction) -> str:
     """Returns a repository-relative peer location."""
     pyproject = find_config_file(function.path)
     try:
@@ -201,7 +201,7 @@ def _parametrization_findings(
 class _ParametrizationCandidate:
     """Pairs one test with the scalar values its syntax key abstracted."""
 
-    function: _ReuseFunction
+    function: ReuseFunction
     literal_values: tuple[str, ...]
 
 

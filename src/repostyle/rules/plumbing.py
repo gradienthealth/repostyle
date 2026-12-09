@@ -20,7 +20,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from repostyle._shared import _repostyle_table, find_config_file
+from repostyle._shared import find_config_file, repostyle_table
 from repostyle.rules._class_index import (
     ClassFacts,
     PackageIndex,
@@ -78,7 +78,7 @@ def check_parallel_construction(
     if not files:
         return
     index = build_index(files)
-    table = _repostyle_table(find_config_file(files[0][0]))
+    table = repostyle_table(find_config_file(files[0][0]))
     configured = table.get(_PARALLEL_CONSTRUCTION_MIN_PAIRS_KEY)
     min_pairs = (
         configured
@@ -105,9 +105,9 @@ class _BuiltCollaborator:
 
     target: ClassFacts
     """The constructed class."""
-    methods: set[str] = field(default_factory=set)
+    methods: set[str] = field(default_factory=set[str])
     """The methods holding the constructor calls."""
-    params: list[str] = field(default_factory=list)
+    params: list[str] = field(default_factory=list[str])
     """The constructor parameters forwarded only into the call."""
 
 
@@ -142,10 +142,10 @@ class _ConstructionSite:
             self.call.col_offset + 1,
             RS_PARALLEL_CONSTRUCTION,
             f"'{self.target}' is built here and at {other.relative}:"
-            f"{other.call.lineno} from the same {shared} keyword=value pairs; "
-            f"build it once in a function both callers use, so a new setting "
-            f"lands in one place; see "
-            f"`repostyle explain {RS_PARALLEL_CONSTRUCTION}`",
+            + f"{other.call.lineno} from the same {shared} keyword=value pairs; "
+            + "build it once in a function both callers use, so a new setting "
+            + "lands in one place; see "
+            + f"`repostyle explain {RS_PARALLEL_CONSTRUCTION}`",
         )
 
 
@@ -169,8 +169,8 @@ def _built_collaborators(
             entry = built.setdefault(target.node.name, _BuiltCollaborator(target))
             entry.methods.add(method.name)
     for param, forwards in analysis.forwarded_params(facts.node.name).items():
-        if (entry := built.get(forwards[0].target)) is not None:
-            entry.params.append(param)
+        if (matched := built.get(forwards[0].target)) is not None:
+            matched.params.append(param)
     firing = [e for e in built.values() if len(e.params) >= _MIN_FORWARDED_PARAMS]
     return sorted(firing, key=lambda entry: -len(entry.params))
 
@@ -191,12 +191,12 @@ def _collaborator_violation(
         owner.node.col_offset + 1,
         RS_FORWARDED_COLLABORATOR,
         f"'{name}' builds '{target}' in {where} from the forwarded parameters "
-        f"{_listed(first.params)} (forwarding chain depth {depth}){others}; "
-        f"accept each built collaborator in the constructor (or a factory when "
-        f"it needs per-call state such as a cost budget), let the code that "
-        f"constructs '{name}' build it, and delete the forwarded parameters and "
-        f"the defaults they re-declare; see the repostyle:structural-refactor skill and "
-        f"`repostyle explain {RS_FORWARDED_COLLABORATOR}`",
+        + f"{_listed(first.params)} (forwarding chain depth {depth}){others}; "
+        + "accept each built collaborator in the constructor (or a factory when "
+        + "it needs per-call state such as a cost budget), let the code that "
+        + f"constructs '{name}' build it, and delete the forwarded parameters and "
+        + "the defaults they re-declare; see the repostyle:structural-refactor skill and "
+        + f"`repostyle explain {RS_FORWARDED_COLLABORATOR}`",
     )
 
 

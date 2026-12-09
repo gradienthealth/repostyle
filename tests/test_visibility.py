@@ -153,19 +153,19 @@ class TestCheckShouldBePrivate:
         [
             "class Item:\n    pass\n\n\ndef run() -> Item:\n    return Item()\n",
             "class Item:\n    pass\n\n\ndef run(item: 'Item | None'):\n"
-            "    return Item()\n",
+            + "    return Item()\n",
             "class Item:\n    pass\n\n\nclass Batch:\n    items: list[Item]\n"
-            "\n\ndef run() -> Batch:\n    return Batch()\n\n\nItem()\n",
+            + "\n\ndef run() -> Batch:\n    return Batch()\n\n\nItem()\n",
             "class Item:\n    pass\n\n\nclass Batch:\n"
-            "    def __init__(self, item: Item):\n        pass\n\n\n"
-            "def run() -> Batch:\n    return Batch(Item())\n",
+            + "    def __init__(self, item: Item):\n        pass\n\n\n"
+            + "def run() -> Batch:\n    return Batch(Item())\n",
             "class Item:\n    pass\n\n\nclass Batch:\n"
-            "    def first(self) -> Item:\n        return Item()\n\n\n"
-            "def run() -> Batch:\n    return Batch()\n",
+            + "    def first(self) -> Item:\n        return Item()\n\n\n"
+            + "def run() -> Batch:\n    return Batch()\n",
             "from typing import overload\n\n\nclass Item:\n    pass\n\n\n"
-            "@overload\ndef run(x: int) -> Item: ...\n\n\n"
-            "@overload\ndef run(x: str) -> None: ...\n\n\n"
-            "def run(x):\n    return Item()\n",
+            + "@overload\ndef run(x: int) -> Item: ...\n\n\n"
+            + "@overload\ndef run(x: str) -> None: ...\n\n\n"
+            + "def run(x):\n    return Item()\n",
         ],
         ids=["return", "string", "field", "constructor", "method", "overload"],
     )
@@ -181,13 +181,13 @@ class TestCheckShouldBePrivate:
         [
             (
                 "class Item:\n    pass\n\n\ndef run() -> Item:\n"
-                "    return Item()\n\n\ndef go():\n    return run()\n",
+                + "    return Item()\n\n\ndef go():\n    return run()\n",
                 {"Item", "run"},
             ),
             (
                 "class Item:\n    pass\n\n\nclass Batch:\n"
-                "    def _first(self) -> Item:\n        return Item()\n\n\n"
-                "def go() -> Batch:\n    return Batch()\n",
+                + "    def _first(self) -> Item:\n        return Item()\n\n\n"
+                + "def go() -> Batch:\n    return Batch()\n",
                 {"Item"},
             ),
         ],
@@ -205,14 +205,14 @@ class TestCheckShouldBePrivate:
         "source",
         [
             "class StaleError(ValueError):\n    pass\n\n\n"
-            "def _check():\n    raise StaleError\n",
+            + "def _check():\n    raise StaleError\n",
             "class Base(Exception):\n    pass\n\n\nclass Stale(Base):\n    pass\n"
-            "\n\ndef _check():\n    raise Stale\n",
+            + "\n\ndef _check():\n    raise Stale\n",
             "import errors\n\n\nclass StaleError(errors.BaseError):\n    pass\n"
-            "\n\ndef _check():\n    raise StaleError\n",
+            + "\n\ndef _check():\n    raise StaleError\n",
             "class Detail:\n    pass\n\n\nclass StaleError(ValueError):\n"
-            "    def __init__(self, detail: Detail):\n        pass\n\n\n"
-            "def _check():\n    raise StaleError(Detail())\n",
+            + "    def __init__(self, detail: Detail):\n        pass\n\n\n"
+            + "def _check():\n    raise StaleError(Detail())\n",
         ],
         ids=["builtin-base", "local-base", "imported-base", "argument-type"],
     )
@@ -303,7 +303,7 @@ class TestCheckTestOnlyName:
         files = _pkg(tmp_path, {"codes.py": _CODES})
         nested = tmp_path / "src" / "pkg" / "sub"
         nested.mkdir()
-        (nested / "caller.py").write_text(sub_caller, encoding="utf-8")
+        _ = (nested / "caller.py").write_text(sub_caller, encoding="utf-8")
         files.append((nested / "caller.py", sub_caller))
         files += _tests(tmp_path, {"test_codes.py": _CODES_TEST})
         names = [v.message.split("'")[1] for _, v in check_test_only_name(files)]
@@ -367,14 +367,14 @@ def _pkg(
     tmp_path: Path, modules: dict[str, str], pyproject: str = ""
 ) -> list[tuple[Path, str]]:
     """Writes a `pkg` package under `tmp_path/src` and returns its files."""
-    (tmp_path / "pyproject.toml").write_text(pyproject, encoding="utf-8")
+    _ = (tmp_path / "pyproject.toml").write_text(pyproject, encoding="utf-8")
     package = tmp_path / "src" / "pkg"
     package.mkdir(parents=True)
-    (package / "__init__.py").write_text("", encoding="utf-8")
+    _ = (package / "__init__.py").write_text("", encoding="utf-8")
     files: list[tuple[Path, str]] = []
     for name, source in modules.items():
         path = package / name
-        path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding="utf-8")
         files.append((path, source))
     return files
 
@@ -386,6 +386,6 @@ def _tests(tmp_path: Path, modules: dict[str, str]) -> list[tuple[Path, str]]:
     files: list[tuple[Path, str]] = []
     for name, source in modules.items():
         path = directory / name
-        path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding="utf-8")
         files.append((path, source))
     return files

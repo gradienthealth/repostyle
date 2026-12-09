@@ -34,16 +34,16 @@ _REQUIRES_PEP695 = pytest.mark.skipif(
 
 _ATTRIBUTES_BLOCK_HEADER = (
     "class Demographics:\n"
-    '    """Patient demographics.\n'
-    "\n"
-    "    Attributes:\n"
-    "        name: full name.\n"
-    '    """\n'
+    + '    """Patient demographics.\n'
+    + "\n"
+    + "    Attributes:\n"
+    + "        name: full name.\n"
+    + '    """\n'
 )
 _ATTRIBUTES_NO_BLOCK = 'class Demographics:\n    """Patient demographics."""\n'
 _ATTRIBUTES_INLINE_PROSE = (
     "class Demographics:\n"
-    '    """Mentions Attributes: inline but not as section header."""\n'
+    + '    """Mentions Attributes: inline but not as section header."""\n'
 )
 
 
@@ -329,14 +329,14 @@ class TestCheckEqHashPairing:
         "source",
         [
             "class Money:\n"
-            "    def __eq__(self, other): return True\n"
-            "    def __hash__(self): return 1\n",
+            + "    def __eq__(self, other): return True\n"
+            + "    def __hash__(self): return 1\n",
             "class Plain:\n    x = 1\n",
             "@dataclass\nclass Money:\n    def __eq__(self, other): return True\n",
             "@attrs.define\nclass Money:\n    def __eq__(self, other): return True\n",
             "class Money:\n"
-            "    def __eq__(self, other): return True\n"
-            "    __hash__ = None\n",
+            + "    def __eq__(self, other): return True\n"
+            + "    __hash__ = None\n",
             "class Token(Base):\n    def __hash__(self): return 1\n",
         ],
         ids=[
@@ -433,10 +433,10 @@ class TestCheckDocstringTemporalMarkers:
     def test_TwoDistinctMarkers_FlagsEach(self) -> None:
         source = (
             "def f(x):\n"
-            '    """Returns x.\n'
-            "\n"
-            "    It formerly returned a dict, as discussed in the review.\n"
-            '    """\n'
+            + '    """Returns x.\n'
+            + "\n"
+            + "    It formerly returned a dict, as discussed in the review.\n"
+            + '    """\n'
         )
         violations = list(check_docstring_temporal_markers(Path("src/x.py"), source))
         assert len(violations) == 2

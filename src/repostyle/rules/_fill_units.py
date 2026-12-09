@@ -5,9 +5,10 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Iterator, Sequence
+from typing import TypeGuard
 
 from repostyle._shared import (
-    _walk_tree,
+    walk_tree,
 )
 from repostyle.rules._display_width import (
     InternalFillLine,
@@ -27,7 +28,7 @@ def internal_docstring_double_space_faults(
     """Yields double-space violations from docstring lines."""
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if not internal_is_bare_string_literal_statement(node):
             continue
         start = node.value.lineno
@@ -76,7 +77,7 @@ def internal_folded_fill_lines(
     return tuple(lines)
 
 
-def internal_is_bare_string_literal_statement(node: ast.AST) -> bool:
+def internal_is_bare_string_literal_statement(node: ast.AST) -> TypeGuard[ast.Expr]:
     """Reports whether `node` is a bare string-literal expression statement."""
     return (
         isinstance(node, ast.Expr)

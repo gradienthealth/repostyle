@@ -144,57 +144,67 @@ class TestJavaLayout:
 
 class TestJavaOptIn:
     def test_JavaUnlisted_IsNotWalked(self, tmp_path: Path) -> None:
-        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
-        (tmp_path / "Widget.java").write_text("class Widget {}\n", encoding="utf-8")
+        _ = (tmp_path / "pyproject.toml").write_text(
+            "[tool.repostyle]\n", encoding="utf-8"
+        )
+        _ = (tmp_path / "Widget.java").write_text("class Widget {}\n", encoding="utf-8")
         assert expand_paths([tmp_path]) == [tmp_path / "pyproject.toml"]
 
     def test_JavaListed_IsWalkedAndOtherLanguagesDropped(self, tmp_path: Path) -> None:
-        (tmp_path / "pyproject.toml").write_text(
+        _ = (tmp_path / "pyproject.toml").write_text(
             '[tool.repostyle]\nlanguages = ["java"]\n', encoding="utf-8"
         )
         java = tmp_path / "Widget.java"
-        java.write_text("class Widget {}\n", encoding="utf-8")
-        (tmp_path / "tool.py").write_text("x = 1\n", encoding="utf-8")
+        _ = java.write_text("class Widget {}\n", encoding="utf-8")
+        _ = (tmp_path / "tool.py").write_text("x = 1\n", encoding="utf-8")
         assert expand_paths([tmp_path]) == [java]
 
     def test_ExplicitJavaFileUnlisted_IsDropped(self, tmp_path: Path) -> None:
-        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
+        _ = (tmp_path / "pyproject.toml").write_text(
+            "[tool.repostyle]\n", encoding="utf-8"
+        )
         java = tmp_path / "Widget.java"
-        java.write_text("class Widget {}\n", encoding="utf-8")
+        _ = java.write_text("class Widget {}\n", encoding="utf-8")
         assert expand_paths([java]) == []
 
     def test_UnknownLanguage_IsRefused(self, tmp_path: Path) -> None:
-        (tmp_path / "pyproject.toml").write_text(
+        _ = (tmp_path / "pyproject.toml").write_text(
             '[tool.repostyle]\nlanguages = ["jav"]\n', encoding="utf-8"
         )
         with pytest.raises(ValueError, match="unknown repostyle language"):
-            resolve_rules_for_paths([tmp_path])
+            _ = resolve_rules_for_paths([tmp_path])
 
     def test_NonListLanguages_KeepsTheDefaults(self, tmp_path: Path) -> None:
-        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
+        _ = (tmp_path / "pyproject.toml").write_text(
+            "[tool.repostyle]\n", encoding="utf-8"
+        )
         nested = tmp_path / "service"
         nested.mkdir()
-        (nested / "repostyle.toml").write_text('languages = "java"\n', encoding="utf-8")
+        _ = (nested / "repostyle.toml").write_text(
+            'languages = "java"\n', encoding="utf-8"
+        )
         tool = nested / "tool.py"
-        tool.write_text("x = 1\n", encoding="utf-8")
+        _ = tool.write_text("x = 1\n", encoding="utf-8")
         assert tool in expand_paths([tmp_path])
 
     def test_TargetWithoutAPom_IsWalked(self, tmp_path: Path) -> None:
-        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
+        _ = (tmp_path / "pyproject.toml").write_text(
+            "[tool.repostyle]\n", encoding="utf-8"
+        )
         package = tmp_path / "target"
         package.mkdir()
         module = package / "aim.py"
-        module.write_text("x = 1\n", encoding="utf-8")
+        _ = module.write_text("x = 1\n", encoding="utf-8")
         assert module in expand_paths([tmp_path])
 
     def test_MavenTargetDirectory_IsPruned(self, tmp_path: Path) -> None:
-        (tmp_path / "pyproject.toml").write_text(
+        _ = (tmp_path / "pyproject.toml").write_text(
             '[tool.repostyle]\nlanguages = ["java"]\n', encoding="utf-8"
         )
-        (tmp_path / "pom.xml").write_text("<project/>\n", encoding="utf-8")
+        _ = (tmp_path / "pom.xml").write_text("<project/>\n", encoding="utf-8")
         generated = tmp_path / "target" / "generated-sources"
         generated.mkdir(parents=True)
-        (generated / "Stub.java").write_text("class Stub {}\n", encoding="utf-8")
+        _ = (generated / "Stub.java").write_text("class Stub {}\n", encoding="utf-8")
         assert expand_paths([tmp_path]) == []
 
 

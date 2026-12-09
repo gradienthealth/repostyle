@@ -9,11 +9,11 @@ from itertools import pairwise
 from pathlib import Path
 
 from repostyle._shared import (
-    _blank_prose_spans,
-    _parse_python,
-    _standalone_comment_blocks,
-    _temporal_markers,
-    _terminal_punctuation_fault,
+    blank_prose_spans,
+    parse_python,
+    standalone_comment_blocks,
+    temporal_markers,
+    terminal_punctuation_fault,
 )
 from repostyle.languages import COMMENT_SUFFIXES
 from repostyle.rules._doc_blocks import internal_doc_blocks
@@ -71,7 +71,7 @@ def check_docstring_terminal_punctuation(
         for unit in block.units:
             if unit.kind in _UNPUNCTUATED_KINDS:
                 continue
-            if _terminal_punctuation_fault(unit.text, is_prose=True) is None:
+            if terminal_punctuation_fault(unit.text, is_prose=True) is None:
                 continue
             yield Violation(
                 unit.lineno,
@@ -100,7 +100,7 @@ def check_lowercase_entry_description(path: Path, source: str) -> Iterator[Viola
     any other non-letter is left alone, so a legitimately lowercase opener does
     not draw a false finding. An empty description is skipped.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     source_lines = source.splitlines()
@@ -143,7 +143,7 @@ def check_bullet_item_casing(path: Path, source: str) -> Iterator[Violation]:
     sentence boundary inside a backtick span or a URL does not count toward an
     item being multi-sentence.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     source_lines = source.splitlines()
@@ -168,7 +168,7 @@ def check_bullet_item_casing_in_comments(
     """
     if path.suffix not in COMMENT_SUFFIXES:
         return
-    for block in _standalone_comment_blocks(path, source):
+    for block in standalone_comment_blocks(path, source):
         for items in internal_comment_bullet_lists(block):
             yield from internal_miscased_bullet_items(items)
 
@@ -181,7 +181,7 @@ def check_inline_numbered_list(path: Path, source: str) -> Iterator[Violation]:
     prevents Markdown from rendering it as a list. A marker inside a code span,
     fenced block, doctest, or `Example:` section is not prose and is ignored.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     source_lines = source.splitlines()
@@ -240,7 +240,7 @@ def _unit_numbered_markers(
         line = internal_blank_outside_docstring(
             source_lines[lineno - 1], lineno, constant
         )
-        matches = _ORDERED_MARKER_PATTERN.finditer(_blank_prose_spans(line))
+        matches = _ORDERED_MARKER_PATTERN.finditer(blank_prose_spans(line))
         for index, match in enumerate(matches):
             is_item_marker = (
                 unit.kind == "bullet" and lineno == unit.linenos[0] and index == 0
@@ -269,7 +269,7 @@ def check_docstring_temporal_markers(path: Path, source: str) -> Iterator[Violat
     """
     for block in internal_doc_blocks(path, source):
         for unit in block.units:
-            for marker in _temporal_markers(unit.text):
+            for marker in temporal_markers(unit.text):
                 yield Violation(
                     unit.lineno,
                     unit.col,
@@ -294,7 +294,7 @@ def check_unbackticked_code_reference(path: Path, source: str) -> Iterator[Viola
     that also reads as English (`Path`, `Note`, `WARNING`), a backticked span,
     a URI, and a doctest are all left alone.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     known = internal_module_bound_names(tree) | InternalLITERAL_CONSTANTS

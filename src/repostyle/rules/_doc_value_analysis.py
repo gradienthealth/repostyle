@@ -107,16 +107,18 @@ _AUXILIARY = "(?:are|be|can|could|is|may|might|must|should|was|were|will|would)"
 
 _VERB = (
     f"\\s+(?:{_AUXILIARY}\\b|"
-    "(?!(?:about|after|and|as|at|before|by|for|from|if|in|into|of|on|or"
-    "|since|than|to|unless|until|when|where|whether|while|with)\\b)"
-    f"[a-z]+\\b(?!\\s+{_AUXILIARY}\\b))"
+    + "(?!(?:about|after|and|as|at|before|by|for|from|if|in|into|of|on|or"
+    + "|since|than|to|unless|until|when|where|whether|while|with)\\b)"
+    + f"[a-z]+\\b(?!\\s+{_AUXILIARY}\\b))"
 )
 
 _CODE_SPAN = re.compile("`[^`]+`")
 
 _OPENING_SUBJECT = re.compile(
-    "^(?:(?i:the|an?|each)\\s+)?"
-    "(?P<subject>`[^`]+`(?:(?:\\s*,)?\\s+(?:and|or)\\s+`[^`]+`|\\s*,\\s*`[^`]+`)*)"
+    (
+        "^(?:(?i:the|an?|each)\\s+)?"
+        + "(?P<subject>`[^`]+`(?:(?:\\s*,)?\\s+(?:and|or)\\s+`[^`]+`|\\s*,\\s*`[^`]+`)*)"
+    )
     + _VERB
 )
 

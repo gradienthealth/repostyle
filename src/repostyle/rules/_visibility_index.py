@@ -11,21 +11,24 @@ from __future__ import annotations
 
 import ast
 import re
-import tomllib
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
-from functools import lru_cache
 from pathlib import Path
 
 from repostyle._shared import (
-    _parse_python,
-    _posix,
-    _repostyle_table,
-    _walk_tree,
     find_config_file,
+    parse_python,
+    posix,
+    walk_tree,
 )
 from repostyle.rules._signature_facts import SignatureFacts, signature_facts
+from repostyle.rules._visibility_config import (
+    entry_point_names,
+    public_decorators,
+    public_modules,
+    public_names,
+)
 
 
 def build_index(files: Sequence[tuple[Path, str]]) -> _VisibilityIndex | None:
@@ -41,7 +44,7 @@ def build_index(files: Sequence[tuple[Path, str]]) -> _VisibilityIndex | None:
     return _VisibilityIndex(
         modules=tuple(modules),
         public=frozenset(_public_surface(modules, anchor)),
-        decorators=_public_decorators(anchor),
+        decorators=public_decorators(anchor),
         referencing=_referencing_paths(modules),
     )
 
@@ -63,19 +66,19 @@ class ModuleFacts:
     """The module's source path."""
     is_public: bool
     """Whether the module itself is a public surface that re-exports names."""
-    public_defs: list[_PublicDef] = field(default_factory=list)
+    public_defs: list[_PublicDef] = field(default_factory=list[_PublicDef])
     """Top-level public `def`, `class`, and constant definitions."""
-    exported: set[str] = field(default_factory=set)
+    exported: set[str] = field(default_factory=set[str])
     """Names this module declares in `__all__`."""
-    imported: set[str] = field(default_factory=set)
+    imported: set[str] = field(default_factory=set[str])
     """Names this module binds through an import (its re-export candidates)."""
-    imported_modules: set[_ModuleKey] = field(default_factory=set)
+    imported_modules: set[_ModuleKey] = field(default_factory=set[_ModuleKey])
     """Dotted names of the modules this module imports, split into parts."""
-    star_imports: set[_ModuleKey] = field(default_factory=set)
+    star_imports: set[_ModuleKey] = field(default_factory=set[_ModuleKey])
     """Dotted names of the modules this module star-imports."""
-    name_loads: set[str] = field(default_factory=set)
+    name_loads: set[str] = field(default_factory=set[str])
     """Identifiers this module loads by name, a precise local-use signal."""
-    broad_refs: set[str] = field(default_factory=set)
+    broad_refs: set[str] = field(default_factory=set[str])
     """Identifiers this module mentions, a generous cross-module signal."""
     signature: SignatureFacts = field(default_factory=SignatureFacts)
     """What the module's definitions show callers beyond their own names."""
@@ -105,7 +108,7 @@ class ModuleFacts:
 
     def collect_references(self, tree: ast.AST) -> None:
         """Records imports, name loads, and broad references across `tree`."""
-        for node in _walk_tree(tree):
+        for node in walk_tree(tree):
             if isinstance(node, ast.Import | ast.ImportFrom):
                 self.imported |= _bound_import_names(node)
                 self._collect_imported_modules(node)
@@ -164,7 +167,7 @@ class _VisibilityIndex:
 
 def _module_facts(path: Path, source: str) -> ModuleFacts | None:
     """Distils one module's defs, exports, imports, and references."""
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return None
     facts = ModuleFacts(path=path, is_public=_is_public_module(path))
@@ -221,12 +224,16 @@ def _decorator_names(
 
 def _exported_names(node: ast.stmt) -> set[str]:
     """Returns the string entries of a module-level `__all__` assignment."""
-    targets = node.targets if isinstance(node, ast.Assign) else []
-    if isinstance(node, ast.AnnAssign):
-        targets = [node.target]
+    if isinstance(node, ast.Assign):
+        targets: Sequence[ast.expr] = node.targets
+        value: ast.expr | None = node.value
+    elif isinstance(node, ast.AnnAssign):
+        targets = (node.target,)
+        value = node.value
+    else:
+        return set()
     if not any(isinstance(t, ast.Name) and t.id == "__all__" for t in targets):
         return set()
-    value = node.value
     if not isinstance(value, ast.List | ast.Tuple):
         return set()
     return {
@@ -248,24 +255,10 @@ def _is_public_module(path: Path) -> bool:
     if pyproject is None:
         return False
     try:
-        relative = _posix(path.resolve().relative_to(pyproject.parent))
+        relative = posix(path.resolve().relative_to(pyproject.parent))
     except ValueError:
-        relative = _posix(path)
-    return any(fnmatch(relative, glob) for glob in _public_modules(pyproject))
-
-
-def _public_decorators(anchor: Path) -> frozenset[str]:
-    """Reads the `public-decorators` allowlist from the file's pyproject."""
-    pyproject = find_config_file(anchor)
-    if pyproject is None:
-        return frozenset()
-    return frozenset(_string_list(pyproject, "public-decorators"))
-
-
-@lru_cache(maxsize=128)
-def _public_modules(pyproject: Path) -> tuple[str, ...]:
-    """Reads the `public-modules` glob list from a pyproject file."""
-    return _string_list(pyproject, "public-modules")
+        relative = posix(path)
+    return any(fnmatch(relative, glob) for glob in public_modules(pyproject))
 
 
 def _public_surface(modules: Sequence[ModuleFacts], anchor: Path) -> set[str]:
@@ -276,7 +269,7 @@ def _public_surface(modules: Sequence[ModuleFacts], anchor: Path) -> set[str]:
     of star imports, limited to its `__all__` when it has one, since that is
     what the star import re-exports.
     """
-    public: set[str] = set(_entry_point_names(anchor)) | set(_public_names(anchor))
+    public: set[str] = set(entry_point_names(anchor)) | set(public_names(anchor))
     star_imported: set[_ModuleKey] = set()
     for module in modules:
         if module.is_public:
@@ -308,45 +301,11 @@ def is_imported(path: Path, imported: set[_ModuleKey]) -> bool:
     return any(key[-len(parts) :] == parts for parts in imported)
 
 
-@lru_cache(maxsize=128)
-def _entry_point_names(anchor: Path) -> tuple[str, ...]:
-    """Lists the functions `[project.scripts]` names as entry points.
-
-    The table is read from the `pyproject.toml` in the config file's directory,
-    whether repostyle's settings live in that file or in a `repostyle.toml`
-    beside it.
-    """
-    config = find_config_file(anchor)
-    if config is None:
-        return ()
-    pyproject = config.parent / "pyproject.toml"
-    scripts = _load_pyproject(pyproject).get("project", {}).get("scripts", {})
-    return tuple(
-        target.rsplit(":", 1)[1].split(".", 1)[0]
-        for target in scripts.values()
-        if isinstance(target, str) and ":" in target
-    )
-
-
-@lru_cache(maxsize=128)
-def _load_pyproject(pyproject: Path) -> dict:
-    try:
-        return tomllib.loads(pyproject.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError):
-        return {}
-
-
 def _module_key(path: Path) -> _ModuleKey:
     """Names the module at `path` by its path parts, without the suffix."""
     if path.name == "__init__.py":
         return path.parent.parts
     return (*path.parent.parts, path.stem)
-
-
-def _public_names(anchor: Path | None) -> tuple[str, ...]:
-    """Reads the `public-names` allowlist from the anchor's pyproject."""
-    pyproject = find_config_file(anchor) if anchor is not None else None
-    return _string_list(pyproject, "public-names") if pyproject is not None else ()
 
 
 def _referencing_paths(modules: Sequence[ModuleFacts]) -> dict[str, frozenset[Path]]:
@@ -367,10 +326,3 @@ def _star_exported_names(module: ModuleFacts) -> set[str]:
     if module.exported:
         return set(module.exported)
     return module.imported | {name for name, _, _, _ in module.public_defs}
-
-
-@lru_cache(maxsize=128)
-def _string_list(pyproject: Path, key: str) -> tuple[str, ...]:
-    """Returns a configured list-of-strings setting, empty when it is unset."""
-    value = _repostyle_table(pyproject).get(key, [])
-    return tuple(str(entry) for entry in value) if isinstance(value, list) else ()

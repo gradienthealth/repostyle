@@ -12,7 +12,7 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import _parse_python
+from repostyle._shared import EMPTY_LINES, parse_python
 from repostyle.rules._constant_fixes import apply_final_constant_fix
 from repostyle.rules._final_candidates import find_constant_candidates
 from repostyle.rules._violation import RS_FINAL_CONSTANT, Violation
@@ -37,7 +37,7 @@ def check_final_constant(path: Path, source: str) -> Iterator[Violation]:
     `TypeVarTuple`, `NewType`, `TypeAliasType`, functional `TypedDict`, and
     `NamedTuple`).
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
     for candidate in find_constant_candidates(tree):
@@ -50,7 +50,7 @@ def check_final_constant(path: Path, source: str) -> Iterator[Violation]:
 
 
 def fix_final_constant(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Annotates eligible public module-level constants with `Final`.
 

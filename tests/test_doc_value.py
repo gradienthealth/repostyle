@@ -5,11 +5,9 @@ import pytest
 from repostyle.rules import (
     RS_ARG_DESCRIBED_IN_PROSE,
     RS_DOC_VALUE_SIGNAL,
+    Violation,
     check_arg_described_in_prose,
     check_doc_value_signal,
-    check_raise_described_in_prose,
-    check_raises_section_incomplete,
-    check_return_described_in_prose,
 )
 
 _SRC = Path("src/x.py")
@@ -20,10 +18,10 @@ class TestCheckDocValueSignal:
         "source",
         [
             "def process(data):\n"
-            "    for item in data:\n"
-            "        if item:\n"
-            "            if item.ok:\n"
-            "                return item\n",
+            + "    for item in data:\n"
+            + "        if item:\n"
+            + "            if item.ok:\n"
+            + "                return item\n",
         ],
         ids=["complexity-floor"],
     )
@@ -42,8 +40,8 @@ class TestCheckDocValueSignal:
     def test_DocumentedManyParameterFunctionWithoutArgs_NoViolation(self) -> None:
         source = (
             "def configure(a, b, c, d) -> None:\n"
-            '    """Set up the thing."""\n'
-            "    return\n"
+            + '    """Set up the thing."""\n'
+            + "    return\n"
         )
         assert _check(source) == []
 
@@ -56,8 +54,8 @@ class TestCheckDocValueSignal:
     def test_DocumentedTupleReturn_FlagsReturns(self) -> None:
         source = (
             "def plan(target) -> tuple[int, int]:\n"
-            '    """Plan the reconcile."""\n'
-            "    return target, 0\n"
+            + '    """Plan the reconcile."""\n'
+            + "    return target, 0\n"
         )
         violations = _check(source)
         assert len(violations) == 1
@@ -66,12 +64,12 @@ class TestCheckDocValueSignal:
     def test_TupleReturnWithReturnsSection_NoViolation(self) -> None:
         source = (
             "def plan(target) -> tuple[int, int]:\n"
-            '    """Plan the reconcile.\n'
-            "\n"
-            "    Returns:\n"
-            "        the target and the current count.\n"
-            '    """\n'
-            "    return target, 0\n"
+            + '    """Plan the reconcile.\n'
+            + "\n"
+            + "    Returns:\n"
+            + "        the target and the current count.\n"
+            + '    """\n'
+            + "    return target, 0\n"
         )
         assert _check(source) == []
 
@@ -83,8 +81,8 @@ class TestCheckDocValueSignal:
     def test_VariadicTupleReturn_NoReturnsViolation(self, annotation: str) -> None:
         source = (
             f"def items(n) -> {annotation}:\n"
-            '    """Return the items."""\n'
-            "    return (n,)\n"
+            + '    """Return the items."""\n'
+            + "    return (n,)\n"
         )
         assert _check(source) == []
 
@@ -112,41 +110,41 @@ class TestCheckArgDescribedInProse:
         [
             (
                 "def fetch(handle):\n"
-                '    """Open a connection.\n'
-                "\n"
-                "    The `handle` selects which pool to draw from.\n"
-                '    """\n'
-                "    return handle\n",
+                + '    """Open a connection.\n'
+                + "\n"
+                + "    The `handle` selects which pool to draw from.\n"
+                + '    """\n'
+                + "    return handle\n",
                 {"handle"},
             ),
             (
                 "def fetch(handle, pool):\n"
-                '    """Open a connection.\n'
-                "\n"
-                "    The `pool` is chosen lazily.\n"
-                "\n"
-                "    Args:\n"
-                "        handle: the connection handle.\n"
-                '    """\n'
-                "    return handle\n",
+                + '    """Open a connection.\n'
+                + "\n"
+                + "    The `pool` is chosen lazily.\n"
+                + "\n"
+                + "    Args:\n"
+                + "        handle: the connection handle.\n"
+                + '    """\n'
+                + "    return handle\n",
                 {"pool"},
             ),
             (
                 "def merge(left, right):\n"
-                '    """Combine two sequences.\n'
-                "\n"
-                "    The `left` wins ties; the `right` fills gaps.\n"
-                '    """\n'
-                "    return left\n",
+                + '    """Combine two sequences.\n'
+                + "\n"
+                + "    The `left` wins ties; the `right` fills gaps.\n"
+                + '    """\n'
+                + "    return left\n",
                 {"left", "right"},
             ),
             (
                 "def read(count):\n"
-                '    """Read a chunk.\n'
-                "\n"
-                "    Sizes the `buffer in bytes. The `count` is the item total.\n"
-                '    """\n'
-                "    return count\n",
+                + '    """Read a chunk.\n'
+                + "\n"
+                + "    Sizes the `buffer in bytes. The `count` is the item total.\n"
+                + '    """\n'
+                + "    return count\n",
                 {"count"},
             ),
         ],
@@ -170,33 +168,33 @@ class TestCheckArgDescribedInProse:
         "source",
         [
             'def fetch(handle):\n    """Open the `handle` connection."""\n'
-            "    return handle\n",
+            + "    return handle\n",
             "def fetch(handle):\n"
-            '    """Open a connection.\n'
-            "\n"
-            "    The handle selects which pool to draw from.\n"
-            '    """\n'
-            "    return handle\n",
+            + '    """Open a connection.\n'
+            + "\n"
+            + "    The handle selects which pool to draw from.\n"
+            + '    """\n'
+            + "    return handle\n",
             "def fetch(handle):\n"
-            '    """Open a connection.\n'
-            "\n"
-            "    Args:\n"
-            "        handle: which pool to draw from.\n"
-            '    """\n'
-            "    return handle\n",
+            + '    """Open a connection.\n'
+            + "\n"
+            + "    Args:\n"
+            + "        handle: which pool to draw from.\n"
+            + '    """\n'
+            + "    return handle\n",
             'def fetch(handle):\n    """Open a connection."""\n    return handle\n',
             "def run(path):\n"
-            '    """Reflow the findings in `path`.\n'
-            "\n"
-            "    A no-op unless `path` is a Python file.\n"
-            '    """\n'
-            "    return path\n",
+            + '    """Reflow the findings in `path`.\n'
+            + "\n"
+            + "    A no-op unless `path` is a Python file.\n"
+            + '    """\n'
+            + "    return path\n",
             "def changed(path, base):\n"
-            '    """Return the lines `path` adds versus `base`.\n'
-            "\n"
-            "    Return nothing when `base` is unknown or `path` is untracked.\n"
-            '    """\n'
-            "    return base\n",
+            + '    """Return the lines `path` adds versus `base`.\n'
+            + "\n"
+            + "    Return nothing when `base` is unknown or `path` is untracked.\n"
+            + '    """\n'
+            + "    return base\n",
         ],
         ids=[
             "only-in-summary",
@@ -216,11 +214,11 @@ class TestCheckArgDescribedInProse:
         # comma precedes it), so it is not the subject.
         source = (
             "def diff(path, base):\n"
-            '    """Return the changed lines.\n\n'
-            "    Return None when the set is untrusted — git is unavailable,\n"
-            "    `base` is unknown, or path is untracked — so the caller\n"
-            "    reports every finding.\n"
-            '    """\n    return path\n'
+            + '    """Return the changed lines.\n\n'
+            + "    Return None when the set is untrusted — git is unavailable,\n"
+            + "    `base` is unknown, or path is untracked — so the caller\n"
+            + "    reports every finding.\n"
+            + '    """\n    return path\n'
         )
         assert _check_arg(source) == []
 
@@ -229,28 +227,28 @@ class TestCheckArgDescribedInProse:
         [
             (
                 "def _fetch(handle):\n"
-                '    """Open a connection.\n\n    The `handle` picks a pool.\n'
-                '    """\n    return handle\n',
+                + '    """Open a connection.\n\n    The `handle` picks a pool.\n'
+                + '    """\n    return handle\n',
                 _SRC,
             ),
             (
                 "def test_fetch(handle):\n"
-                '    """Open a connection.\n\n    The `handle` picks a pool.\n'
-                '    """\n    return handle\n',
+                + '    """Open a connection.\n\n    The `handle` picks a pool.\n'
+                + '    """\n    return handle\n',
                 _SRC,
             ),
             (
                 "def fetch(handle):\n"
-                '    """Open a connection.\n\n    The `handle` picks a pool.\n'
-                '    """\n    return handle\n',
+                + '    """Open a connection.\n\n    The `handle` picks a pool.\n'
+                + '    """\n    return handle\n',
                 Path("tests/test_x.py"),
             ),
             (
                 "from typing import overload\n"
-                "@overload\n"
-                "def fetch(handle):\n"
-                '    """Open a connection.\n\n    The `handle` picks a pool.\n'
-                '    """\n',
+                + "@overload\n"
+                + "def fetch(handle):\n"
+                + '    """Open a connection.\n\n    The `handle` picks a pool.\n'
+                + '    """\n',
                 _SRC,
             ),
         ],
@@ -260,21 +258,9 @@ class TestCheckArgDescribedInProse:
         assert _check_arg(source, path) == []
 
 
-def _check(source: str, path: Path = _SRC) -> list:
+def _check(source: str, path: Path = _SRC) -> list[Violation]:
     return list(check_doc_value_signal(path, source))
 
 
-def _check_arg(source: str, path: Path = _SRC) -> list:
+def _check_arg(source: str, path: Path = _SRC) -> list[Violation]:
     return list(check_arg_described_in_prose(path, source))
-
-
-def _check_raise(source: str, path: Path = _SRC) -> list:
-    return list(check_raise_described_in_prose(path, source))
-
-
-def _check_raises_incomplete(source: str, path: Path = _SRC) -> list:
-    return list(check_raises_section_incomplete(path, source))
-
-
-def _check_return(source: str, path: Path = _SRC) -> list:
-    return list(check_return_described_in_prose(path, source))

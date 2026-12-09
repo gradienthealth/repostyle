@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from repostyle._shared import _parse_python
+from repostyle._shared import parse_python
 from repostyle.rules._constant_imports import TextEdit, plan_final_import
 from repostyle.rules._constant_tokens import (
     SourceTokens,
@@ -47,7 +47,7 @@ def apply_final_constant_fix(
     path: Path, source: str, skip_lines: frozenset[int]
 ) -> str:
     """Rewrites eligible public constants in `source` to carry `Final`."""
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return source
     edits = _collect_edits(tree, source, skip_lines)
@@ -55,7 +55,7 @@ def apply_final_constant_fix(
         return source
     rewritten = _apply_edits(source, edits)
     try:
-        ast.parse(rewritten)
+        _ = ast.parse(rewritten)
     except SyntaxError:
         return source
     return rewritten

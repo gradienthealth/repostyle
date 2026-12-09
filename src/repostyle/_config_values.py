@@ -1,11 +1,131 @@
-"""Typed readers for values in the repostyle configuration table."""
+"""Typed readers and runtime guards for configuration and JSON values."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from typing import TypeGuard
+
+BannedImportRule = tuple[str, frozenset[str]]
 
 
-def string_list(table: dict[str, object], key: str) -> tuple[str, ...]:
+def validate_rule_settings(config: Mapping[str, object] | None) -> None:
+    """Validates rule-level settings in `[tool.repostyle]`.
+
+    Raises:
+        ValueError: When `banned-imports`, `comment-tags`, or
+            `comment-ticket-pattern` is malformed.
+    """
+    if not config:
+        return
+    _ = banned_imports(config)
+    _ = comment_tags(config, ())
+    _ = comment_ticket_pattern(config, "")
+
+
+def banned_imports(table: Mapping[str, object]) -> tuple[BannedImportRule, ...]:
+    """Reads and validates the `banned-imports` table from `table`.
+
+    Raises:
+        ValueError: When `banned-imports` is not a table or any glob maps to
+            something other than a list of strings.
+    """
+    raw = table.get("banned-imports")
+    if raw is None:
+        return ()
+    if not is_str_mapping(raw):
+        message = (
+            f"invalid `banned-imports` value {raw!r}: expected a table "
+            + "mapping path globs to arrays of module names"
+        )
+        raise ValueError(message)
+    rules: list[BannedImportRule] = []
+    for glob, sources in raw.items():
+        if not is_str_sequence(sources):
+            message = (
+                f"invalid `banned-imports` entry for {glob!r}: "
+                + "expected an array of module name strings"
+            )
+            raise ValueError(message)
+        rules.append((glob, frozenset(sources)))
+    return tuple(rules)
+
+
+def comment_tags(
+    table: Mapping[str, object], default: tuple[str, ...]
+) -> tuple[str, ...]:
+    """Reads and validates `comment-tags`, falling back to `default` if unset.
+
+    Raises:
+        ValueError: When `comment-tags` is present and not a list of strings.
+    """
+    if "comment-tags" not in table:
+        return default
+    raw = table["comment-tags"]
+    if not is_str_sequence(raw):
+        message = (
+            f"invalid `comment-tags` value {raw!r}: expected an array of tag strings"
+        )
+        raise ValueError(message)
+    return tuple(raw)
+
+
+def comment_ticket_pattern(table: Mapping[str, object], default: str) -> str:
+    """Reads and validates `comment-ticket-pattern`, falling back to `default`.
+
+    Raises:
+        ValueError: When `comment-ticket-pattern` is present and not a valid
+            regular expression string.
+    """
+    if "comment-ticket-pattern" not in table:
+        return default
+    raw = table["comment-ticket-pattern"]
+    if isinstance(raw, str):
+        try:
+            _ = re.compile(rf"(?:{raw})")
+        except re.error as error:
+            message = f"invalid `comment-ticket-pattern` regex {raw!r}: {error}"
+            raise ValueError(message) from error
+        return raw
+    message = f"invalid `comment-ticket-pattern` value {raw!r}: expected a regex string"
+    raise ValueError(message)
+
+
+def string_list(table: Mapping[str, object], key: str) -> tuple[str, ...]:
     """Returns the nonempty strings configured under `key`."""
     configured = table.get(key, ())
     if isinstance(configured, str):
         configured = (configured,)
-    if not isinstance(configured, list | tuple):
+    if not is_object_sequence(configured):
         return ()
     return tuple(str(item) for item in configured if str(item))
+
+
+def is_str_mapping(value: object) -> TypeGuard[Mapping[str, object]]:
+    """Reports whether `value` is a string-keyed mapping."""
+    return _is_mapping(value) and all(isinstance(key, str) for key in value)
+
+
+def is_str_list(value: object) -> TypeGuard[Sequence[str]]:
+    """Reports whether `value` is a list of strings."""
+    return is_object_list(value) and all(isinstance(item, str) for item in value)
+
+
+def is_str_sequence(value: object) -> TypeGuard[Sequence[str]]:
+    """Reports whether `value` is a list or tuple of strings."""
+    return is_object_sequence(value) and all(isinstance(item, str) for item in value)
+
+
+def is_object_list(value: object) -> TypeGuard[Sequence[object]]:
+    """Reports whether `value` is a list."""
+    return isinstance(value, list)
+
+
+def is_object_sequence(value: object) -> TypeGuard[Sequence[object]]:
+    """Reports whether `value` is a list or tuple."""
+    return isinstance(value, list | tuple)
+
+
+def _is_mapping(value: object) -> TypeGuard[Mapping[object, object]]:
+    """Reports whether `value` is a mapping with arbitrary entries."""
+    return isinstance(value, Mapping)

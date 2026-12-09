@@ -26,9 +26,9 @@ class TestMutableContainerNegatives:
             ),
             pytest.param(
                 "def outer() -> int:\n"
-                "    def inner() -> list[int]:\n"
-                "        return []\n"
-                "    return len(inner())\n",
+                + "    def inner() -> list[int]:\n"
+                + "        return []\n"
+                + "    return len(inner())\n",
                 id="nested-function",
             ),
             pytest.param(
@@ -37,18 +37,18 @@ class TestMutableContainerNegatives:
             ),
             pytest.param(
                 "class Public:\n"
-                "    def _items(self) -> list[int]:\n        return []\n"
-                "    def __copy__(self) -> list[int]:\n        return []\n"
-                "    def run(self) -> int:\n"
-                "        def inner() -> dict[str, int]:\n            return {}\n"
-                "        return len(inner())\n",
+                + "    def _items(self) -> list[int]:\n        return []\n"
+                + "    def __copy__(self) -> list[int]:\n        return []\n"
+                + "    def run(self) -> int:\n"
+                + "        def inner() -> dict[str, int]:\n            return {}\n"
+                + "        return len(inner())\n",
                 id="private-dunder-and-nested-inside-public-class",
             ),
             pytest.param(
                 "class Outer:\n"
-                "    class Inner:\n"
-                "        def items(self) -> list[int]:\n"
-                "            return []\n",
+                + "    class Inner:\n"
+                + "        def items(self) -> list[int]:\n"
+                + "            return []\n",
                 id="nested-class-method",
             ),
         ],
@@ -65,45 +65,45 @@ class TestMutableContainerNegatives:
         [
             pytest.param(
                 "from typing import override\n\n"
-                "class Sub:\n"
-                "    @override\n"
-                "    def items(self) -> list[int]:\n"
-                "        return []\n",
+                + "class Sub:\n"
+                + "    @override\n"
+                + "    def items(self) -> list[int]:\n"
+                + "        return []\n",
                 id="bare-override",
             ),
             pytest.param(
                 "import typing\n\n"
-                "class Sub:\n"
-                "    @typing.override\n"
-                "    def items(self) -> list[int]:\n"
-                "        return []\n",
+                + "class Sub:\n"
+                + "    @typing.override\n"
+                + "    def items(self) -> list[int]:\n"
+                + "        return []\n",
                 id="typing-override",
             ),
             pytest.param(
                 "import typing_extensions\n\n"
-                "class Sub:\n"
-                "    @typing_extensions.override\n"
-                "    def items(self) -> list[int]:\n"
-                "        return []\n",
+                + "class Sub:\n"
+                + "    @typing_extensions.override\n"
+                + "    def items(self) -> list[int]:\n"
+                + "        return []\n",
                 id="typing-extensions-override",
             ),
             pytest.param(
                 "from typing import override as ov\n\n"
-                "class Sub:\n"
-                "    @ov\n"
-                "    def items(self) -> list[int]:\n"
-                "        return []\n",
+                + "class Sub:\n"
+                + "    @ov\n"
+                + "    def items(self) -> list[int]:\n"
+                + "        return []\n",
                 id="aliased-override",
             ),
             pytest.param(
                 "try:\n"
-                "    from typing import override\n"
-                "except ImportError:\n"
-                "    from typing_extensions import override\n\n"
-                "class Sub:\n"
-                "    @override\n"
-                "    def items(self) -> list[int]:\n"
-                "        return []\n",
+                + "    from typing import override\n"
+                + "except ImportError:\n"
+                + "    from typing_extensions import override\n\n"
+                + "class Sub:\n"
+                + "    @override\n"
+                + "    def items(self) -> list[int]:\n"
+                + "        return []\n",
                 id="try-except-fallback-override",
             ),
         ],
@@ -122,9 +122,9 @@ class TestMutableContainerNegatives:
                 {
                     "fmt.py": (
                         "import logging\n\n"
-                        "class CustomFormatter(logging.Formatter):\n"
-                        "    def format_parts(self) -> list[str]:\n"
-                        "        return []\n"
+                        + "class CustomFormatter(logging.Formatter):\n"
+                        + "    def format_parts(self) -> list[str]:\n"
+                        + "        return []\n"
                     )
                 },
                 id="logging-formatter-subclass",
@@ -133,9 +133,9 @@ class TestMutableContainerNegatives:
                 {
                     "enc.py": (
                         "import json\n\n"
-                        "class CustomEncoder(json.JSONEncoder):\n"
-                        "    def default(self, obj: object) -> dict[str, object]:\n"
-                        "        return {}\n"
+                        + "class CustomEncoder(json.JSONEncoder):\n"
+                        + "    def default(self, obj: object) -> dict[str, object]:\n"
+                        + "        return {}\n"
                     )
                 },
                 id="json-encoder-subclass",
@@ -144,9 +144,9 @@ class TestMutableContainerNegatives:
                 {
                     "vis.py": (
                         "import ast\n\n"
-                        "class Collector(ast.NodeVisitor):\n"
-                        "    def visit_Name(self, node: ast.Name) -> list[str]:\n"
-                        "        return []\n"
+                        + "class Collector(ast.NodeVisitor):\n"
+                        + "    def visit_Name(self, node: ast.Name) -> list[str]:\n"
+                        + "        return []\n"
                     )
                 },
                 id="ast-node-visitor-subclass",
@@ -155,8 +155,8 @@ class TestMutableContainerNegatives:
                 {
                     "mapping.py": (
                         "class CustomDict(dict[str, int]):\n"
-                        "    def copy(self) -> dict[str, int]:\n"
-                        "        return {}\n"
+                        + "    def copy(self) -> dict[str, int]:\n"
+                        + "        return {}\n"
                     )
                 },
                 id="builtin-dict-subclass",
@@ -168,9 +168,9 @@ class TestMutableContainerNegatives:
                     ),
                     "child.py": (
                         "from pkg.base import BaseEncoder\n\n"
-                        "class ChildEncoder(BaseEncoder):\n"
-                        "    def default(self, obj: object) -> dict[str, object]:\n"
-                        "        return {}\n"
+                        + "class ChildEncoder(BaseEncoder):\n"
+                        + "    def default(self, obj: object) -> dict[str, object]:\n"
+                        + "        return {}\n"
                     ),
                 },
                 id="transitive-library-base-subclass",
@@ -179,9 +179,9 @@ class TestMutableContainerNegatives:
                 {
                     "shadow.py": (
                         "object = type('Fake', (), {})\n\n"
-                        "class Sub(object):\n"
-                        "    def items(self) -> list[int]:\n"
-                        "        return []\n"
+                        + "class Sub(object):\n"
+                        + "    def items(self) -> list[int]:\n"
+                        + "        return []\n"
                     )
                 },
                 id="shadowed-object-base",
@@ -190,12 +190,12 @@ class TestMutableContainerNegatives:
                 {
                     "status.py": (
                         "from enum import Enum\n\n"
-                        "class Status:\n"
-                        "    pass\n\n"
-                        "LegacyStatus = Status\n\n"
-                        "class Status(Enum):\n"
-                        "    def labels(self) -> list[str]:\n"
-                        "        return []\n"
+                        + "class Status:\n"
+                        + "    pass\n\n"
+                        + "LegacyStatus = Status\n\n"
+                        + "class Status(Enum):\n"
+                        + "    def labels(self) -> list[str]:\n"
+                        + "        return []\n"
                     )
                 },
                 id="redefined-class-with-library-base",
@@ -204,11 +204,11 @@ class TestMutableContainerNegatives:
                 {
                     "rebound.py": (
                         "class Base:\n"
-                        "    pass\n\n"
-                        "Base = type('Wrapped', (), {})\n\n"
-                        "class Sub(Base):\n"
-                        "    def items(self) -> list[int]:\n"
-                        "        return []\n"
+                        + "    pass\n\n"
+                        + "Base = type('Wrapped', (), {})\n\n"
+                        + "class Sub(Base):\n"
+                        + "    def items(self) -> list[int]:\n"
+                        + "        return []\n"
                     )
                 },
                 id="rebound-base-class-skipped",
@@ -239,18 +239,18 @@ class TestMutableContainerNegatives:
             ),
             pytest.param(
                 "class Store:\n"
-                "    def set(self) -> None:\n"
-                "        pass\n\n"
-                "    def tags(self) -> set[str]:\n"
-                "        return set()\n",
+                + "    def set(self) -> None:\n"
+                + "        pass\n\n"
+                + "    def tags(self) -> set[str]:\n"
+                + "        return set()\n",
                 id="enclosing-class-body-rebound-set",
             ),
             pytest.param(
                 "from dataclasses import dataclass\n\n"
-                "def outer(list: type) -> None:\n"
-                "    @dataclass(frozen=True)\n"
-                "    class Inner:\n"
-                "        items: list[int]\n",
+                + "def outer(list: type) -> None:\n"
+                + "    @dataclass(frozen=True)\n"
+                + "    class Inner:\n"
+                + "        items: list[int]\n",
                 id="enclosing-function-rebound-list-for-nested-frozen",
             ),
             pytest.param(
@@ -259,7 +259,7 @@ class TestMutableContainerNegatives:
             ),
             pytest.param(
                 "from custom import bytearray\n"
-                "def raw() -> bytearray:\n    return bytearray()\n",
+                + "def raw() -> bytearray:\n    return bytearray()\n",
                 id="import-rebound-bytearray",
             ),
             pytest.param(
@@ -290,9 +290,9 @@ class TestMutableContainerNegatives:
             ),
             pytest.param(
                 "from thirdparty import List, MutableMapping, deque\n"
-                "def a() -> List[int]:\n    return []\n"
-                "def b() -> MutableMapping[str, int]:\n    return {}\n"
-                "def c() -> deque[int]:\n    return []\n",
+                + "def a() -> List[int]:\n    return []\n"
+                + "def b() -> MutableMapping[str, int]:\n    return {}\n"
+                + "def c() -> deque[int]:\n    return []\n",
                 id="thirdparty-mutable-names",
             ),
             pytest.param(
@@ -301,41 +301,41 @@ class TestMutableContainerNegatives:
             ),
             pytest.param(
                 "from typing import Sequence as List, Mapping as Dict, FrozenSet as Set\n"
-                "def a() -> List[int]:\n    return ()\n"
-                "def b() -> Dict[str, int]:\n    return {}\n"
-                "def c() -> Set[str]:\n    return frozenset()\n",
+                + "def a() -> List[int]:\n    return ()\n"
+                + "def b() -> Dict[str, int]:\n    return {}\n"
+                + "def c() -> Set[str]:\n    return frozenset()\n",
                 id="immutable-aliased-to-mutable-name",
             ),
             pytest.param(
                 "import thirdparty as typing\n"
-                "def items() -> typing.List[int]:\n    return []\n",
+                + "def items() -> typing.List[int]:\n    return []\n",
                 id="thirdparty-aliased-as-typing",
             ),
             pytest.param(
                 "from typing import List\n"
-                "List = tuple\n"
-                "def items() -> List[int]:\n    return ()\n",
+                + "List = tuple\n"
+                + "def items() -> List[int]:\n    return ()\n",
                 id="rebound-typing-import",
             ),
             pytest.param(
                 "class Optional:\n    pass\n\n"
-                "def items() -> Optional[list[int]]:\n    return Optional()\n",
+                + "def items() -> Optional[list[int]]:\n    return Optional()\n",
                 id="unverified-optional-wrapper",
             ),
             pytest.param(
                 "from other import *\n"
-                "from dataclasses import dataclass\n\n"
-                "def items() -> list[int]:\n    return []\n\n"
-                "@dataclass(frozen=True)\n"
-                "class Box:\n"
-                "    values: list[int]\n",
+                + "from dataclasses import dataclass\n\n"
+                + "def items() -> list[int]:\n    return []\n\n"
+                + "@dataclass(frozen=True)\n"
+                + "class Box:\n"
+                + "    values: list[int]\n",
                 id="star-import-disables-file",
             ),
             pytest.param(
                 "from thirdparty import dataclass\n\n"
-                "@dataclass(frozen=True)\n"
-                "class Box:\n"
-                "    values: list[int]\n",
+                + "@dataclass(frozen=True)\n"
+                + "class Box:\n"
+                + "    values: list[int]\n",
                 id="unverified-dataclass-decorator",
             ),
         ],
@@ -356,47 +356,47 @@ class TestMutableContainerNegatives:
             ),
             pytest.param(
                 "from collections.abc import Sequence, Mapping, Callable\n"
-                "def a() -> Sequence[dict[str, int]]:\n    return ()\n"
-                "def b() -> Mapping[str, list[int]]:\n    return {}\n"
-                "def c() -> Callable[[], list[int]]:\n    return list\n",
+                + "def a() -> Sequence[dict[str, int]]:\n    return ()\n"
+                + "def b() -> Mapping[str, list[int]]:\n    return {}\n"
+                + "def c() -> Callable[[], list[int]]:\n    return list\n",
                 id="nested-mutable-inside-readonly-generics",
             ),
             pytest.param(
                 "from collections.abc import (\n"
-                "    AsyncIterator, Generator, Iterable, Iterator, Mapping,\n"
-                "    Sequence, Set as AbstractSet,\n"
-                ")\n"
-                "def a() -> tuple[int, ...]:\n    return ()\n"
-                "def b() -> Sequence[int]:\n    return ()\n"
-                "def c() -> Mapping[str, int]:\n    return {}\n"
-                "def d() -> frozenset[str]:\n    return frozenset()\n"
-                "def e() -> AbstractSet[str]:\n    return frozenset()\n"
-                "def f() -> Iterable[int]:\n    return ()\n"
-                "def g() -> Iterator[int]:\n    return iter(())\n"
-                "def h() -> Generator[int, None, None]:\n    yield 1\n"
-                "def i() -> AsyncIterator[int]:\n    raise NotImplementedError\n"
-                "def j() -> bytes:\n    return b''\n",
+                + "    AsyncIterator, Generator, Iterable, Iterator, Mapping,\n"
+                + "    Sequence, Set as AbstractSet,\n"
+                + ")\n"
+                + "def a() -> tuple[int, ...]:\n    return ()\n"
+                + "def b() -> Sequence[int]:\n    return ()\n"
+                + "def c() -> Mapping[str, int]:\n    return {}\n"
+                + "def d() -> frozenset[str]:\n    return frozenset()\n"
+                + "def e() -> AbstractSet[str]:\n    return frozenset()\n"
+                + "def f() -> Iterable[int]:\n    return ()\n"
+                + "def g() -> Iterator[int]:\n    return iter(())\n"
+                + "def h() -> Generator[int, None, None]:\n    yield 1\n"
+                + "def i() -> AsyncIterator[int]:\n    raise NotImplementedError\n"
+                + "def j() -> bytes:\n    return b''\n",
                 id="readonly-and-iterator-returns",
             ),
             pytest.param(
                 "from dataclasses import InitVar, dataclass\n"
-                "from typing import ClassVar\n\n"
-                "@dataclass\n"
-                "class MutableA:\n"
-                "    items: list[int]\n\n"
-                "@dataclass(frozen=False)\n"
-                "class MutableB:\n"
-                "    items: list[int]\n\n"
-                "FLAG = True\n"
-                "@dataclass(frozen=FLAG)\n"
-                "class DynamicFrozen:\n"
-                "    items: list[int]\n\n"
-                "@dataclass(frozen=True)\n"
-                "class FrozenClean:\n"
-                "    shared: ClassVar[list[int]] = []\n"
-                '    quoted: "ClassVar[dict[str, int]]" = {}\n'
-                "    seed: InitVar[set[str]] = set()\n"
-                "    nested: tuple[list[int], ...] = ()\n",
+                + "from typing import ClassVar\n\n"
+                + "@dataclass\n"
+                + "class MutableA:\n"
+                + "    items: list[int]\n\n"
+                + "@dataclass(frozen=False)\n"
+                + "class MutableB:\n"
+                + "    items: list[int]\n\n"
+                + "FLAG = True\n"
+                + "@dataclass(frozen=FLAG)\n"
+                + "class DynamicFrozen:\n"
+                + "    items: list[int]\n\n"
+                + "@dataclass(frozen=True)\n"
+                + "class FrozenClean:\n"
+                + "    shared: ClassVar[list[int]] = []\n"
+                + '    quoted: "ClassVar[dict[str, int]]" = {}\n'
+                + "    seed: InitVar[set[str]] = set()\n"
+                + "    nested: tuple[list[int], ...] = ()\n",
                 id="non-frozen-classvar-initvar-and-nested-field",
             ),
         ],
@@ -424,8 +424,7 @@ class TestMutableContainerNegatives:
                 id="deep-union-no-recursion-error",
             ),
             pytest.param(
-                "from typing import Optional\n"
-                "def deep_opt() -> "
+                ("from typing import Optional\n" + "def deep_opt() -> ")
                 + "Optional[" * 400
                 + "int"
                 + "]" * 400
@@ -434,7 +433,7 @@ class TestMutableContainerNegatives:
             ),
             pytest.param(
                 "class A(B):\n    def f(self) -> list[int]:\n        return []\n\n"
-                "class B(A):\n    pass\n",
+                + "class B(A):\n    pass\n",
                 id="cyclic-inheritance-no-crash",
             ),
         ],
@@ -463,7 +462,7 @@ class TestMutableContainerNegatives:
                 )
                 modules[f"c{index}.py"] = (
                     f"from pkg.c{prev} import C{prev}\n\n"
-                    f"class C{index}(C{prev}):\n{body}"
+                    + f"class C{index}(C{prev}):\n{body}"
                 )
         files = write_package(modules)
 
@@ -481,16 +480,18 @@ class TestMutableContainerNegatives:
     def test_TestFilesAndConftest_AreSkipped(
         self, tmp_path: Path, relative: str
     ) -> None:
-        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
+        _ = (tmp_path / "pyproject.toml").write_text(
+            "[tool.repostyle]\n", encoding="utf-8"
+        )
         target = tmp_path / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         source = (
             "from dataclasses import dataclass\n\n"
-            "def items() -> list[int]:\n    return []\n\n"
-            "@dataclass(frozen=True)\n"
-            "class Box:\n"
-            "    values: dict[str, int]\n"
+            + "def items() -> list[int]:\n    return []\n\n"
+            + "@dataclass(frozen=True)\n"
+            + "class Box:\n"
+            + "    values: dict[str, int]\n"
         )
-        target.write_text(source, encoding="utf-8")
+        _ = target.write_text(source, encoding="utf-8")
 
         assert list(check_mutable_container_exposure([(target, source)])) == []

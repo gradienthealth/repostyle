@@ -69,81 +69,81 @@ class TestCheckMutableContainerExposurePositives:
             ),
             pytest.param(
                 "from collections import deque\n"
-                "def queue() -> deque[int]:\n    return deque()\n",
+                + "def queue() -> deque[int]:\n    return deque()\n",
                 "'deque'",
                 "'tuple' or 'Sequence'",
                 id="collections-deque",
             ),
             pytest.param(
                 "from collections import defaultdict\n"
-                "def groups() -> defaultdict[str, int]:\n"
-                "    return defaultdict(int)\n",
+                + "def groups() -> defaultdict[str, int]:\n"
+                + "    return defaultdict(int)\n",
                 "'defaultdict'",
                 "'Mapping'",
                 id="collections-defaultdict",
             ),
             pytest.param(
                 "from collections import OrderedDict\n"
-                "def ordered() -> OrderedDict[str, int]:\n"
-                "    return OrderedDict()\n",
+                + "def ordered() -> OrderedDict[str, int]:\n"
+                + "    return OrderedDict()\n",
                 "'OrderedDict'",
                 "'Mapping'",
                 id="collections-ordered-dict",
             ),
             pytest.param(
                 "from collections import Counter\n"
-                "def counts() -> Counter[str]:\n    return Counter()\n",
+                + "def counts() -> Counter[str]:\n    return Counter()\n",
                 "'Counter'",
                 "'Mapping'",
                 id="collections-counter",
             ),
             pytest.param(
                 "import collections\n"
-                "def queue() -> collections.deque[int]:\n"
-                "    return collections.deque()\n",
+                + "def queue() -> collections.deque[int]:\n"
+                + "    return collections.deque()\n",
                 "'deque'",
                 "'tuple' or 'Sequence'",
                 id="qualified-collections-deque",
             ),
             pytest.param(
                 "from collections.abc import MutableMapping\n"
-                "def cfg() -> MutableMapping[str, int]:\n    return {}\n",
+                + "def cfg() -> MutableMapping[str, int]:\n    return {}\n",
                 "'MutableMapping'",
                 "'Mapping'",
                 id="collections-abc-mutable-mapping",
             ),
             pytest.param(
                 "from collections.abc import MutableSequence\n"
-                "def items() -> MutableSequence[int]:\n    return []\n",
+                + "def items() -> MutableSequence[int]:\n    return []\n",
                 "'MutableSequence'",
                 "'tuple' or 'Sequence'",
                 id="collections-abc-mutable-sequence",
             ),
             pytest.param(
                 "from collections.abc import MutableSet\n"
-                "def tags() -> MutableSet[str]:\n    return set()\n",
+                + "def tags() -> MutableSet[str]:\n    return set()\n",
                 "'MutableSet'",
                 "'frozenset' or 'AbstractSet'",
                 id="collections-abc-mutable-set",
             ),
             pytest.param(
                 "import collections.abc\n"
-                "def cfg() -> collections.abc.MutableMapping[str, int]:\n"
-                "    return {}\n",
+                + "def cfg() -> collections.abc.MutableMapping[str, int]:\n"
+                + "    return {}\n",
                 "'MutableMapping'",
                 "'Mapping'",
                 id="dotted-collections-abc",
             ),
             pytest.param(
                 "import collections.abc as cabc\n"
-                "def items() -> cabc.MutableSequence[int]:\n    return []\n",
+                + "def items() -> cabc.MutableSequence[int]:\n    return []\n",
                 "'MutableSequence'",
                 "'tuple' or 'Sequence'",
                 id="aliased-collections-abc",
             ),
             pytest.param(
                 "from collections import abc as cabc\n"
-                "def tags() -> cabc.MutableSet[str]:\n    return set()\n",
+                + "def tags() -> cabc.MutableSet[str]:\n    return set()\n",
                 "'MutableSet'",
                 "'frozenset' or 'AbstractSet'",
                 id="from-collections-import-abc-alias",
@@ -156,7 +156,7 @@ class TestCheckMutableContainerExposurePositives:
             ),
             pytest.param(
                 "from typing import Dict\n"
-                "def cfg() -> Dict[str, int]:\n    return {}\n",
+                + "def cfg() -> Dict[str, int]:\n    return {}\n",
                 "'Dict'",
                 "'Mapping'",
                 id="typing-dict",
@@ -169,21 +169,21 @@ class TestCheckMutableContainerExposurePositives:
             ),
             pytest.param(
                 "from typing import DefaultDict\n"
-                "def groups() -> DefaultDict[str, int]:\n    return {}\n",
+                + "def groups() -> DefaultDict[str, int]:\n    return {}\n",
                 "'DefaultDict'",
                 "'Mapping'",
                 id="typing-defaultdict",
             ),
             pytest.param(
                 "from typing import OrderedDict\n"
-                "def ordered() -> OrderedDict[str, int]:\n    return {}\n",
+                + "def ordered() -> OrderedDict[str, int]:\n    return {}\n",
                 "'OrderedDict'",
                 "'Mapping'",
                 id="typing-ordered-dict",
             ),
             pytest.param(
                 "from typing import Counter\n"
-                "def counts() -> Counter[str]:\n    return {}\n",
+                + "def counts() -> Counter[str]:\n    return {}\n",
                 "'Counter'",
                 "'Mapping'",
                 id="typing-counter",
@@ -196,21 +196,21 @@ class TestCheckMutableContainerExposurePositives:
             ),
             pytest.param(
                 "from typing import MutableMapping\n"
-                "def cfg() -> MutableMapping[str, int]:\n    return {}\n",
+                + "def cfg() -> MutableMapping[str, int]:\n    return {}\n",
                 "'MutableMapping'",
                 "'Mapping'",
                 id="typing-mutable-mapping",
             ),
             pytest.param(
                 "from typing import MutableSequence\n"
-                "def items() -> MutableSequence[int]:\n    return []\n",
+                + "def items() -> MutableSequence[int]:\n    return []\n",
                 "'MutableSequence'",
                 "'tuple' or 'Sequence'",
                 id="typing-mutable-sequence",
             ),
             pytest.param(
                 "from typing import MutableSet\n"
-                "def tags() -> MutableSet[str]:\n    return set()\n",
+                + "def tags() -> MutableSet[str]:\n    return set()\n",
                 "'MutableSet'",
                 "'frozenset' or 'AbstractSet'",
                 id="typing-mutable-set",
@@ -223,21 +223,21 @@ class TestCheckMutableContainerExposurePositives:
             ),
             pytest.param(
                 "from typing import List as IntList\n"
-                "def items() -> IntList[int]:\n    return []\n",
+                + "def items() -> IntList[int]:\n    return []\n",
                 "'List'",
                 "'tuple' or 'Sequence'",
                 id="aliased-typing-symbol",
             ),
             pytest.param(
                 "from collections import deque as Queue\n"
-                "def queue() -> Queue[int]:\n    return Queue()\n",
+                + "def queue() -> Queue[int]:\n    return Queue()\n",
                 "'deque'",
                 "'tuple' or 'Sequence'",
                 id="aliased-collections-symbol",
             ),
             pytest.param(
                 "from typing_extensions import Deque\n"
-                "def queue() -> Deque[int]:\n    return []\n",
+                + "def queue() -> Deque[int]:\n    return []\n",
                 "'Deque'",
                 "'tuple' or 'Sequence'",
                 id="typing-extensions-deque",
@@ -288,25 +288,25 @@ class TestCheckMutableContainerExposurePositives:
             ),
             pytest.param(
                 "from typing import Optional\n"
-                "def items() -> Optional[list[int]]:\n    return None\n",
+                + "def items() -> Optional[list[int]]:\n    return None\n",
                 "'list'",
                 id="typing-optional",
             ),
             pytest.param(
                 "from typing import Union\n"
-                "def items() -> Union[str, dict[str, int], None]:\n    return None\n",
+                + "def items() -> Union[str, dict[str, int], None]:\n    return None\n",
                 "'dict'",
                 id="typing-union",
             ),
             pytest.param(
                 "import typing as t\n"
-                "def items() -> t.Optional[set[str]]:\n    return None\n",
+                + "def items() -> t.Optional[set[str]]:\n    return None\n",
                 "'set'",
                 id="aliased-typing-optional",
             ),
             pytest.param(
                 "from typing import Annotated\n"
-                "def items() -> Annotated[list[int], 'meta']:\n    return []\n",
+                + "def items() -> Annotated[list[int], 'meta']:\n    return []\n",
                 "'list'",
                 id="typing-annotated",
             ),
@@ -317,7 +317,7 @@ class TestCheckMutableContainerExposurePositives:
             ),
             pytest.param(
                 "from typing import Optional\n"
-                'def items() -> "Optional[dict[str, int]]":\n    return None\n',
+                + 'def items() -> "Optional[dict[str, int]]":\n    return None\n',
                 "'dict'",
                 id="string-optional-annotation",
             ),
@@ -342,23 +342,23 @@ class TestCheckMutableContainerExposurePositives:
                 "base.py": "class Base:\n    pass\n",
                 "service.py": (
                     "from typing import Generic, TypeVar, overload\n"
-                    "from pkg.base import Base\n\n"
-                    "T = TypeVar('T')\n\n"
-                    "class Service(Base, Generic[T]):\n"
-                    "    @property\n"
-                    "    def tags(self) -> set[str]:\n"
-                    "        return set()\n\n"
-                    "    async def fetch(self) -> list[str]:\n"
-                    "        return []\n\n"
-                    "    @classmethod\n"
-                    "    def defaults(cls) -> dict[str, int]:\n"
-                    "        return {}\n\n"
-                    "@overload\n"
-                    "def parse(raw: int) -> list[int]: ...\n"
-                    "@overload\n"
-                    "def parse(raw: str) -> list[str]: ...\n"
-                    "def parse(raw: int | str) -> list[int] | list[str]:\n"
-                    "    return []\n"
+                    + "from pkg.base import Base\n\n"
+                    + "T = TypeVar('T')\n\n"
+                    + "class Service(Base, Generic[T]):\n"
+                    + "    @property\n"
+                    + "    def tags(self) -> set[str]:\n"
+                    + "        return set()\n\n"
+                    + "    async def fetch(self) -> list[str]:\n"
+                    + "        return []\n\n"
+                    + "    @classmethod\n"
+                    + "    def defaults(cls) -> dict[str, int]:\n"
+                    + "        return {}\n\n"
+                    + "@overload\n"
+                    + "def parse(raw: int) -> list[int]: ...\n"
+                    + "@overload\n"
+                    + "def parse(raw: str) -> list[str]: ...\n"
+                    + "def parse(raw: int | str) -> list[int] | list[str]:\n"
+                    + "    return []\n"
                 ),
             }
         )
@@ -382,55 +382,55 @@ class TestCheckMutableContainerExposurePositives:
         [
             pytest.param(
                 "from dataclasses import dataclass\n\n"
-                "@dataclass(frozen=True)\n"
-                "class Policy:\n"
-                "    hosts: list[str]\n",
+                + "@dataclass(frozen=True)\n"
+                + "class Policy:\n"
+                + "    hosts: list[str]\n",
                 "'Policy.hosts'",
                 "'list'",
                 id="from-dataclasses-frozen",
             ),
             pytest.param(
                 "import dataclasses\n\n"
-                "@dataclasses.dataclass(frozen=True, slots=True)\n"
-                "class Policy:\n"
-                "    headers: dict[str, str]\n",
+                + "@dataclasses.dataclass(frozen=True, slots=True)\n"
+                + "class Policy:\n"
+                + "    headers: dict[str, str]\n",
                 "'Policy.headers'",
                 "'dict'",
                 id="module-dataclasses-frozen",
             ),
             pytest.param(
                 "import dataclasses as dc\n\n"
-                "@dc.dataclass(frozen=True)\n"
-                "class Policy:\n"
-                "    flags: set[str] | None = None\n",
+                + "@dc.dataclass(frozen=True)\n"
+                + "class Policy:\n"
+                + "    flags: set[str] | None = None\n",
                 "'Policy.flags'",
                 "'set'",
                 id="aliased-module-dataclasses-frozen",
             ),
             pytest.param(
                 "from dataclasses import dataclass as frozen_dc\n\n"
-                "@frozen_dc(frozen=True)\n"
-                "class Policy:\n"
-                "    raw: bytearray\n",
+                + "@frozen_dc(frozen=True)\n"
+                + "class Policy:\n"
+                + "    raw: bytearray\n",
                 "'Policy.raw'",
                 "'bytearray'",
                 id="aliased-symbol-dataclasses-frozen",
             ),
             pytest.param(
                 "from collections import Counter\n"
-                "from dataclasses import dataclass\n\n"
-                "@dataclass(frozen=True)\n"
-                "class _PrivateRecord:\n"
-                "    counts: Counter[str]\n",
+                + "from dataclasses import dataclass\n\n"
+                + "@dataclass(frozen=True)\n"
+                + "class _PrivateRecord:\n"
+                + "    counts: Counter[str]\n",
                 "'_PrivateRecord.counts'",
                 "'Counter'",
                 id="private-frozen-dataclass-field",
             ),
             pytest.param(
                 "from dataclasses import dataclass\n\n"
-                "@dataclass(frozen=True)\n"
-                "class Policy:\n"
-                '    hosts: "list[str]"\n',
+                + "@dataclass(frozen=True)\n"
+                + "class Policy:\n"
+                + '    hosts: "list[str]"\n',
                 "'Policy.hosts'",
                 "'list'",
                 id="string-annotated-frozen-field",

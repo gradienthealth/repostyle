@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-from repostyle._shared import _repostyle_table, find_config_file
+from repostyle._shared import find_config_file, repostyle_table
 from repostyle.languages import JAVA, JavaImport, java_code_tokens, java_imports
 from repostyle.rules._violation import RS_ASSERTION_LIBRARY, Violation
 
@@ -52,7 +52,7 @@ def _violation(line: int, column: int, library: str, chosen: str) -> Violation:
         column + 1,
         RS_ASSERTION_LIBRARY,
         f"this test asserts with `{library}`, but the repository's "
-        f"`assertion-library` is `{chosen}`",
+        + f"`assertion-library` is `{chosen}`",
     )
 
 
@@ -79,8 +79,10 @@ _COMPANIONS = frozenset(
 
 def _chosen_library(path: Path) -> str:
     """Returns the configured library, `truth` when unset."""
-    configured = _repostyle_table(find_config_file(path)).get("assertion-library")
-    return configured if configured in ASSERTION_LIBRARIES else "truth"
+    configured = repostyle_table(find_config_file(path)).get("assertion-library")
+    if isinstance(configured, str) and configured in ASSERTION_LIBRARIES:
+        return configured
+    return "truth"
 
 
 # The values `assertion-library` accepts; the runner refuses any other

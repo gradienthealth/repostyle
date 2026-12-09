@@ -367,7 +367,7 @@ class TestFixPath:
     def test_OnlyOneRuleEnabled_OtherFixersSkipped(self, tmp_path: Path) -> None:
         source = 'def f():\n    """Use ``dict`` here"""\n'
         target = _write_project(tmp_path, source, '["RS005"]')
-        fix_path(target, {"RS005"})
+        _ = fix_path(target, {"RS005"})
         assert target.read_text(encoding="utf-8") == (
             'def f():\n    """Use `dict` here"""\n'
         )
@@ -498,9 +498,9 @@ class TestFixDoubleSpaceInComments:
 def _write_project(
     tmp_path: Path, source: str, select: str, name: str = "x.py"
 ) -> Path:
-    (tmp_path / "pyproject.toml").write_text(
+    _ = (tmp_path / "pyproject.toml").write_text(
         f"[tool.repostyle]\nselect = {select}\n", encoding="utf-8"
     )
     target = tmp_path / name
-    target.write_text(source, encoding="utf-8")
+    _ = target.write_text(source, encoding="utf-8")
     return target

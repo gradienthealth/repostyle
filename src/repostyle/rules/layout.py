@@ -24,7 +24,7 @@ import symtable
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import _parse_python, _walk_tree
+from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._layout_names import is_dunder, is_test_class
 from repostyle.rules._violation import RS_ELEMENT_ORDER, Violation
 
@@ -35,10 +35,10 @@ _DefNode = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
 
 def check_class_member_order(path: Path, source: str) -> Iterator[Violation]:
     """Flags class methods out of band order, or enum members out of order."""
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if isinstance(node, ast.ClassDef):
             yield from _enum_member_order(node)
             yield from _method_member_order(node)
@@ -56,7 +56,7 @@ def _enum_member_order(node: ast.ClassDef) -> Iterator[Violation]:
             node.col_offset + 1,
             RS_ELEMENT_ORDER,
             f"enum '{node.name}' member '{members[index]}' is out of "
-            f"alphabetical order; members with explicit values sort by name",
+            + "alphabetical order; members with explicit values sort by name",
         )
 
 
@@ -113,7 +113,7 @@ def _method_member_order(node: ast.ClassDef) -> Iterator[Violation]:
                 method.col_offset + 1,
                 RS_ELEMENT_ORDER,
                 f"method '{method.name}' is out of order; methods run "
-                f"dunder, then public, then private",
+                + "dunder, then public, then private",
             )
         highest = max(highest, band)
     for band in (1, 2):
@@ -126,7 +126,7 @@ def _method_member_order(node: ast.ClassDef) -> Iterator[Violation]:
                 stmt.col_offset + 1,
                 RS_ELEMENT_ORDER,
                 f"method '{named[index]}' should be ordered before "
-                f"'{named[index - 1]}'; methods sort by name in a band",
+                + f"'{named[index - 1]}'; methods sort by name in a band",
             )
 
 
@@ -153,7 +153,7 @@ def check_module_element_order(path: Path, source: str) -> Iterator[Violation]:
     independent private helpers or classes that are not alphabetical are
     reported too.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
     body = _body_references(path, source, tree)
@@ -179,7 +179,7 @@ def _body_references(
     }
     body: dict[str, frozenset[str]] = {}
     for name, _stmt in names.items():
-        refs = _collect_global_refs(children[name]) if name in children else set()
+        refs = _collect_global_refs(children[name]) if name in children else set[str]()
         body[name] = frozenset(refs & names.keys()) - {name}
     return body
 
@@ -217,7 +217,7 @@ def _caller_precedes_callee(
                     stmt.col_offset + 1,
                     RS_ELEMENT_ORDER,
                     f"'{used}' is used by '{user}' below it; order a "
-                    f"caller above the definitions it uses",
+                    + "caller above the definitions it uses",
                 )
 
 
@@ -318,7 +318,7 @@ def _local_alphabetical(
                 stmt.col_offset + 1,
                 RS_ELEMENT_ORDER,
                 f"{kind} '{later}' should be ordered before '{earlier}'; "
-                f"independent {kind}s go alphabetically",
+                + f"independent {kind}s go alphabetically",
             )
 
 

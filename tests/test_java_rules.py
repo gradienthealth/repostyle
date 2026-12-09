@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ from repostyle.rules import (
     RS_EMPTY_CATCH_REASON,
     RS_RECORD_COMPONENT_UNDOCUMENTED,
     RS_TOO_MANY_POSITIONAL_ARGS,
+    Violation,
     check_empty_catch_reason,
     check_java_acronym_as_word,
     check_java_banned_abbreviation,
@@ -303,7 +305,7 @@ class TestEmptyCatchReason:
         assert list(check_empty_catch_reason(test_path, source)) == []
 
 
-def _rules(violations: object) -> list[str]:
+def _rules(violations: Iterable[Violation]) -> list[str]:
     return [violation.rule for violation in violations]
 
 

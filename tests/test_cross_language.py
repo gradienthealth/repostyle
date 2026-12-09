@@ -161,8 +161,8 @@ class TestExtractComments:
             # string is nine lines away and the sed expression holds an odd
             # count of its own.
             'sa_key_account="$(sed -n \\\n'
-            '\t\'s/.*"client_email"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p\''
-            ' "${SA_KEY_DEST}")"\n',
+            + '\t\'s/.*"client_email"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p\''
+            + ' "${SA_KEY_DEST}")"\n',
         ],
         ids=["dollar_paren", "backtick", "dollar_paren_spanning_lines"],
     )
@@ -309,7 +309,7 @@ class TestShellCommentRules:
         # stop and puts the line at 81 columns.
         source = (
             "\t# here on a re-run. Only worth saying when a source was actually named: a\n"
-            "\t# run that omitted it has the destination itself missing, which is the\n"
+            + "\t# run that omitted it has the destination itself missing, which is the\n"
         )
         violations = list(check_doc_fill(Path("s.sh"), source))
         assert [(v.rule, v.line) for v in violations] == [(RS_DOC_FILL, 1)]
@@ -324,8 +324,8 @@ class TestShellCommentRules:
     def test_LineContinuationBlock_SkipsDocFill(self) -> None:
         source = (
             "#   sudo systemd-run --pipe --wait --collect --same-dir \\\n"
-            "#        --setenv=ENVIRONMENT=merlin \\\n"
-            "#        ./bootstrap.sh\n"
+            + "#        --setenv=ENVIRONMENT=merlin \\\n"
+            + "#        ./bootstrap.sh\n"
         )
         assert list(check_doc_fill(Path("s.sh"), source)) == []
 
@@ -350,8 +350,8 @@ class TestFoldedScalarDocFill:
     def test_UnderWrappedFoldedProse_FlagsDocFill(self) -> None:
         source = (
             "description: >-\n"
-            "  A folded scalar wrapped much too\n"
-            "  narrowly for the column limit.\n"
+            + "  A folded scalar wrapped much too\n"
+            + "  narrowly for the column limit.\n"
         )
         violations = list(check_doc_fill(Path("c.yaml"), source))
         assert [(v.rule, v.line) for v in violations] == [(RS_DOC_FILL, 2)]
@@ -366,11 +366,11 @@ class TestFoldedScalarDocFill:
     def test_FilledFoldedProse_SkipsDocFill(self) -> None:
         source = (
             "description: >-\n"
-            "  Cloud Scheduler OAuth identity and Cloud Workflows runtime"
-            " identity for the\n"
-            "  Gradient ingestion pipeline. Control plane only, so it starts"
-            " jobs but never\n"
-            "  reaches object data.\n"
+            + "  Cloud Scheduler OAuth identity and Cloud Workflows runtime"
+            + " identity for the\n"
+            + "  Gradient ingestion pipeline. Control plane only, so it starts"
+            + " jobs but never\n"
+            + "  reaches object data.\n"
         )
         assert list(check_doc_fill(Path("c.yaml"), source)) == []
 
@@ -385,16 +385,16 @@ class TestFoldedScalarDocFill:
     def test_FoldedExpression_SkipsDocFill(self) -> None:
         source = (
             "path: >-\n"
-            '  ${"bigquery://" + project_id +\n'
-            '  ".cod_auto_ingestion.received_files"}\n'
+            + '  ${"bigquery://" + project_id +\n'
+            + '  ".cod_auto_ingestion.received_files"}\n'
         )
         assert list(check_doc_fill(Path("c.yaml"), source)) == []
 
     def test_MoreIndentedLine_BreaksTheFoldedRun(self) -> None:
         source = (
             "description: >-\n"
-            "  A first line that could have pulled up the\n"
-            "    more-indented line below it.\n"
+            + "  A first line that could have pulled up the\n"
+            + "    more-indented line below it.\n"
         )
         assert list(check_doc_fill(Path("c.yaml"), source)) == []
 
@@ -404,8 +404,8 @@ class TestFoldedScalarDocFill:
         # a folded scalar keeps as content.
         source = (
             "description: >-\n"
-            "  A first line ending in a space \n"
-            "  and a second ending in one too. \n"
+            + "  A first line ending in a space \n"
+            + "  and a second ending in one too. \n"
         )
         assert extract_folded_runs(Path("c.yaml"), source) == ()
         assert list(check_doc_fill(Path("c.yaml"), source)) == []
@@ -414,11 +414,11 @@ class TestFoldedScalarDocFill:
     def test_BlankLine_SeparatesFoldedParagraphs(self) -> None:
         source = (
             "description: >-\n"
-            "  A first paragraph that is\n"
-            "  short.\n"
-            "\n"
-            "  A second paragraph that is\n"
-            "  short too.\n"
+            + "  A first paragraph that is\n"
+            + "  short.\n"
+            + "\n"
+            + "  A second paragraph that is\n"
+            + "  short too.\n"
         )
         violations = list(check_doc_fill(Path("c.yaml"), source))
         assert [(v.rule, v.line) for v in violations] == [
@@ -452,14 +452,14 @@ class TestFoldedScalarDocFill:
     def test_UnderWrappedFoldedProse_ReflowsToTheScalarIndent(self) -> None:
         source = (
             "steps:\n"
-            "  - description: >-\n"
-            "      A folded scalar wrapped much too\n"
-            "      narrowly for the column limit.\n"
+            + "  - description: >-\n"
+            + "      A folded scalar wrapped much too\n"
+            + "      narrowly for the column limit.\n"
         )
         assert fix_doc_fill(Path("c.yaml"), source) == (
             "steps:\n"
-            "  - description: >-\n"
-            "      A folded scalar wrapped much too narrowly for the column limit.\n"
+            + "  - description: >-\n"
+            + "      A folded scalar wrapped much too narrowly for the column limit.\n"
         )
 
     def test_OverLongFoldedBullet_ReflowsWithoutAHangingIndent(self) -> None:

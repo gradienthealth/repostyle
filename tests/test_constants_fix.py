@@ -29,31 +29,31 @@ class TestFixFinalConstantRewrites:
             pytest.param(
                 '"""Docstring."""\n\nfrom __future__ import annotations\n\nLIMIT = 3\n',
                 '"""Docstring."""\n\nfrom __future__ import annotations\n\n'
-                "from typing import Final\n\nLIMIT: Final = 3\n",
+                + "from typing import Final\n\nLIMIT: Final = 3\n",
                 id="after-docstring-and-future",
             ),
             pytest.param(
                 "#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\nLIMIT = 3\n",
                 "#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n"
-                "from typing import Final\n\nLIMIT: Final = 3\n",
+                + "from typing import Final\n\nLIMIT: Final = 3\n",
                 id="preserves-shebang-and-coding",
             ),
             pytest.param(
                 "# comment\n# coding: latin-1\nLIMIT = 3\n",
                 "# comment\n# coding: latin-1\n"
-                "from typing import Final\n\nLIMIT: Final = 3\n",
+                + "from typing import Final\n\nLIMIT: Final = 3\n",
                 id="preserves-line2-coding-after-plain-comment",
             ),
             pytest.param(
                 '"""doc"""\n# coding: latin-1\nLIMIT = 3\n',
                 '"""doc"""\n# coding: latin-1\n\n'
-                "from typing import Final\n\nLIMIT: Final = 3\n",
+                + "from typing import Final\n\nLIMIT: Final = 3\n",
                 id="preserves-line2-coding-after-docstring",
             ),
             pytest.param(
                 "from typing import Final\n\nLIMIT = 3\nPORTS: tuple[int, ...] = (80,)\n",
                 "from typing import Final\n\n"
-                "LIMIT: Final = 3\nPORTS: Final[tuple[int, ...]] = (80,)\n",
+                + "LIMIT: Final = 3\nPORTS: Final[tuple[int, ...]] = (80,)\n",
                 id="reuses-runtime-typing-final",
             ),
             pytest.param(
@@ -69,7 +69,7 @@ class TestFixFinalConstantRewrites:
             pytest.param(
                 "import typing\n\nLIMIT = 3\nCOUNT: int = 1\n",
                 "import typing\n\n"
-                "LIMIT: typing.Final = 3\nCOUNT: typing.Final[int] = 1\n",
+                + "LIMIT: typing.Final = 3\nCOUNT: typing.Final[int] = 1\n",
                 id="reuses-qualified-typing",
             ),
             pytest.param(
@@ -85,33 +85,33 @@ class TestFixFinalConstantRewrites:
             pytest.param(
                 "from typing import (\n    Any,\n    NamedTuple,\n)\n\nLIMIT = 3\n",
                 "from typing import (\n    Any,\n    Final,\n    NamedTuple,\n)\n\n"
-                "LIMIT: Final = 3\n",
+                + "LIMIT: Final = 3\n",
                 id="merges-into-multiline-from-typing",
             ),
             pytest.param(
                 "from typing import Any as MyAny\n\nLIMIT = 3\n",
                 "from typing import Final\n\nfrom typing import Any as MyAny\n\n"
-                "LIMIT: Final = 3\n",
+                + "LIMIT: Final = 3\n",
                 id="does-not-merge-into-alias-only-typing-import",
             ),
             pytest.param(
                 "from typing import (\n    Any,\n    Optional)\n\nLIMIT = 3\n",
                 "from typing import Final\n\n"
-                "from typing import (\n    Any,\n    Optional)\n\n"
-                "LIMIT: Final = 3\n",
+                + "from typing import (\n    Any,\n    Optional)\n\n"
+                + "LIMIT: Final = 3\n",
                 id="ambiguous-multiline-closing-paren-inserts-separate-import",
             ),
             pytest.param(
                 "import re\nfrom pathlib import Path\n\nfrom pkg import x\n\nLIMIT = 3\n",
                 "from typing import Final\n\n"
-                "import re\nfrom pathlib import Path\n\nfrom pkg import x\n\n"
-                "LIMIT: Final = 3\n",
+                + "import re\nfrom pathlib import Path\n\nfrom pkg import x\n\n"
+                + "LIMIT: Final = 3\n",
                 id="inserts-separate-import-leaving-sort-to-formatter",
             ),
             pytest.param(
                 's = """x\u2028hello there"""\nCOUNT = 1\n',
                 "from typing import Final\n\n"
-                's = """x\u2028hello there"""\nCOUNT: Final = 1\n',
+                + 's = """x\u2028hello there"""\nCOUNT: Final = 1\n',
                 id="unicode-line-separator-in-string-preserves-offsets",
             ),
             pytest.param(
@@ -121,18 +121,18 @@ class TestFixFinalConstantRewrites:
             ),
             pytest.param(
                 "from typing import TYPE_CHECKING\n\n"
-                "if TYPE_CHECKING:\n    from typing import Final\n\n"
-                "LIMIT = 3\n",
+                + "if TYPE_CHECKING:\n    from typing import Final\n\n"
+                + "LIMIT = 3\n",
                 "from typing import TYPE_CHECKING, Final\n\n"
-                "if TYPE_CHECKING:\n    from typing import Final\n\n"
-                "LIMIT: Final = 3\n",
+                + "if TYPE_CHECKING:\n    from typing import Final\n\n"
+                + "LIMIT: Final = 3\n",
                 id="type-checking-final-above-constant-merges-runtime-import",
             ),
             pytest.param(
                 "if TYPE_CHECKING:\n    from typing import Final\n\nLIMIT = 3\n",
                 "from typing import Final\n\n"
-                "if TYPE_CHECKING:\n    from typing import Final\n\n"
-                "LIMIT: Final = 3\n",
+                + "if TYPE_CHECKING:\n    from typing import Final\n\n"
+                + "LIMIT: Final = 3\n",
                 id="type-checking-final-without-typing-import-inserts-runtime",
             ),
             pytest.param(
@@ -201,8 +201,8 @@ class TestFixFinalConstantSuppressions:
         updated = target.read_text(encoding="utf-8")
         assert updated == (
             "from typing import Final\n\n"
-            "KEPT = 1  # style: ignore[RS081]\n"
-            "FIXED: Final = 2\n"
+            + "KEPT = 1  # style: ignore[RS081]\n"
+            + "FIXED: Final = 2\n"
         )
         assert list(lint_path(target, {RS_FINAL_CONSTANT})) == []
         assert fix_path(target, {RS_FINAL_CONSTANT}) is False
@@ -229,9 +229,9 @@ class TestFixFinalConstantSuppressions:
 
 
 def _write_project(tmp_path: Path, source: str) -> Path:
-    (tmp_path / "pyproject.toml").write_text(
+    _ = (tmp_path / "pyproject.toml").write_text(
         f'[tool.repostyle]\nselect = ["{RS_FINAL_CONSTANT}"]\n', encoding="utf-8"
     )
     target = tmp_path / "x.py"
-    target.write_text(source, encoding="utf-8")
+    _ = target.write_text(source, encoding="utf-8")
     return target

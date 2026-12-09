@@ -1,28 +1,39 @@
 """Repo-style lint rules not covered by off-the-shelf tools.
 
-The package resolves its broad compatibility API lazily. Rule implementations
-stay in focused modules while existing imports from `repostyle.rules` continue
-to work.
+The package re-exports its public rule API from focused internal export modules
+so callers can import any rule symbol from `repostyle.rules`.
 """
 
-from importlib import import_module
+from typing import TYPE_CHECKING
 
-from repostyle.rules._exports import EXPORT_MODULES, EXPORTED_NAMES
+from repostyle.rules import (
+    _exports_code_checks,
+    _exports_core,
+    _exports_fixes,
+    _exports_ids_a_to_m,
+    _exports_ids_n_to_z,
+    _exports_prose_checks,
+)
+from repostyle.rules._exports_code_checks import *
+from repostyle.rules._exports_core import *
+from repostyle.rules._exports_fixes import *
+from repostyle.rules._exports_ids_a_to_m import *
+from repostyle.rules._exports_ids_n_to_z import *
+from repostyle.rules._exports_prose_checks import *
 
-__all__ = EXPORTED_NAMES
-
-
-def __getattr__(name: str) -> object:
-    """Loads and caches a public rule symbol from its owning module."""
-    module_name = EXPORT_MODULES.get(name)
-    if module_name is None:
-        message = f"module {__name__!r} has no attribute {name!r}"
-        raise AttributeError(message)
-    value = getattr(import_module(module_name), name)
-    globals()[name] = value
-    return value
-
-
-def __dir__() -> list[str]:
-    """Lists the package's lazy public API alongside its loaded globals."""
-    return sorted(set(globals()) | set(__all__))
+if TYPE_CHECKING:
+    __all__: list[str]
+else:
+    __all__ = sorted(
+        name
+        for module in (
+            _exports_core,
+            _exports_ids_a_to_m,
+            _exports_ids_n_to_z,
+            _exports_prose_checks,
+            _exports_code_checks,
+            _exports_fixes,
+        )
+        for name in vars(module)
+        if not name.startswith("_")
+    )

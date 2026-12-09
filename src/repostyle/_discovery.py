@@ -3,20 +3,24 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 
-from repostyle._shared import (
-    _bool_config,
-    _dir_matches_config_glob,
-    _gitignore_prunes_dir,
-    _GitignoreRules,
-    _matches_config_glob,
-    _parse_gitignore,
-    _repostyle_table,
-    find_config_file,
+from repostyle._gitignore import (
+    GitignoreRules,
+    gitignore_prunes_dir,
+    parse_gitignore,
 )
-from repostyle.languages import DEFAULT_LANGUAGES, LINTABLE_SUFFIXES, language_for
+from repostyle._shared import (
+    bool_config,
+    dir_matches_config_glob,
+    find_config_file,
+    is_object_list,
+    matches_config_glob,
+    repostyle_table,
+)
+from repostyle.languages import DEFAULT_LANGUAGES, language_for
+from repostyle.languages import LINTABLE_SUFFIXES as LINTABLE_SUFFIXES
 
 # Directories never holding first-party source, pruned during traversal when
 # building the whole-package index a package rule scans and when expanding a
@@ -90,7 +94,7 @@ def _is_excluded(path: Path) -> bool:
     just the RS033 filename rule that `filename-ignore` governs.
     """
     pyproject = find_config_file(path)
-    return _matches_config_glob(path, pyproject, _repostyle_table(pyproject), "exclude")
+    return matches_config_glob(path, pyproject, repostyle_table(pyproject), "exclude")
 
 
 def _is_unenabled(path: Path) -> bool:
@@ -105,9 +109,9 @@ def _is_unenabled(path: Path) -> bool:
     language = language_for(path)
     if language is None:
         return False
-    table = _repostyle_table(find_config_file(path))
+    table = repostyle_table(find_config_file(path))
     configured = table.get("languages")
-    if not isinstance(configured, list):
+    if not is_object_list(configured):
         return language.name not in DEFAULT_LANGUAGES
     return language.name not in configured
 
@@ -116,7 +120,7 @@ def _lintable_files(root: Path) -> Iterator[Path]:
     return _walk_matching(root, LINTABLE_SUFFIXES, should_apply_excludes=True)
 
 
-def _package_files(root: Path) -> list[tuple[Path, str]]:
+def package_files(root: Path) -> tuple[tuple[Path, str], ...]:
     """Reads every first-party Python file under `root`.
 
     Passes `should_apply_excludes=False`, so a file an `exclude` glob silences
@@ -139,7 +143,7 @@ def _package_files(root: Path) -> list[tuple[Path, str]]:
             files.append((path, path.read_text(encoding="utf-8")))
         except (OSError, UnicodeDecodeError):
             continue
-    return files
+    return tuple(files)
 
 
 def _walk_matching(
@@ -174,13 +178,13 @@ def _walk_matching(
     skipping it whole.
     """
     pyproject = find_config_file(root)
-    table = _repostyle_table(pyproject)
+    table = repostyle_table(pyproject)
     gitignore = (
-        _parse_gitignore(pyproject.parent / ".gitignore")
-        if pyproject is not None and _bool_config(table, "respect-gitignore")
-        else _parse_gitignore(None)
+        parse_gitignore(pyproject.parent / ".gitignore")
+        if pyproject is not None and bool_config(table, "respect-gitignore")
+        else parse_gitignore(None)
     )
-    exclude_table = table if should_apply_excludes else {}
+    exclude_table: Mapping[str, object] = table if should_apply_excludes else {}
     for dirpath, dirnames, filenames in os.walk(root):
         parent = Path(dirpath)
         dirnames[:] = [
@@ -197,8 +201,8 @@ def _walk_matching(
 def _is_pruned_dir(
     directory: Path,
     pyproject: Path | None,
-    table: dict[str, object],
-    gitignore: _GitignoreRules,
+    table: Mapping[str, object],
+    gitignore: GitignoreRules,
 ) -> bool:
     """Reports whether a directory's subtree is pruned from a walk.
 
@@ -215,9 +219,9 @@ def _is_pruned_dir(
         return True
     if _is_maven_output(directory):
         return True
-    if _dir_matches_config_glob(directory, pyproject, table, "exclude"):
+    if dir_matches_config_glob(directory, pyproject, table, "exclude"):
         return True
-    return _gitignore_prunes_dir(directory, pyproject, gitignore)
+    return gitignore_prunes_dir(directory, pyproject, gitignore)
 
 
 def _is_maven_output(directory: Path) -> bool:

@@ -22,17 +22,17 @@ class TestCheckDeeplyNestedType:
             ),
             pytest.param(
                 "from typing import TypeAlias\n"
-                "Alias: TypeAlias = dict[str, tuple[int, list[str]]]\n",
+                + "Alias: TypeAlias = dict[str, tuple[int, list[str]]]\n",
                 id="type-alias-value",
             ),
             pytest.param(
                 "import typing\n"
-                "Alias: typing.TypeAlias = dict[str, tuple[int, list[str]]]\n",
+                + "Alias: typing.TypeAlias = dict[str, tuple[int, list[str]]]\n",
                 id="dotted-type-alias-value",
             ),
             pytest.param(
                 "from typing import Final\n"
-                "DEEP: Final[dict[str, tuple[int, list[str]]]] = {}\n",
+                + "DEEP: Final[dict[str, tuple[int, list[str]]]] = {}\n",
                 id="final-wrapping-too-deep-type",
             ),
             pytest.param(
@@ -41,20 +41,20 @@ class TestCheckDeeplyNestedType:
             ),
             pytest.param(
                 "from typing import Final as F\n"
-                "DEEP: F[dict[str, tuple[int, list[str]]]] = {}\n",
+                + "DEEP: F[dict[str, tuple[int, list[str]]]] = {}\n",
                 id="aliased-final-wrapping-too-deep-type",
             ),
             pytest.param(
                 "from typing import Final\n"
-                "def f() -> None:\n"
-                "    class Final:\n        pass\n"
-                "    value: Final[list[list[int]]] = []\n",
+                + "def f() -> None:\n"
+                + "    class Final:\n        pass\n"
+                + "    value: Final[list[list[int]]] = []\n",
                 id="rebound-final-not-unwrapped",
             ),
             pytest.param(
                 "from typing import Final as F\n"
-                "def f(F: object) -> None:\n"
-                "    value: F[list[list[int]]] = []\n",
+                + "def f(F: object) -> None:\n"
+                + "    value: F[list[list[int]]] = []\n",
                 id="rebound-final-alias-not-unwrapped",
             ),
             pytest.param(
@@ -77,7 +77,7 @@ class TestCheckDeeplyNestedType:
     def test_FinalWrappedTooDeep_ReportsInnerDepthNotIncludingFinal(self) -> None:
         source = (
             "from typing import Final\n"
-            "DEEP: Final[dict[str, tuple[int, list[str]]]] = {}\n"
+            + "DEEP: Final[dict[str, tuple[int, list[str]]]] = {}\n"
         )
         violations = list(check_deeply_nested_type(Path("src/x.py"), source))
         assert len(violations) == 1
@@ -106,27 +106,27 @@ class TestCheckDeeplyNestedType:
             pytest.param("def f(x: int) -> str: ...\n", id="unsubscripted"),
             pytest.param(
                 "from typing import TypeAlias\n"
-                "Alias: TypeAlias = dict[str, list[int]]\n",
+                + "Alias: TypeAlias = dict[str, list[int]]\n",
                 id="two-level-alias",
             ),
             pytest.param(
                 "from typing import Final\n"
-                "PACKAGE_RULES: Final[dict[str, tuple[PackageCheck, ...]]] = {}\n",
+                + "PACKAGE_RULES: Final[dict[str, tuple[PackageCheck, ...]]] = {}\n",
                 id="final-package-rules-two-levels",
             ),
             pytest.param(
                 "import typing\n"
-                "PACKAGE_RULES: typing.Final[dict[str, tuple[int, ...]]] = {}\n",
+                + "PACKAGE_RULES: typing.Final[dict[str, tuple[int, ...]]] = {}\n",
                 id="qualified-final-two-levels",
             ),
             pytest.param(
                 "from typing import Final as F\n"
-                "PACKAGE_RULES: F[dict[str, tuple[int, ...]]] = {}\n",
+                + "PACKAGE_RULES: F[dict[str, tuple[int, ...]]] = {}\n",
                 id="aliased-final-two-levels",
             ),
             pytest.param(
                 "import typing_extensions as te\n"
-                "PACKAGE_RULES: te.Final[dict[str, tuple[int, ...]]] = {}\n",
+                + "PACKAGE_RULES: te.Final[dict[str, tuple[int, ...]]] = {}\n",
                 id="typing-extensions-aliased-final-two-levels",
             ),
         ],

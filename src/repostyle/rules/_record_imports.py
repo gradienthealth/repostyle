@@ -15,15 +15,11 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from repostyle._ast_helpers import is_type_alias, is_type_param
+
 _ALIASED_TYPING_MODULES = frozenset({"dataclasses", "typing", "typing_extensions"})
 _TYPING_IGNORED_BASES = frozenset({"Generic", "Protocol"})
 _TYPING_MODULES = frozenset({"typing", "typing_extensions"})
-_TYPE_ALIAS_NODE = getattr(ast, "TypeAlias", None)
-_TYPE_PARAM_NODES = tuple(
-    cls
-    for name in ("TypeVar", "ParamSpec", "TypeVarTuple")
-    if (cls := getattr(ast, name, None)) is not None
-)
 
 ModuleParts = tuple[str, ...]
 SymbolTarget = tuple[str, ModuleParts]
@@ -63,7 +59,7 @@ def collect_imports(
     """Collects single-binding module-level imports and typing-safety flags."""
     counts = count_bindings(tree.body)
     has_star, has_aliased, assigned = _scan_module_flags(tree)
-    unique = (
+    unique: frozenset[str] = (
         frozenset()
         if has_star
         else frozenset(name for name, count in counts.items() if count == 1)
@@ -182,7 +178,7 @@ def _other_direct_bindings(node: ast.AST) -> Iterator[str]:
         yield node.name
     elif isinstance(node, ast.MatchMapping) and node.rest is not None:
         yield node.rest
-    elif _TYPE_PARAM_NODES and isinstance(node, _TYPE_PARAM_NODES):
+    elif is_type_param(node):
         yield node.name
 
 
@@ -296,11 +292,7 @@ def _assignment_targets(node: ast.AST) -> Iterator[str]:
         node.target, ast.Name
     ):
         yield node.target.id
-    elif (
-        _TYPE_ALIAS_NODE is not None
-        and isinstance(node, _TYPE_ALIAS_NODE)
-        and isinstance(node.name, ast.Name)
-    ):
+    elif is_type_alias(node):
         yield node.name.id
 
 

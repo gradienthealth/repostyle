@@ -51,19 +51,20 @@ from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 
 from repostyle._shared import (
+    EMPTY_LINES,
     STANDARD_SENTENCE_DASH,
-    _comment_text,
-    _has_sentence_boundary,
-    _is_code_fragment,
-    _is_directive_comment,
-    _is_prose_comment,
-    _join_source_lines,
-    _nonstandard_dashes_in_prose,
-    _standalone_comment_blocks,
-    _strip_trailing_closers,
-    _temporal_markers,
-    _terminal_punctuation_fault,
+    comment_text,
     find_config_file,
+    has_sentence_boundary,
+    is_code_fragment,
+    is_directive_comment,
+    is_prose_comment,
+    join_source_lines,
+    nonstandard_dashes_in_prose,
+    standalone_comment_blocks,
+    strip_trailing_closers,
+    temporal_markers,
+    terminal_punctuation_fault,
 )
 from repostyle.languages import COMMENT_SUFFIXES, extract_comments
 from repostyle.rules._violation import (
@@ -118,7 +119,7 @@ def check_comment_terminal_punctuation(path: Path, source: str) -> Iterator[Viol
 
 
 def fix_comment_terminal_punctuation(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Repairs each flagged comment's terminal punctuation, the RS030 fix.
 
@@ -143,11 +144,11 @@ def fix_comment_terminal_punctuation(
             source_lines[lineno - 1] = f"{stripped}."
             changed = True
             continue
-        core = _strip_trailing_closers(stripped)
+        core = strip_trailing_closers(stripped)
         if core.endswith("."):
             source_lines[lineno - 1] = core[:-1] + stripped[len(core) :]
             changed = True
-    return _join_source_lines(source, source_lines) if changed else source
+    return join_source_lines(source, source_lines) if changed else source
 
 
 def _comment_terminal_faults(path: Path, source: str) -> Iterator[tuple[int, int, str]]:
@@ -161,18 +162,18 @@ def _comment_terminal_faults(path: Path, source: str) -> Iterator[tuple[int, int
     for comment in extract_comments(path, source):
         if not comment.is_trailing:
             continue
-        text = _comment_text(comment.string)
-        if not _is_prose_comment(text):
+        text = comment_text(comment.string)
+        if not is_prose_comment(text):
             continue
-        fault = _terminal_punctuation_fault(text, is_prose=_has_sentence_boundary(text))
+        fault = terminal_punctuation_fault(text, is_prose=has_sentence_boundary(text))
         if fault is not None:
             yield comment.lineno, comment.column, fault
-    for block in _standalone_comment_blocks(path, source):
-        text = " ".join(_comment_text(string) for _, _, string in block)
-        if not _is_prose_comment(text):
+    for block in standalone_comment_blocks(path, source):
+        text = " ".join(comment_text(string) for _, _, string in block)
+        if not is_prose_comment(text):
             continue
-        is_prose = len(block) > 1 or _has_sentence_boundary(text)
-        fault = _terminal_punctuation_fault(text, is_prose=is_prose)
+        is_prose = len(block) > 1 or has_sentence_boundary(text)
+        fault = terminal_punctuation_fault(text, is_prose=is_prose)
         if fault is None:
             continue
         last_line, last_column, _ = block[-1]
@@ -200,16 +201,16 @@ def check_comment_temporal_markers(path: Path, source: str) -> Iterator[Violatio
     if path.suffix not in COMMENT_SUFFIXES:
         return
     for comment in extract_comments(path, source):
-        text = _comment_text(comment.string)
-        if _is_directive_comment(text):
+        text = comment_text(comment.string)
+        if is_directive_comment(text):
             continue
-        for marker in _temporal_markers(text):
+        for marker in temporal_markers(text):
             yield Violation(
                 comment.lineno,
                 comment.column + 1,
                 RS_TEMPORAL_MARKER,
                 f"comment narrates the edit history with '{marker}'; state the "
-                "code's current contract, not how it changed",
+                + "code's current contract, not how it changed",
             )
 
 
@@ -242,12 +243,12 @@ def check_acronym_casing_in_comments(path: Path, source: str) -> Iterator[Violat
                 comment.column + offset + 1,
                 RS_ACRONYM_CASING_IN_PROSE,
                 f"comment miscases the acronym '{canonical}' as '{found}'; "
-                f"write '{canonical}'",
+                + f"write '{canonical}'",
             )
 
 
 def fix_acronym_casing_in_comments(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Recases each miscased acronym in a comment, RS049's comment fix.
 
@@ -276,7 +277,7 @@ def fix_acronym_casing_in_comments(
         if rewritten != line:
             source_lines[comment.lineno - 1] = rewritten
             changed = True
-    return _join_source_lines(source, source_lines) if changed else source
+    return join_source_lines(source, source_lines) if changed else source
 
 
 def check_disfavored_gcp_term_in_comments(
@@ -308,7 +309,7 @@ def check_disfavored_gcp_term_in_comments(
 
 
 def fix_disfavored_gcp_term_in_comments(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Rewrites each disfavored Google Cloud name in a comment, RS050's fix.
 
@@ -335,7 +336,7 @@ def fix_disfavored_gcp_term_in_comments(
         if rewritten != line:
             source_lines[comment.lineno - 1] = rewritten
             changed = True
-    return _join_source_lines(source, source_lines) if changed else source
+    return join_source_lines(source, source_lines) if changed else source
 
 
 def check_nonstandard_dash_in_comments(path: Path, source: str) -> Iterator[Violation]:
@@ -354,18 +355,18 @@ def check_nonstandard_dash_in_comments(path: Path, source: str) -> Iterator[Viol
     for comment in extract_comments(path, source):
         if not _is_correctable_comment(comment.string):
             continue
-        for offset, found, _ in _nonstandard_dashes_in_prose(comment.string):
+        for offset, found, _ in nonstandard_dashes_in_prose(comment.string):
             yield Violation(
                 comment.lineno,
                 comment.column + offset + 1,
                 RS_NONSTANDARD_DASH,
                 f"comment uses a nonstandard sentence dash {found!r}; "
-                f"write {STANDARD_SENTENCE_DASH!r}",
+                + f"write {STANDARD_SENTENCE_DASH!r}",
             )
 
 
 def fix_nonstandard_dash_in_comments(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Rewrites each nonstandard sentence dash in a comment, RS054's fix.
 
@@ -387,18 +388,18 @@ def fix_nonstandard_dash_in_comments(
             continue
         line = source_lines[comment.lineno - 1]
         rewritten = _rewritten_comment_line(
-            line, comment.column, _nonstandard_dashes_in_prose(comment.string)
+            line, comment.column, nonstandard_dashes_in_prose(comment.string)
         )
         if rewritten != line:
             source_lines[comment.lineno - 1] = rewritten
             changed = True
-    return _join_source_lines(source, source_lines) if changed else source
+    return join_source_lines(source, source_lines) if changed else source
 
 
 def _is_correctable_comment(comment_string: str) -> bool:
     """Reports whether a comment is prose to correct, not code or directive."""
-    text = _comment_text(comment_string)
-    return not (_is_directive_comment(text) or _is_code_fragment(text))
+    text = comment_text(comment_string)
+    return not (is_directive_comment(text) or is_code_fragment(text))
 
 
 def _recased_comment_line(

@@ -44,3 +44,23 @@ repos:
         language: system
         types_or: [python, markdown, toml, yaml, shell]
         exclude: ^CHANGELOG\.md$
+
+      - id: mypy
+        name: mypy
+        entry: mypy
+        language: python
+        additional_dependencies:
+          - mypy==2.4.1
+          - pytest==9.2.0
+        pass_filenames: false
+        types_or: [python, pyi]
+
+      - id: pyright
+        name: pyright
+        entry: pyright
+        language: python
+        additional_dependencies:
+          - pyright==1.1.414
+          - pytest==9.2.0
+        pass_filenames: false
+        types_or: [python, pyi]

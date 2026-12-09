@@ -25,7 +25,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-from repostyle._shared import _has_decorator, _parse_python
+from repostyle._shared import has_decorator, parse_python
 from repostyle.rules._violation import RS_TOO_MANY_POSITIONAL_ARGS, Violation
 
 # Matches ruff PLR0917's default `max-positional-args`
@@ -44,7 +44,7 @@ def check_too_many_positional_args(path: Path, source: str) -> Iterator[Violatio
     method decorated with `@override` is exempt. A definition over the cap is
     reported at its `def` line.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     yield from _check_scope(tree, is_within_class=False)
@@ -71,9 +71,9 @@ def _check_scope(node: ast.AST, *, is_within_class: bool) -> Iterator[Violation]
 def _check_function(
     node: ast.FunctionDef | ast.AsyncFunctionDef, *, is_within_class: bool
 ) -> Iterator[Violation]:
-    if _has_decorator(node, _OVERRIDE_DECORATORS):
+    if has_decorator(node, _OVERRIDE_DECORATORS):
         return
-    is_method = is_within_class and not _has_decorator(node, {"staticmethod"})
+    is_method = is_within_class and not has_decorator(node, {"staticmethod"})
     count = _positional_count(node, is_method=is_method)
     if count > MAX_POSITIONAL_ARGS:
         yield Violation(
@@ -81,8 +81,8 @@ def _check_function(
             node.col_offset + 1,
             RS_TOO_MANY_POSITIONAL_ARGS,
             f"function '{node.name}' has {count} positional parameters; over "
-            f"the limit of {MAX_POSITIONAL_ARGS}, make the extra ones "
-            "keyword-only after a `*`",
+            + f"the limit of {MAX_POSITIONAL_ARGS}, make the extra ones "
+            + "keyword-only after a `*`",
         )
 
 

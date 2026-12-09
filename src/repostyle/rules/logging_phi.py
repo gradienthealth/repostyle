@@ -6,7 +6,7 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import _parse_python, _walk_tree
+from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import RS_NO_PHI_SAFE_EXC_INFO, Violation
 
 _LOGGING_CALL_NAMES = frozenset(
@@ -25,10 +25,10 @@ def check_no_phi_safe_with_exc_info(path: Path, source: str) -> Iterator[Violati
     passes a literal `extra` (a dict display or `dict(...)` call) containing a
     `"phi_safe"` key.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if not isinstance(node, ast.Call):
             continue
         func = node.func
@@ -44,7 +44,7 @@ def check_no_phi_safe_with_exc_info(path: Path, source: str) -> Iterator[Violati
             node.col_offset + 1,
             RS_NO_PHI_SAFE_EXC_INFO,
             "record carries `exc_info`; the rendered exception chain cannot be "
-            "certain PHI-free, so it must not be marked `phi_safe`",
+            + "certain PHI-free, so it must not be marked `phi_safe`",
         )
 
 

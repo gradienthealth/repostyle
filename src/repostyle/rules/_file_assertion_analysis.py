@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Final
 
 from repostyle._shared import (
-    _parse_python,
+    parse_python,
 )
 from repostyle.rules._fixture_resolution import (
     InternalTestFunction,
@@ -28,7 +28,7 @@ def internal_parse_conftest(conftest: Path) -> ast.AST | None:
         source = conftest.read_text(encoding="utf-8")
     except OSError:
         return None
-    return _parse_python(conftest, source)
+    return parse_python(conftest, source)
 
 
 def internal_pins_literals(function: InternalTestFunction) -> bool:

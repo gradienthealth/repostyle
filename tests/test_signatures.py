@@ -2,7 +2,11 @@ from pathlib import Path
 
 import pytest
 
-from repostyle.rules import RS_TOO_MANY_POSITIONAL_ARGS, check_too_many_positional_args
+from repostyle.rules import (
+    RS_TOO_MANY_POSITIONAL_ARGS,
+    Violation,
+    check_too_many_positional_args,
+)
 
 _SRC = Path("src/x.py")
 
@@ -15,7 +19,7 @@ class TestCheckTooManyPositionalArgs:
             "async def free(a, b, c, d, e, f):\n    return a\n",
             "def free(a, b, c, d, e, f, /):\n    return a\n",
             "class C:\n    @staticmethod\n"
-            "    def m(a, b, c, d, e, f):\n        return a\n",
+            + "    def m(a, b, c, d, e, f):\n        return a\n",
             "class C:\n    def m(self, a, b, c, d, e, f):\n        return a\n",
         ],
         ids=[
@@ -38,7 +42,7 @@ class TestCheckTooManyPositionalArgs:
             "def free(a, b, c, d, e):\n    return a\n",
             "class C:\n    def m(self, a, b, c, d, e):\n        return a\n",
             "class C:\n    @classmethod\n"
-            "    def m(cls, a, b, c, d, e):\n        return cls\n",
+            + "    def m(cls, a, b, c, d, e):\n        return cls\n",
         ],
         ids=["free", "method-self", "classmethod-cls"],
     )
@@ -61,18 +65,18 @@ class TestCheckTooManyPositionalArgs:
     def test_OverrideMethod_Exempt(self, decorator: str) -> None:
         source = (
             "class C:\n"
-            f"    @{decorator}\n"
-            "    def m(self, a, b, c, d, e, f, g):\n"
-            "        return a\n"
+            + f"    @{decorator}\n"
+            + "    def m(self, a, b, c, d, e, f, g):\n"
+            + "        return a\n"
         )
         assert _check(source) == []
 
     def test_NestedFunction_CountedAsFreeFunction(self) -> None:
         source = (
             "def outer():\n"
-            "    def inner(a, b, c, d, e, f):\n"
-            "        return a\n"
-            "    return inner\n"
+            + "    def inner(a, b, c, d, e, f):\n"
+            + "        return a\n"
+            + "    return inner\n"
         )
         violations = _check(source)
         assert len(violations) == 1
@@ -83,5 +87,5 @@ class TestCheckTooManyPositionalArgs:
         assert _check(source, Path("README.md")) == []
 
 
-def _check(source: str, path: Path = _SRC) -> list:
+def _check(source: str, path: Path = _SRC) -> list[Violation]:
     return list(check_too_many_positional_args(path, source))

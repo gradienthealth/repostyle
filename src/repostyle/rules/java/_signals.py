@@ -39,8 +39,8 @@ def check_java_cognitive_complexity(source: str) -> Iterator[Violation]:
                 declaration.column + 1,
                 RS_COGNITIVE_COMPLEXITY,
                 f"{declaration.kind} '{declaration.name}' has cognitive complexity "
-                f"{score}; over the limit of {COGNITIVE_COMPLEXITY_LIMIT}, "
-                f"consider simplifying",
+                + f"{score}; over the limit of {COGNITIVE_COMPLEXITY_LIMIT}, "
+                + "consider simplifying",
             )
 
 
@@ -70,7 +70,7 @@ def check_java_doc_value_signal(path: Path, source: str) -> Iterator[Violation]:
             declaration.column + 1,
             RS_DOC_VALUE_SIGNAL,
             f"{declaration.kind} '{declaration.name}' has cognitive complexity "
-            f"{score} but no Javadoc; document it",
+            + f"{score} but no Javadoc; document it",
         )
 
 

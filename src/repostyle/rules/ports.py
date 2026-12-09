@@ -8,13 +8,13 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._shared import (
-    _matches_config_glob,
-    _parse_python,
-    _posix,
-    _repostyle_table,
-    _string_list,
-    _walk_tree,
     find_config_file,
+    matches_config_glob,
+    parse_python,
+    posix,
+    repostyle_table,
+    string_list,
+    walk_tree,
 )
 from repostyle.rules._violation import RS_PORT_NO_IMPLEMENTATION, Violation
 
@@ -45,10 +45,10 @@ def check_port_no_implementation(path: Path, source: str) -> Iterator[Violation]
     """
     if not _is_in_port_scope(path):
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
             continue
         for token, pattern in _PORT_TOKEN_PATTERNS:
@@ -69,7 +69,7 @@ def _is_in_port_scope(path: Path) -> bool:
     states its whole port layout in one place.
     """
     pyproject = find_config_file(path)
-    table = _repostyle_table(pyproject)
-    if _string_list(table, _PORT_PATH_GLOBS_KEY):
-        return _matches_config_glob(path, pyproject, table, _PORT_PATH_GLOBS_KEY)
-    return _PORT_PATH_FRAGMENT in _posix(path)
+    table = repostyle_table(pyproject)
+    if string_list(table, _PORT_PATH_GLOBS_KEY):
+        return matches_config_glob(path, pyproject, table, _PORT_PATH_GLOBS_KEY)
+    return _PORT_PATH_FRAGMENT in posix(path)

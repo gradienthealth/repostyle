@@ -14,9 +14,10 @@ from pathlib import Path
 from typing import NamedTuple
 
 from repostyle._shared import (
-    _has_sentence_boundary,
-    _join_source_lines,
-    _terminal_punctuation_fault,
+    EMPTY_LINES,
+    has_sentence_boundary,
+    join_source_lines,
+    terminal_punctuation_fault,
 )
 from repostyle.languages import JAVA, language_for
 from repostyle.rules._javadoc import internal_javadoc_comments, internal_tag_caption_end
@@ -50,13 +51,13 @@ _MESSAGES = {
     "extra": "a block-tag description is a phrase; drop the trailing period",
     "missing": (
         "a block tag in this comment runs to several sentences, so every tag "
-        "description ends with a period"
+        + "description ends with a period"
     ),
 }
 
 
 def fix_javadoc_tag_punctuation(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Drops or adds each flagged block-tag period, RS030's fix for Java.
 
@@ -78,7 +79,7 @@ def fix_javadoc_tag_punctuation(
             line = line[: fault.column] + "." + line[fault.column :]
         source_lines[fault.lineno - 1] = line
         changed = True
-    return _join_source_lines(source, source_lines) if changed else source
+    return join_source_lines(source, source_lines) if changed else source
 
 
 def check_javadoc_tag_casing(source: str) -> Iterator[Violation]:
@@ -100,8 +101,8 @@ def check_javadoc_tag_casing(source: str) -> Iterator[Violation]:
             lineno,
             source_lines[lineno - 1].find("@") + 1,
             RS_LOWERCASE_ENTRY_DESCRIPTION,
-            f"a block-tag description is a lowercase phrase; write "
-            f"'{first.lower()}', not '{first}'",
+            "a block-tag description is a lowercase phrase; write "
+            + f"'{first.lower()}', not '{first}'",
         )
 
 
@@ -161,9 +162,9 @@ def _punctuation_faults(source: str) -> Iterator[_Fault]:
     source_lines = source.splitlines()
     for doc in internal_javadoc_comments(source):
         tags = list(_unit_descriptions(doc.units))
-        is_prose = any(_has_sentence_boundary(text) for _, text in tags)
+        is_prose = any(has_sentence_boundary(text) for _, text in tags)
         for unit, description in tags:
-            kind = _terminal_punctuation_fault(description, is_prose=is_prose)
+            kind = terminal_punctuation_fault(description, is_prose=is_prose)
             if kind is None or not doc.prose_lines[unit.lineno].strip():
                 continue
             end = doc.text_ends[unit.lineno]

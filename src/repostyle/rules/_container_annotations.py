@@ -160,11 +160,11 @@ def is_frozen_dataclass(node: ast.ClassDef, imports: StdlibImports) -> bool:
 def is_ignored_class_base(
     base: ast.expr,
     imports: StdlibImports,
-    shadowed: frozenset[str] = frozenset(),
+    shadowed: frozenset[str] | None = None,
 ) -> bool:
     """Reports whether `base` is `object` or verified `Generic`/`Protocol`."""
     target = base.value if isinstance(base, ast.Subscript) else base
-    scope_shadowed = imports.module_bound_names | shadowed
+    scope_shadowed = imports.module_bound_names | (shadowed or frozenset())
     return (
         _resolve_stdlib_symbol(target, imports, scope_shadowed) in _IGNORED_BASE_SYMBOLS
     )
@@ -260,8 +260,8 @@ def _resolve_stdlib_symbol(
         return _resolve_stdlib_name(expr.id, imports, shadowed)
     if isinstance(expr, ast.Attribute):
         parts = dotted_parts(expr)
-        base = imports.modules.get(parts[0]) if len(parts) >= 2 else None
-        return None if base is None else (base + parts[1:-1], parts[-1])
+        if len(parts) >= 2 and (base := imports.modules.get(parts[0])) is not None:
+            return base + parts[1:-1], parts[-1]
     return None
 
 

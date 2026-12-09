@@ -6,8 +6,8 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._shared import (
-    _parse_python,
-    _walk_tree,
+    parse_python,
+    walk_tree,
 )
 from repostyle.languages import COMMENT_SUFFIXES
 from repostyle.rules._comment_paragraphs import (
@@ -57,7 +57,7 @@ def check_doc_fill(path: Path, source: str) -> Iterator[Violation]:
     """
     if path.suffix not in COMMENT_SUFFIXES:
         return
-    if path.suffix == ".py" and _parse_python(path, source) is None:
+    if path.suffix == ".py" and parse_python(path, source) is None:
         return
     columns = internal_fill_columns(path)
     for unit in internal_fillable_units(path, source):
@@ -78,11 +78,11 @@ def check_doc_summary_overflow(path: Path, source: str) -> Iterator[Violation]:
     """
     if path.suffix != ".py":
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     source_lines = source.splitlines()
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if not internal_is_bare_string_literal_statement(node):
             continue
         lineno = node.value.lineno

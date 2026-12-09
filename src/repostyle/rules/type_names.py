@@ -13,13 +13,14 @@ from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import Path
 
+from repostyle._ast_helpers import is_type_alias
 from repostyle._shared import (
-    _is_test_file,
-    _parse_python,
-    _relative_to_pyproject,
-    _repostyle_table,
-    _string_list,
     find_config_file,
+    is_test_file,
+    parse_python,
+    relative_to_pyproject,
+    repostyle_table,
+    string_list,
 )
 from repostyle.rules._violation import RS_DUPLICATE_TYPE_NAME, Violation
 
@@ -64,9 +65,9 @@ def _definitions_by_name(
     by_name: dict[tuple[Path, str], list[_Definition]] = {}
     for path, source in files:
         config = find_config_file(path)
-        relative = _relative_to_pyproject(path, config)
-        tree = _parse_python(path, source)
-        if not isinstance(tree, ast.Module) or _is_test_file(Path(relative)):
+        relative = relative_to_pyproject(path, config)
+        tree = parse_python(path, source)
+        if not isinstance(tree, ast.Module) or is_test_file(Path(relative)):
             continue
         scope = _scope(path, config)
         if scope is None:
@@ -101,8 +102,8 @@ class _Definition:
             self.node.col_offset + 1,
             RS_DUPLICATE_TYPE_NAME,
             f"'{name}' is also defined at {listed}; keep one definition and "
-            f"import it, or rename the one that means something else; see "
-            f"`repostyle explain {RS_DUPLICATE_TYPE_NAME}`",
+            + "import it, or rename the one that means something else; see "
+            + f"`repostyle explain {RS_DUPLICATE_TYPE_NAME}`",
         )
 
 
@@ -110,8 +111,7 @@ def _defined_type_name(node: ast.stmt) -> str | None:
     """Returns the type name a top-level statement defines, if any."""
     if isinstance(node, ast.ClassDef):
         return None if _extends_namesake(node) else node.name
-    type_alias = getattr(ast, "TypeAlias", None)
-    if type_alias is not None and isinstance(node, type_alias):
+    if is_type_alias(node):
         return node.name.id
     if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
         note = node.annotation
@@ -146,11 +146,11 @@ def _scope(path: Path, config: Path | None) -> Path | None:
     package = _top_package(path, root)
     if package is None:
         return None
-    globs = _string_list(_repostyle_table(config), _TYPE_NAME_SCOPES_KEY)
+    globs = string_list(repostyle_table(config), _TYPE_NAME_SCOPES_KEY)
     inner = path.resolve().parent.relative_to(package)
     for directory in [*reversed(inner.parents), inner]:
         candidate = package / directory
-        relative = _relative_to_pyproject(candidate, config)
+        relative = relative_to_pyproject(candidate, config)
         if any(fnmatch(relative, glob) for glob in globs):
             return candidate
     return package

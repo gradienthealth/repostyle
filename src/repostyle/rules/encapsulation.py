@@ -32,12 +32,12 @@ from functools import lru_cache
 from pathlib import Path
 
 from repostyle._shared import (
-    _is_test_file,
-    _matches_config_glob,
-    _parse_python,
-    _repostyle_table,
-    _walk_tree,
     find_config_file,
+    is_test_file,
+    matches_config_glob,
+    parse_python,
+    repostyle_table,
+    walk_tree,
 )
 from repostyle.rules._violation import RS_PRIVATE_IMPORT, Violation
 
@@ -56,17 +56,21 @@ def check_private_import(path: Path, source: str) -> Iterator[Violation]:
     directories up to the config file, not only its own top-level package,
     unless `private-import-test-globs` is set and does not match it.
     """
-    is_test = _is_test_file(path)
+    is_test = is_test_file(path)
     test_first_party = _test_first_party(path) if is_test else None
     if is_test and test_first_party is None:
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     importer = _dotted_module(path)
     importer_top = importer.split(".", 1)[0]
-    is_first_party = test_first_party or (lambda top: top == importer_top)
-    for node in _walk_tree(tree):
+    is_first_party: Callable[[str], bool] = test_first_party or (
+        lambda top: top == importer_top
+    )
+    for node in walk_tree(tree):
+        if not isinstance(node, ast.Import | ast.ImportFrom):
+            continue
         for dotted in _import_candidates(node, is_first_party):
             owner = _private_owner(dotted, is_first_party)
             if owner is not None and not _is_inside(importer, owner):
@@ -82,7 +86,7 @@ def _dotted_module(path: Path) -> str:
     stem.
     """
     resolved = path.resolve()
-    packages = []
+    packages: list[Path] = []
     directory = resolved.parent
     while (directory / "__init__.py").exists():
         packages.append(directory)
@@ -92,7 +96,7 @@ def _dotted_module(path: Path) -> str:
     parts = list(resolved.relative_to(packages[-1].parent).parts)
     parts[-1] = parts[-1].removesuffix(".py")
     if parts[-1] == "__init__":
-        parts.pop()
+        _ = parts.pop()
     return ".".join(parts)
 
 
@@ -124,9 +128,9 @@ def _test_first_party(path: Path) -> Callable[[str], bool] | None:
     up to the filesystem root without one, directly or under `src`.
     """
     config = find_config_file(path)
-    table = _repostyle_table(config)
+    table = repostyle_table(config)
     is_scoped = isinstance(table.get(_TEST_GLOBS_KEY), list)
-    if is_scoped and not _matches_config_glob(path, config, table, _TEST_GLOBS_KEY):
+    if is_scoped and not matches_config_glob(path, config, table, _TEST_GLOBS_KEY):
         return None
     directory = path.resolve().parent
     stop = config.resolve().parent if config else Path(directory.anchor)
@@ -178,5 +182,5 @@ def _violation(node: ast.stmt, dotted: str, owner: str) -> Violation:
         node.col_offset + 1,
         RS_PRIVATE_IMPORT,
         f"import of '{dotted}' reaches into '{owner}' internals; import from "
-        f"that package's public surface instead of its '_'-private members",
+        + "that package's public surface instead of its '_'-private members",
     )

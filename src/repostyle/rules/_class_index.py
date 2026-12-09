@@ -17,10 +17,10 @@ from pathlib import Path
 
 from repostyle._ast_helpers import parse_annotation_string
 from repostyle._shared import (
-    _is_test_file,
-    _parse_python,
-    _relative_to_pyproject,
     find_config_file,
+    is_test_file,
+    parse_python,
+    relative_to_pyproject,
 )
 
 # A method definition, sync or async
@@ -48,11 +48,15 @@ class ClassFacts:
 class PackageIndex:
     """The package's resolvable first-party classes and module facts."""
 
-    classes: dict[str, ClassFacts] = field(default_factory=dict)
+    classes: dict[str, ClassFacts] = field(default_factory=dict[str, ClassFacts])
     """Each resolvable class, keyed by its simple name."""
-    sources: list[tuple[Path, ast.Module, str]] = field(default_factory=list)
+    sources: list[tuple[Path, ast.Module, str]] = field(
+        default_factory=list[tuple[Path, ast.Module, str]]
+    )
     """Each non-test module with its tree and config-relative path."""
-    first_party_names: dict[Path, frozenset[str]] = field(default_factory=dict)
+    first_party_names: dict[Path, frozenset[str]] = field(
+        default_factory=dict[Path, frozenset[str]]
+    )
     """Per module, the names it binds to first-party classes or modules."""
 
     def resolve(self, call: ast.Call, path: Path) -> ClassFacts | None:
@@ -76,9 +80,9 @@ def build_index(files: Sequence[tuple[Path, str]]) -> PackageIndex:
     function_names: set[str] = set()
     roots = _first_party_roots(files)
     for path, source in files:
-        tree = _parse_python(path, source)
-        relative = _relative_to_pyproject(path, find_config_file(path))
-        if not isinstance(tree, ast.Module) or _is_test_file(Path(relative)):
+        tree = parse_python(path, source)
+        relative = relative_to_pyproject(path, find_config_file(path))
+        if not isinstance(tree, ast.Module) or is_test_file(Path(relative)):
             continue
         index.sources.append((path, tree, relative))
         index.first_party_names[path] = _first_party_names(tree, roots)

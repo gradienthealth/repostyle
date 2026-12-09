@@ -129,8 +129,7 @@ class TestCheckCommentTagFormat:
     def test_CanonicalTagInConfigFile_NoViolation(
         self, tmp_path: Path, suffix: str, source: str
     ) -> None:
-        target = tmp_path / f"config.{suffix}"
-        target.write_text(source, encoding="utf-8")
+        target = _config_file(tmp_path, suffix, source)
         assert list(check_comment_tag_format(target, source)) == []
 
     @pytest.mark.parametrize(
@@ -144,8 +143,7 @@ class TestCheckCommentTagFormat:
     def test_DeviatingTagInConfigFile_FlagsViolation(
         self, tmp_path: Path, suffix: str, source: str
     ) -> None:
-        target = tmp_path / f"config.{suffix}"
-        target.write_text(source, encoding="utf-8")
+        target = _config_file(tmp_path, suffix, source)
         violations = list(check_comment_tag_format(target, source))
         assert len(violations) == 1
         assert violations[0].rule == RS_COMMENT_TAG_FORMAT
@@ -161,14 +159,13 @@ class TestCheckCommentTagFormat:
     def test_HashInsideStringValue_NoViolation(
         self, tmp_path: Path, suffix: str, source: str
     ) -> None:
-        target = tmp_path / f"config.{suffix}"
-        target.write_text(source, encoding="utf-8")
+        target = _config_file(tmp_path, suffix, source)
         assert list(check_comment_tag_format(target, source)) == []
 
     def test_UnsupportedFile_NoViolation(self, tmp_path: Path) -> None:
         source = "# todo: fix\n"
         target = tmp_path / "notes.txt"
-        target.write_text(source, encoding="utf-8")
+        _ = target.write_text(source, encoding="utf-8")
         assert list(check_comment_tag_format(target, source)) == []
 
     def test_UntokenizableSource_NoCrash(self, tmp_path: Path) -> None:
@@ -176,6 +173,45 @@ class TestCheckCommentTagFormat:
         target = _target(tmp_path, source)
         # the tokenizer error is swallowed upstream, so the file yields nothing
         assert list(check_comment_tag_format(target, source)) == []
+
+    @pytest.mark.parametrize(
+        ("table", "setting"),
+        [
+            ('[tool.repostyle]\ncomment-tags = "TODO"\n', "comment-tags"),
+            ('[tool.repostyle]\ncomment-tags = ["TODO", 42]\n', "comment-tags"),
+            (
+                "[tool.repostyle]\ncomment-ticket-pattern = 123\n",
+                "comment-ticket-pattern",
+            ),
+            (
+                '[tool.repostyle]\ncomment-ticket-pattern = ["PROC-1"]\n',
+                "comment-ticket-pattern",
+            ),
+            (
+                '[tool.repostyle]\ncomment-ticket-pattern = "["\n',
+                "comment-ticket-pattern",
+            ),
+            (
+                '[tool.repostyle]\ncomment-ticket-pattern = "a)b"\n',
+                "comment-ticket-pattern",
+            ),
+        ],
+        ids=[
+            "bare_string_tags",
+            "non_string_tag_entry",
+            "int_ticket_pattern",
+            "list_ticket_pattern",
+            "unclosed_bracket_regex",
+            "unbalanced_paren_regex",
+        ],
+    )
+    def test_MalformedCommentConfig_RaisesValueError(
+        self, tmp_path: Path, table: str, setting: str
+    ) -> None:
+        source = "# TODO(PROC-1): fix the thing\n"
+        target = _target(tmp_path, source, table=table)
+        with pytest.raises(ValueError, match=setting):
+            _ = list(check_comment_tag_format(target, source))
 
 
 class TestCheckTagCommentContinuationIndent:
@@ -240,7 +276,7 @@ class TestCheckTagCommentContinuationIndent:
         self, tmp_path: Path, suffix: str, source: str
     ) -> None:
         target = tmp_path / f"config.{suffix}"
-        target.write_text(source, encoding="utf-8")
+        _ = target.write_text(source, encoding="utf-8")
         violations = list(check_tag_comment_continuation_indent(target, source))
         assert len(violations) == 1
         assert violations[0].rule == RS_TAG_COMMENT_CONTINUATION_INDENT
@@ -248,13 +284,19 @@ class TestCheckTagCommentContinuationIndent:
     def test_UnsupportedFile_NoViolation(self, tmp_path: Path) -> None:
         source = "# TODO(PROC-1): fix\n# flush line\n"
         target = tmp_path / "notes.txt"
-        target.write_text(source, encoding="utf-8")
+        _ = target.write_text(source, encoding="utf-8")
         assert list(check_tag_comment_continuation_indent(target, source)) == []
+
+
+def _config_file(tmp_path: Path, suffix: str, source: str) -> Path:
+    target = tmp_path / f"config.{suffix}"
+    _ = target.write_text(source, encoding="utf-8")
+    return target
 
 
 def _target(tmp_path: Path, source: str, table: str = "") -> Path:
     if table:
-        (tmp_path / "pyproject.toml").write_text(table, encoding="utf-8")
+        _ = (tmp_path / "pyproject.toml").write_text(table, encoding="utf-8")
     target = tmp_path / "m.py"
-    target.write_text(source, encoding="utf-8")
+    _ = target.write_text(source, encoding="utf-8")
     return target

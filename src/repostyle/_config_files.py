@@ -12,6 +12,8 @@ from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
 
+from repostyle._config_values import is_str_mapping
+
 
 def find_config_file(start: Path) -> Path | None:
     """Walks up from `start` to the nearest repostyle config file.
@@ -46,7 +48,7 @@ _CONFIG_FILE_NAMES = ("repostyle.toml", "pyproject.toml")
 
 
 @lru_cache(maxsize=128)
-def _repostyle_table(pyproject: Path | None) -> dict[str, object]:
+def repostyle_table(pyproject: Path | None) -> Mapping[str, object]:
     """Reads the repostyle settings from a config file, if any.
 
     A `repostyle.toml` holds them at its top level; a `pyproject.toml` holds
@@ -67,5 +69,8 @@ def config_table(config: Path | None) -> Mapping[str, object] | None:
         return None
     if config.name == "repostyle.toml":
         return data
-    table = data.get("tool", {}).get("repostyle")
-    return table if isinstance(table, dict) else None
+    tool = data.get("tool")
+    if not is_str_mapping(tool):
+        return None
+    table = tool.get("repostyle")
+    return table if is_str_mapping(table) else None

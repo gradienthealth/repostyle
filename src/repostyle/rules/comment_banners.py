@@ -66,9 +66,9 @@ def check_banner_comment(path: Path, source: str) -> Iterator[Violation]:
             comment.column + 1,
             RS_BANNER_COMMENT,
             "banner comment; delete the divider and express the grouping with "
-            "structure -- split the file, gather the section into a class "
-            "(test functions into a test class), or open the run with a "
-            "sentence comment",
+            + "structure -- split the file, gather the section into a class "
+            + "(test functions into a test class), or open the run with a "
+            + "sentence comment",
         )
 
 

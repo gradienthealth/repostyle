@@ -59,7 +59,7 @@ def java_block_spans(source: str) -> Iterator[tuple[int, int]]:
         if token.text not in _STATEMENT_ENDS:
             continue
         if token.text == "}" and len(starts) > 1:
-            starts.pop()
+            _ = starts.pop()
             if _is_continued(tokens, index):
                 continue
         yield (starts[-1] or token.line, token.line)

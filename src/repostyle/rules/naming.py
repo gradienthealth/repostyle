@@ -11,12 +11,13 @@ from collections.abc import Iterator, Mapping
 from functools import lru_cache
 from pathlib import Path
 
+from repostyle._ast_helpers import is_type_alias, is_type_param
 from repostyle._shared import (
-    _parse_python,
-    _repostyle_table,
-    _string_list,
-    _walk_tree,
     find_config_file,
+    parse_python,
+    repostyle_table,
+    string_list,
+    walk_tree,
 )
 from repostyle.rules._violation import (
     RS_ACRONYM_CASING,
@@ -94,18 +95,6 @@ _PROSE_TERM_OWNED_ACRONYMS: frozenset[str] = frozenset({"GCP"})
 
 _TYPE_FACTORY_NAMES = frozenset({"TypeVar", "NewType", "ParamSpec", "TypeVarTuple"})
 
-_PEP695_TYPE_ALIAS = getattr(ast, "TypeAlias", ())
-
-_PEP695_TYPE_PARAMS = tuple(
-    node
-    for node in (
-        getattr(ast, "TypeVar", None),
-        getattr(ast, "ParamSpec", None),
-        getattr(ast, "TypeVarTuple", None),
-    )
-    if node is not None
-)
-
 
 def check_acronym_casing(path: Path, source: str) -> Iterator[Violation]:
     """Flags CapWords identifiers where a known acronym is not all uppercase.
@@ -117,11 +106,11 @@ def check_acronym_casing(path: Path, source: str) -> Iterator[Violation]:
     `acronyms-extra` and drops one via `acronyms-exclude` in
     `[tool.repostyle]`.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     acronyms = _effective_acronyms(find_config_file(path))
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         for name, lineno, col_offset in _acronym_named_targets(node):
             yield from _acronym_violations(name, lineno, col_offset, acronyms)
 
@@ -141,11 +130,9 @@ def effective_prose_acronyms(pyproject: Path | None) -> Mapping[str, str]:
     included. RS001 shares the same config keys but keeps the full set, since a
     CapWords identifier is unambiguously code where prose is not.
     """
-    table = _repostyle_table(pyproject)
-    extra = _string_list(table, "acronyms-extra")
-    exclude = frozenset(
-        word.upper() for word in _string_list(table, "acronyms-exclude")
-    )
+    table = repostyle_table(pyproject)
+    extra = string_list(table, "acronyms-extra")
+    exclude = frozenset(word.upper() for word in string_list(table, "acronyms-exclude"))
     canonical_casing: dict[str, str] = {}
     for word in _ACRONYMS:
         key = word.upper()
@@ -171,9 +158,9 @@ def _acronym_named_targets(node: ast.AST) -> Iterator[tuple[str, int, int]]:
     """
     if isinstance(node, ast.ClassDef):
         yield (node.name, node.lineno, node.col_offset)
-    elif isinstance(node, _PEP695_TYPE_ALIAS):
+    elif is_type_alias(node):
         yield (node.name.id, node.lineno, node.col_offset)
-    elif isinstance(node, _PEP695_TYPE_PARAMS):
+    elif is_type_param(node):
         yield (node.name, node.lineno, node.col_offset)
     elif isinstance(node, ast.Assign):
         yield from _typevar_factory_targets(node)
@@ -216,11 +203,9 @@ def _effective_acronyms(pyproject: Path | None) -> frozenset[str]:
     its own shipped set. Entries are matched uppercased, so their case in
     config does not matter.
     """
-    table = _repostyle_table(pyproject)
-    extra = _string_list(table, "acronyms-extra")
-    exclude = frozenset(
-        word.upper() for word in _string_list(table, "acronyms-exclude")
-    )
+    table = repostyle_table(pyproject)
+    extra = string_list(table, "acronyms-extra")
+    exclude = frozenset(word.upper() for word in string_list(table, "acronyms-exclude"))
     if not extra and not exclude:
         return _ACRONYM_SET
     return frozenset(

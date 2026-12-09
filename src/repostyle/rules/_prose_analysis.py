@@ -8,11 +8,11 @@ from collections.abc import Iterator, Sequence
 from functools import lru_cache
 
 from repostyle._shared import (
-    _LIST_ITEM_PATTERN,
-    _blank_prose_spans,
-    _comment_text,
-    _has_sentence_boundary,
-    _walk_tree,
+    LIST_ITEM_PATTERN,
+    blank_prose_spans,
+    comment_text,
+    has_sentence_boundary,
+    walk_tree,
 )
 from repostyle.rules._docstring_source import (
     InternalBACKTICK_SPAN_PATTERN,
@@ -35,16 +35,18 @@ from repostyle.rules._violation import (
 )
 
 
-def internal_comment_prose_unit(block: list[tuple[int, int, str]]) -> InternalProseUnit:
+def internal_comment_prose_unit(
+    block: Sequence[tuple[int, int, str]],
+) -> InternalProseUnit:
     """Joins a comment block's lines into one prose unit to scan."""
-    text = " ".join((_comment_text(string) for _, _, string in block))
+    text = " ".join((comment_text(string) for _, _, string in block))
     lineno, column, _ = block[0]
     linenos = tuple((line for line, _, _ in block))
     return InternalProseUnit("body", lineno, column + 1, text, linenos)
 
 
 def internal_comment_symbol_location(
-    source_lines: list[str], block: list[tuple[int, int, str]], name: str
+    source_lines: list[str], block: Sequence[tuple[int, int, str]], name: str
 ) -> tuple[int, int]:
     """Finds the first bare `name` in a comment block.
 
@@ -59,7 +61,7 @@ def internal_comment_symbol_location(
 
 def internal_dataclass_classes(tree: ast.Module) -> Iterator[ast.ClassDef]:
     """Yields every `@dataclass`-decorated class in `tree`."""
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if isinstance(node, ast.ClassDef) and internal_has_dataclass_decorator(node):
             yield node
 
@@ -117,8 +119,8 @@ def internal_miscased_bullet_items(
     sentence; each item that then opens with a lowercase prose word draws one
     violation at its marker.
     """
-    texts = [_LIST_ITEM_PATTERN.sub("", item.text, count=1) for item in items]
-    if not any(_has_sentence_boundary(_blank_prose_spans(text)) for text in texts):
+    texts = [LIST_ITEM_PATTERN.sub("", item.text, count=1) for item in items]
+    if not any(has_sentence_boundary(blank_prose_spans(text)) for text in texts):
         return
     for item, text in zip(items, texts, strict=True):
         if internal_opens_with_lowercase_prose(text):
@@ -181,7 +183,7 @@ def internal_module_bound_names(tree: ast.Module) -> frozenset[str]:
     plain-English collisions this wide net catches.
     """
     names: set[str] = set()
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
             names.add(node.name)
         elif isinstance(node, ast.arg):
@@ -227,7 +229,7 @@ def _string_literal_symbols(
     identifier rather than reading as English.
     """
     symbols: set[str] = set()
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if (
             isinstance(node, ast.Constant)
             and isinstance(node.value, str)

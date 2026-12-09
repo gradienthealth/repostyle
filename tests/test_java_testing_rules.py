@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,7 @@ from repostyle.rules import (
     RS_NO_MOCK_PATCH,
     RS_SLEEPY_TEST,
     RS_TEST_NAMING,
+    Violation,
     check_java_conditional_test_logic,
     check_java_no_mock_library,
     check_java_sleepy_test,
@@ -106,7 +108,7 @@ class TestJavaSleepyTest:
         assert list(check_java_sleepy_test(_TEST_PATH, source)) == []
 
 
-def _rules(violations: object) -> list[str]:
+def _rules(violations: Iterable[Violation]) -> list[str]:
     return [violation.rule for violation in violations]
 
 

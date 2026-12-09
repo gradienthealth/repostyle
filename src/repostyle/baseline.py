@@ -22,6 +22,7 @@ from collections.abc import Set as AbstractSet
 from pathlib import Path
 from typing import Final, NamedTuple
 
+from repostyle._config_values import is_object_list, is_str_mapping
 from repostyle.rules import Violation
 
 DEFAULT_BASELINE_NAME: Final = ".repostyle-baseline.json"
@@ -57,11 +58,11 @@ def load(path: Path) -> Baseline | None:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return None
-    if not isinstance(data, dict) or data.get("schema") != _SCHEMA:
+    if not is_str_mapping(data) or data.get("schema") != _SCHEMA:
         return None
     rules = data.get("rules")
     counts = data.get("counts")
-    if not isinstance(rules, list) or not isinstance(counts, dict):
+    if not is_object_list(rules) or not is_str_mapping(counts):
         return None
     return Baseline(
         rules=frozenset(str(rule) for rule in rules),
@@ -72,7 +73,7 @@ def load(path: Path) -> Baseline | None:
                 if isinstance(count, int) and count > 0
             }
             for file, per_rule in counts.items()
-            if isinstance(per_rule, dict)
+            if is_str_mapping(per_rule)
         },
     )
 
@@ -88,7 +89,7 @@ def save(path: Path, baseline: Baseline) -> None:
             if baseline.counts[file]
         },
     }
-    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    _ = path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
 def build(

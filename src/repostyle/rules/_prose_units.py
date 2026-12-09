@@ -7,8 +7,8 @@ import re
 from typing import NamedTuple
 
 from repostyle._shared import (
-    _LIST_ITEM_PATTERN,
-    _VERBATIM_LINE_PATTERN,
+    LIST_ITEM_PATTERN,
+    VERBATIM_LINE_PATTERN,
 )
 from repostyle.rules._prose_sources import (
     InternalDocLine,
@@ -58,7 +58,7 @@ class InternalDocstringSegmenter:
             return
         if self._section == "code":
             return
-        if _LIST_ITEM_PATTERN.match(line.text):
+        if LIST_ITEM_PATTERN.match(line.text):
             self.close()
             self._open = [line]
             self._open_kind = "bullet"
@@ -127,7 +127,7 @@ class InternalDocstringSegmenter:
             return True
         if self._in_fence:
             return True
-        if text.startswith((">>>", "... ")) or _VERBATIM_LINE_PATTERN.match(text):
+        if text.startswith((">>>", "... ")) or VERBATIM_LINE_PATTERN.match(text):
             self.close()
             return True
         if line.relative_indent == 0 and text in InternalSECTION_HEADERS:

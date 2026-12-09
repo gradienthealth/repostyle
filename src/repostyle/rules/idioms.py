@@ -18,7 +18,7 @@ import ast
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from repostyle._shared import _parse_python, _walk_tree
+from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import (
     RS_DELETED_PARAMETER,
     RS_RANGE_LEN_REINDEX,
@@ -33,10 +33,10 @@ def check_deleted_parameter(path: Path, source: str) -> Iterator[Violation]:
     unused parameter. Only `del` statements ahead of any other statement, after
     an optional docstring, are checked; a later `del` usually frees memory.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             yield from _deleted_parameter_violations(node)
 
@@ -61,9 +61,9 @@ def _deleted_parameter_violations(
                     target.col_offset + 1,
                     RS_DELETED_PARAMETER,
                     f"parameter '{target.id}' is unused and discarded with a "
-                    "leading `del`; remove it, or rename it with a leading "
-                    "underscore when a caller fixes the signature (ruff ARG "
-                    "exempts leading-underscore names)",
+                    + "leading `del`; remove it, or rename it with a leading "
+                    + "underscore when a caller fixes the signature (ruff ARG "
+                    + "exempts leading-underscore names)",
                 )
             else:
                 is_pure_param_delete = False
@@ -124,10 +124,10 @@ def check_range_len_reindex(path: Path, source: str) -> Iterator[Violation]:
     weaker `enumerate` form this rule deliberately does not suggest. Both `for`
     and `async for` are covered.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if isinstance(node, ast.For | ast.AsyncFor):
             yield from _reindex_violation(node)
 
@@ -149,7 +149,7 @@ def _reindex_violation(node: ast.For | ast.AsyncFor) -> Iterator[Violation]:
             node.col_offset + 1,
             RS_RANGE_LEN_REINDEX,
             f"loops over `range(len({rendered}))` only to index `{rendered}`; "
-            f"iterate `{rendered}` directly",
+            + f"iterate `{rendered}` directly",
         )
 
 

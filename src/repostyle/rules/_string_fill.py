@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._shared import _join_source_lines, _parse_python
+from repostyle._shared import EMPTY_LINES, join_source_lines, parse_python
 from repostyle.rules._display_width import internal_display_width
 from repostyle.rules._reflow import DOC_FILL_COLUMNS
 from repostyle.rules._violation import RS_STRING_FILL, Violation
@@ -34,7 +34,7 @@ def check_string_fill(path: Path, source: str) -> Iterator[Violation]:
     """
     if path.suffix != ".py":
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     for run in _prose_runs(tree, source.splitlines()):
@@ -44,7 +44,7 @@ def check_string_fill(path: Path, source: str) -> Iterator[Violation]:
 
 
 def fix_string_fill(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Rewraps each prose string run `check_string_fill` reports.
 
@@ -59,7 +59,7 @@ def fix_string_fill(
     """
     if path.suffix != ".py":
         return source
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return source
     source_lines = source.splitlines()
@@ -80,7 +80,7 @@ def fix_string_fill(
         return source
     for start, stop, rendered in sorted(replacements, reverse=True):
         source_lines[start - 1 : stop] = rendered
-    return _join_source_lines(source, source_lines)
+    return join_source_lines(source, source_lines)
 
 
 _Replacement = tuple[int, int, list[str]]
@@ -166,7 +166,7 @@ def _placeholder_count(run: _Run) -> int:
 
 _PIECE_PATTERN = re.compile(
     r"(?P<indent>[ \t]*)(?P<prefix>[fF]?)(?P<quote>[\"'])"
-    r"(?P<body>(?:[^\\\"'\n]|\\.|(?!(?P=quote))[\"'])*)(?P=quote)"
+    + r"(?P<body>(?:[^\\\"'\n]|\\.|(?!(?P=quote))[\"'])*)(?P=quote)"
 )
 
 

@@ -22,7 +22,10 @@ class ForwardingAnalysis:
 
     index: PackageIndex
     """The package's class index, which resolves each constructor call."""
-    _forwarded: dict[str, _Forwarded] = field(default_factory=dict)
+    _forwarded: dict[str, _Forwarded] = field(init=False)
+
+    def __post_init__(self) -> None:
+        self._forwarded = {}
 
     def chain_depth(self, name: str, param: str, seen: frozenset[str]) -> int:
         """Counts the constructors a forwarded parameter passes through.
@@ -124,12 +127,15 @@ def _self_attribute_uses(
     writes: dict[str, int] = {}
     for method in methods(facts.node):
         for node in ast.walk(method):
-            if (attribute := _self_attribute(node)) is None:
+            if (
+                not isinstance(node, ast.Attribute)
+                or (attribute := _self_attribute(node)) is None
+            ):
                 continue
-            if not isinstance(node.ctx, ast.Load):  # type: ignore[attr-defined]
+            if not isinstance(node.ctx, ast.Load):
                 writes[attribute] = writes.get(attribute, 0) + 1
                 continue
-            use = _classify(node, parents, index, facts.path)  # type: ignore[arg-type]
+            use = _classify(node, parents, index, facts.path)
             reads.setdefault(attribute, []).append(
                 use if isinstance(use, _Forward) else None
             )

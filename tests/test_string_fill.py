@@ -9,28 +9,28 @@ _PY = Path("src/x.py")
 
 _UNDERWRAPPED = (
     "raise ValueError(\n"
-    '    "Every selected project needs a reviewed policy folder before "\n'
-    '    "it can be requested with other projects."\n'
-    ")\n"
+    + '    "Every selected project needs a reviewed policy folder before "\n'
+    + '    "it can be requested with other projects."\n'
+    + ")\n"
 )
 _FILLED = (
     "raise ValueError(\n"
-    '    "Every selected project needs a reviewed policy folder before it can be "\n'
-    '    "requested with other projects."\n'
-    ")\n"
+    + '    "Every selected project needs a reviewed policy folder before it can be "\n'
+    + '    "requested with other projects."\n'
+    + ")\n"
 )
 _OVERFLOWING = (
     "message = (\n"
-    '    "The author resolves an ack by quote-replying the comment on GitHub, or "\n'
-    '    "with the Acknowledge button under it in the Slack thread, which is slower."\n'
-    ")\n"
+    + '    "The author resolves an ack by quote-replying the comment on GitHub, or "\n'
+    + '    "with the Acknowledge button under it in the Slack thread, which is slower."\n'
+    + ")\n"
 )
 _PLACEHOLDERS = (
     "message = (\n"
-    '    f"except catches {listed} together; each says a value was not the "\n'
-    '    f"shape the code assumed, so raise a named error where {where} is "\n'
-    '    f"decided and narrow this handler to {{it}}."\n'
-    ")\n"
+    + '    f"except catches {listed} together; each says a value was not the "\n'
+    + '    f"shape the code assumed, so raise a named error where {where} is "\n'
+    + '    f"decided and narrow this handler to {{it}}."\n'
+    + ")\n"
 )
 
 
@@ -94,9 +94,9 @@ class TestFixStringFill:
         [
             'message = (\n    "Hello there. "\n    "Short and done. "\n) + "x"\n',
             "message = (\n"
-            '    "aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa x "\n'
-            '    "\\N{EM DASH} is the dash we want here."\n'
-            ")\n",
+            + '    "aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa x "\n'
+            + '    "\\N{EM DASH} is the dash we want here."\n'
+            + ")\n",
             'message = (\n    "Use {braces} in "\n    f"{listed} here."\n)\n',
             'message = (\n    f"Value {\'}\'} is "\n    f"here."\n)\n',
             'message = (\n    "Hello world. "\n    ""\n)\n',
@@ -117,9 +117,9 @@ class TestFixStringFill:
     def test_TrailingCode_StaysOnLastLine(self) -> None:
         source = (
             "call(\n"
-            '    "Every selected project needs a reviewed policy folder before "\n'
-            '    "it can be requested with other projects.", stacklevel=2\n'
-            ")\n"
+            + '    "Every selected project needs a reviewed policy folder before "\n'
+            + '    "it can be requested with other projects.", stacklevel=2\n'
+            + ")\n"
         )
         assert fix_string_fill(_PY, source).splitlines()[2] == (
             '    "requested with other projects.", stacklevel=2'

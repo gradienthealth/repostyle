@@ -8,10 +8,10 @@ from functools import lru_cache
 from typing import NamedTuple
 
 from repostyle._shared import (
-    _comment_text,
-    _is_directive_comment,
-    _is_prose_comment,
-    _walk_tree,
+    comment_text,
+    is_directive_comment,
+    is_prose_comment,
+    walk_tree,
 )
 from repostyle.rules._violation import (
     RS_SUMMARY_COMMENT_AS_DOCSTRING,
@@ -69,10 +69,10 @@ def internal_module_summary_comment(
     for line in sorted(comments):
         if first_code is not None and line >= first_code:
             return
-        text = _comment_text(comments[line][1])
-        if _is_directive_comment(text):
+        text = comment_text(comments[line][1])
+        if is_directive_comment(text):
             continue
-        if _is_prose_comment(text):
+        if is_prose_comment(text):
             yield Violation(
                 line,
                 comments[line][0] + 1,
@@ -86,7 +86,7 @@ def internal_summary_comment_owners(
     tree: ast.Module,
 ) -> Iterator[ast.AsyncFunctionDef | ast.ClassDef | ast.FunctionDef]:
     """Yields every class and function definition in `tree`."""
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if isinstance(node, ast.AsyncFunctionDef | ast.ClassDef | ast.FunctionDef):
             yield node
 
@@ -162,7 +162,7 @@ def internal_walk_docstring_owners(
     """Returns each node in `tree` able to carry a docstring, in walk order."""
     return tuple(
         node
-        for node in _walk_tree(tree)
+        for node in walk_tree(tree)
         if isinstance(
             node, ast.AsyncFunctionDef | ast.ClassDef | ast.FunctionDef | ast.Module
         )

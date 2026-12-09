@@ -12,7 +12,7 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import _parse_python, _walk_tree
+from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import RS_FIELD_NAME_DIGEST, Violation
 
 _HMAC_DIGESTS = frozenset({"hmac.new", "hmac.digest"})
@@ -39,10 +39,10 @@ def check_field_name_digest(path: Path, source: str) -> Iterator[Violation]:
     from another function. A pydantic `model_dump` is left alone, since its
     keys are usually the wire format the digest is meant to cover.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    nodes = _walk_tree(tree)
+    nodes = walk_tree(tree)
     imports = _imports(nodes)
     for scope in nodes:
         if isinstance(scope, _SCOPES):
@@ -88,8 +88,8 @@ def _scope_violations(scope: ast.AST, imports: _Imports) -> Iterator[Violation]:
                     node.col_offset + 1,
                     RS_FIELD_NAME_DIGEST,
                     f"digest covers the attribute names in `{source}`, so "
-                    "renaming a field changes it; hash an ordered list of "
-                    "the values instead",
+                    + "renaming a field changes it; hash an ordered list of "
+                    + "the values instead",
                 )
 
 

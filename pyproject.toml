@@ -19,7 +19,11 @@ Homepage = "https://github.com/gradienthealth/repostyle"
 Repository = "https://github.com/gradienthealth/repostyle"
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = [
+    "mypy==2.4.1",
+    "pyright==1.1.414",
+    "pytest==9.2.0",
+]
 # The house third-party lint gates, version-pinned so every consuming repo gets
 # the same versions through one `repostyle[gates]` dependency rather than
 # tracking each tool itself. A consumer installs this extra alongside
@@ -46,7 +50,11 @@ repostyle = "repostyle.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-repostyle = ["rules/catalog.toml", "rules/imperative-verbs.toml"]
+repostyle = [
+    "py.typed",
+    "rules/catalog.toml",
+    "rules/imperative-verbs.toml",
+]
 
 [tool.ruff]
 # Dogfood the shared base this package ships to consuming repos, so the family
@@ -62,6 +70,9 @@ quote-style = "double"
 # cards to stdout/stderr is its whole job, so it is exempt from T20's
 # print-in-production ban (which ruff-base selects for consuming repos).
 "src/repostyle/cli.py" = ["T201"]
+# rules/__init__.py stays under RS066 by star-importing focused `_exports_*.py`
+# modules whose symbols are explicitly re-exported with same-name aliases.
+"src/repostyle/rules/__init__.py" = ["F403"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -69,3 +80,22 @@ testpaths = ["tests"]
 
 [tool.repostyle]
 warnings-as-errors = true
+
+[tool.mypy]
+enable_error_code = ["explicit-override", "exhaustive-match", "redundant-expr"]
+files = ["src", "tests"]
+mypy_path = "src"
+python_version = "3.11"
+strict = true
+
+[tool.pyright]
+extraPaths = ["src"]
+include = ["src", "tests"]
+pythonPlatform = "All"
+pythonVersion = "3.11"
+reportCallInDefaultInitializer = "error"
+reportImplicitOverride = "error"
+reportImplicitStringConcatenation = "error"
+reportImportCycles = "error"
+reportUnusedCallResult = "error"
+typeCheckingMode = "strict"

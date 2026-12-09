@@ -9,40 +9,65 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from fnmatch import fnmatch
 from functools import lru_cache
 from pathlib import Path
-from typing import Final, NamedTuple
+from typing import Final
 
-from repostyle import _ast_helpers, _punctuation
-from repostyle._config_files import (
-    _repostyle_table as _repostyle_table,
-)
+from repostyle._ast_helpers import has_decorator as has_decorator
 from repostyle._config_files import (
     config_table as config_table,
 )
 from repostyle._config_files import (
     find_config_file as find_config_file,
 )
-from repostyle._config_values import string_list as _string_list
+from repostyle._config_files import (
+    repostyle_table as repostyle_table,
+)
+from repostyle._config_values import (
+    is_object_list as is_object_list,
+)
+from repostyle._config_values import (
+    is_object_sequence as is_object_sequence,
+)
+from repostyle._config_values import (
+    is_str_list as is_str_list,
+)
+from repostyle._config_values import (
+    is_str_mapping as is_str_mapping,
+)
+from repostyle._config_values import (
+    is_str_sequence as is_str_sequence,
+)
+from repostyle._config_values import (
+    string_list as string_list,
+)
+from repostyle._punctuation import (
+    strip_trailing_closers as strip_trailing_closers,
+)
+from repostyle._punctuation import (
+    terminal_punctuation_fault as terminal_punctuation_fault,
+)
 from repostyle.languages import (
     PYTHON,
-    comment_text,
     extract_comments,
-    parse_python,
 )
-
-_strip_trailing_closers = _punctuation.strip_trailing_closers
-_terminal_punctuation_fault = _punctuation.terminal_punctuation_fault
-_has_decorator = _ast_helpers.has_decorator
+from repostyle.languages import (
+    comment_text as comment_text,
+)
+from repostyle.languages import (
+    parse_python as _parse_python_source,
+)
 
 TEST_CLASS_PATTERN: Final = re.compile(r"^Test([A-Z_]|$)")
 
-_DIRECTIVE_COMMENT_PATTERN = re.compile(
+EMPTY_LINES: Final[frozenset[int]] = frozenset()
+
+DIRECTIVE_COMMENT_PATTERN: Final = re.compile(
     r"^[ \t]*(!|type:|style:|noqa\b|nosec\b|pragma\b|pylint:|mypy:|pyright:"
-    r"|ruff:|isort:|fmt:|codespell:|noinspection\b|CHECKSTYLE:|@formatter:"
-    r"|spotless:|NOPMD\b|NOSONAR\b)",
+    + r"|ruff:|isort:|fmt:|codespell:|noinspection\b|CHECKSTYLE:|@formatter:"
+    + r"|spotless:|NOPMD\b|NOSONAR\b)",
 )
 
 _CODING_DECLARATION_PATTERN = re.compile(r"coding[:=]\s*[-\w.]+")
@@ -55,189 +80,72 @@ _SENTENCE_ABBREVIATIONS = frozenset(
     {"etc.", "vs.", "cf.", "al.", "Dr.", "Mr.", "Mrs.", "Ms.", "St.", "Inc.", "Ltd."}
 )
 
-_LIST_ITEM_PATTERN = re.compile(r"^(?:[-*+]|\d+[.)]) ")
+LIST_ITEM_PATTERN: Final = re.compile(r"^(?:[-*+]|\d+[.)]) ")
 
-_VERBATIM_LINE_PATTERN = re.compile(r"^\||^[-+=][-+=|\s]*$")
+VERBATIM_LINE_PATTERN: Final = re.compile(r"^\||^[-+=][-+=|\s]*$")
 
 
-def _bool_config(table: dict[str, object], key: str) -> bool:
+def bool_config(table: Mapping[str, object], key: str) -> bool:
     """Reads a boolean flag from a repostyle config table under `key`.
 
-    Returns `False` for a missing key or a non-boolean value, so an absent or
-    malformed flag leaves the feature it gates switched off.
+    Returns:
+        The configured boolean, or `False` when `key` is absent or non-boolean.
     """
     value = table.get(key)
     return value if isinstance(value, bool) else False
 
 
-_PositionedComment = tuple[int, int, str]
+PositionedComment = tuple[int, int, str]
 
 
-def _standalone_comment_blocks(
+def standalone_comment_blocks(
     path: Path, source: str
-) -> Iterator[list[_PositionedComment]]:
+) -> Iterator[Sequence[PositionedComment]]:
     """Groups own-line comments into adjacent same-column blocks.
 
     A directive line, a trailing comment, a blank gap, or a column shift closes
     the open block, so each yielded block is one contiguous prose comment a
     reader sees as a paragraph.
     """
-    block: list[_PositionedComment] = []
+    block: list[PositionedComment] = []
     previous: tuple[int, int] | None = None
     for comment in extract_comments(path, source):
         lineno, column, string = comment.lineno, comment.column, comment.string
-        if comment.is_trailing or _is_directive_comment(_comment_text(string)):
+        if comment.is_trailing or is_directive_comment(comment_text(string)):
             if block:
-                yield block
+                yield tuple(block)
             block, previous = [], None
             continue
         if previous is not None and previous != (lineno - 1, column):
-            yield block
+            yield tuple(block)
             block = []
         block.append((lineno, column, string))
         previous = (lineno, column)
     if block:
-        yield block
+        yield tuple(block)
 
 
-def _comment_text(comment: str) -> str:
-    """Returns a comment's prose, stripped of its leading marker and space."""
-    return comment_text(comment)
-
-
-def _dir_matches_config_glob(
-    directory: Path, pyproject: Path | None, table: dict[str, object], key: str
+def dir_matches_config_glob(
+    directory: Path, pyproject: Path | None, table: Mapping[str, object], key: str
 ) -> bool:
     """Reports whether a directory's whole subtree is excluded under `key`.
 
     Matches the directory's relative POSIX form with a trailing slash appended,
     so a file-oriented glob like `*venv/*` prunes the `venv` directory itself
-    before its files are walked, not merely each file once read. Returns
-    `False` when `key` configures no globs.
+    before its files are walked, not merely each file once read.
+
+    Returns:
+        `True` when a glob under `key` matches `directory`, or `False` when no
+        globs are configured.
     """
-    globs = _string_list(table, key)
+    globs = string_list(table, key)
     if not globs:
         return False
-    relative = _relative_to_pyproject(directory, pyproject).rstrip("/") + "/"
+    relative = relative_to_pyproject(directory, pyproject).rstrip("/") + "/"
     return any(fnmatch(relative, glob) for glob in globs)
 
 
-def _gitignore_prunes_dir(
-    directory: Path, pyproject: Path | None, rules: _GitignoreRules
-) -> bool:
-    """Reports whether a `.gitignore` pattern prunes a directory's subtree.
-
-    Matches an anchored pattern against the directory's whole repo-relative
-    path and a bare pattern against its own name, so a bare name prunes a
-    directory so named at any depth. The directory is not pruned when a
-    negation re-includes it or a descendant, or when an unanchored negation has
-    switched pruning off for the repo. Returns `False` when no pattern is
-    configured, so an absent or empty `.gitignore` prunes nothing.
-    """
-    if rules.is_disabled or not (rules.anchored or rules.bare):
-        return False
-    relative = _relative_to_pyproject(directory, pyproject)
-    if any(_negation_covers(negated, relative) for negated in rules.negated_prefixes):
-        return False
-    if any(fnmatch(directory.name, pattern) for pattern in rules.bare):
-        return True
-    return any(fnmatch(relative, pattern) for pattern in rules.anchored)
-
-
-def _negation_covers(negated: str, relative: str) -> bool:
-    """Reports whether a negated path re-includes a directory or its subtree.
-
-    A negated path guards the directory it names, an ancestor of it, and any
-    descendant, so a `!keep/me` line stops the enclosing `keep` from being
-    pruned out from under the re-included path.
-    """
-    return (
-        negated == relative
-        or negated.startswith(relative + "/")
-        or relative.startswith(negated + "/")
-    )
-
-
-@lru_cache(maxsize=128)
-def _parse_gitignore(gitignore: Path | None) -> _GitignoreRules:
-    """Parses the directory-pruning patterns from a repo's `.gitignore`.
-
-    Honors a deliberately small subset: a blank line and a `#` comment are
-    skipped; a trailing-slash `foo/` and a bare `foo` both name a directory; a
-    leading-slash `/foo` or an internal-slash `foo/bar` anchors to the repo
-    root, while a bare name matches a directory so named at any depth. Glob
-    matching is `fnmatch`, as the `exclude` globs already use, so a `*` may
-    cross a path separator. A `!` negation is not honored as a re-inclusion: an
-    anchored one only guards its own subtree from pruning, and an unanchored
-    one -- whose any-depth reach cannot be bounded cheaply -- switches
-    gitignore pruning off for the whole repo. Per-directory nested `.gitignore`
-    files are not read. Returns empty rules when the file is absent or
-    unreadable.
-    """
-    try:
-        text = gitignore.read_text(encoding="utf-8") if gitignore else ""
-    except (OSError, UnicodeDecodeError):
-        text = ""
-    buckets: dict[str, list[str]] = {"anchored": [], "bare": [], "negated": []}
-    is_disabled = False
-    for raw in text.splitlines():
-        classified = _classify_gitignore_line(raw.rstrip())
-        if classified is None:
-            continue
-        kind, body = classified
-        if kind == "disable":
-            is_disabled = True
-        else:
-            buckets[kind].append(body)
-    return _GitignoreRules(
-        tuple(buckets["anchored"]),
-        tuple(buckets["bare"]),
-        tuple(buckets["negated"]),
-        is_disabled,
-    )
-
-
-def _classify_gitignore_line(line: str) -> tuple[str, str] | None:
-    """Sorts a `.gitignore` line into a pruning-pattern kind and its body.
-
-    Returns `None` for a blank line or a `#` comment. Otherwise returns the
-    kind paired with the normalized directory body: `anchored` for a
-    root-anchored or internal-slash pattern, `bare` for an any-depth name,
-    `negated` for an anchored `!` re-inclusion whose subtree must be spared a
-    prune, or `disable` for an unanchored `!` that switches pruning off.
-    """
-    if not line or line.startswith("#"):
-        return None
-    negation = line.startswith("!")
-    body = line[1:] if negation else line
-    body = body.removeprefix("\\")
-    body = body.strip("/")
-    if not body:
-        return None
-    anchored = line.lstrip("!").startswith("/") or "/" in body
-    if negation:
-        return ("negated", body) if anchored else ("disable", body)
-    return ("anchored" if anchored else "bare", body)
-
-
-class _GitignoreRules(NamedTuple):
-    """The `.gitignore` directory-pruning patterns repostyle honors."""
-
-    anchored: tuple[str, ...]
-    """Patterns matched against a directory's whole repo-relative path."""
-    bare: tuple[str, ...]
-    """Patterns matched against a directory's own name at any depth."""
-    negated_prefixes: tuple[str, ...]
-    """Anchored paths a `!` line re-includes, each guarding its subtree."""
-    is_disabled: bool
-    """Whether an unanchored `!` line switched off pruning for the whole repo.
-
-    An unanchored negation reaches any depth and cannot be reasoned about
-    cheaply, so pruning stops rather than risk pruning a re-included directory.
-    """
-
-
-def _has_sentence_boundary(text: str) -> bool:
+def has_sentence_boundary(text: str) -> bool:
     """Reports whether `text` runs more than one sentence.
 
     A terminal mark followed by whitespace and a capital opens a second
@@ -255,21 +163,21 @@ def _has_sentence_boundary(text: str) -> bool:
     return False
 
 
-def _is_prose_comment(text: str) -> bool:
+def is_prose_comment(text: str) -> bool:
     """Reports whether a comment's text reads as a documenting sentence.
 
     Prose is capitalised and at least three words. A tool directive, a shebang,
     a coding line, and a commented-out statement are all excluded, so the check
     fires only on a sentence a docstring should carry.
     """
-    if _is_directive_comment(text):
+    if is_directive_comment(text):
         return False
     if not text[:1].isupper() or len(text.split()) < 3:
         return False
-    return not _is_code_fragment(text)
+    return not is_code_fragment(text)
 
 
-def _is_code_fragment(text: str) -> bool:
+def is_code_fragment(text: str) -> bool:
     """Reports whether a comment's text parses as commented-out Python.
 
     A fragment that parses to anything other than a bare name, attribute,
@@ -291,20 +199,20 @@ def _is_code_fragment(text: str) -> bool:
     )
 
 
-def _is_directive_comment(text: str) -> bool:
+def is_directive_comment(text: str) -> bool:
     """Reports whether a comment's text is a tool directive or coding line."""
     return bool(
-        _DIRECTIVE_COMMENT_PATTERN.match(text)
+        DIRECTIVE_COMMENT_PATTERN.match(text)
         or _CODING_DECLARATION_PATTERN.search(text)
     )
 
 
-def _is_test_file(path: Path) -> bool:
+def is_test_file(path: Path) -> bool:
     """Reports whether a path is a Python test module."""
     return PYTHON.is_test_file(path)
 
 
-def _join_source_lines(source: str, lines: list[str]) -> str:
+def join_source_lines(source: str, lines: Sequence[str]) -> str:
     """Rejoins edited `lines`, keeping the line endings of `source`.
 
     The source's newline style and its final-newline presence are carried over,
@@ -316,50 +224,53 @@ def _join_source_lines(source: str, lines: list[str]) -> str:
     return rejoined + newline if source.endswith("\n") else rejoined
 
 
-def _matches_config_glob(
-    path: Path, pyproject: Path | None, table: dict[str, object], key: str
+def matches_config_glob(
+    path: Path, pyproject: Path | None, table: Mapping[str, object], key: str
 ) -> bool:
     """Reports whether `path` matches any glob configured under `key`.
 
     Matches `path`, resolved to its POSIX form relative to `pyproject`, against
-    each glob configured under `key`. Returns `False` when `key` configures no
-    globs, so an absent key never excludes anything.
+    each glob configured under `key`.
+
+    Returns:
+        `True` when a glob under `key` matches `path`, or `False` when no globs
+        are configured.
     """
-    globs = _string_list(table, key)
+    globs = string_list(table, key)
     if not globs:
         return False
-    relative = _relative_to_pyproject(path, pyproject)
+    relative = relative_to_pyproject(path, pyproject)
     return any(fnmatch(relative, glob) for glob in globs)
 
 
-def _parse_python(path: Path, source: str) -> ast.AST | None:
+def parse_python(path: Path, source: str) -> ast.Module | None:
     """Returns the parsed module of a Python `source`, `None` otherwise."""
     if path.suffix != ".py":
         return None
-    return parse_python(source)
+    return _parse_python_source(source)
 
 
-def _relative_to_pyproject(path: Path, pyproject: Path | None) -> str:
+def relative_to_pyproject(path: Path, pyproject: Path | None) -> str:
     """Returns `path` as a POSIX path relative to the pyproject's directory.
 
     Falls back to the path as written when there is no pyproject or `path` lies
     outside its directory, so the result is always a usable relative string.
     """
     if pyproject is None:
-        return _posix(path)
+        return posix(path)
     try:
-        return _posix(path.resolve().relative_to(pyproject.parent))
+        return posix(path.resolve().relative_to(pyproject.parent))
     except ValueError:
-        return _posix(path)
+        return posix(path)
 
 
-def _posix(path: Path) -> str:
+def posix(path: Path) -> str:
     return str(path).replace("\\", "/")
 
 
 _TEMPORAL_MARKER_PATTERN = re.compile(
     r"\b(previously|used to|formerly|originally|as discussed|we decided"
-    r"|for now|changed to|switched to)\b",
+    + r"|for now|changed to|switched to)\b",
     re.IGNORECASE,
 )
 
@@ -380,7 +291,7 @@ _HYPHEN_DASH_PATTERNS = (
 )
 
 
-def _nonstandard_dashes_in_prose(text: str) -> Iterator[tuple[int, str, str]]:
+def nonstandard_dashes_in_prose(text: str) -> Iterator[tuple[int, str, str]]:
     """Yields each nonstandard sentence dash in a run of prose text.
 
     Reports a `(offset, found, replacement)` triple for every em dash, spaced
@@ -397,7 +308,7 @@ def _nonstandard_dashes_in_prose(text: str) -> Iterator[tuple[int, str, str]]:
     changes length, so a caller rewriting in place applies the triples in
     reverse offset order. Shared by RS054's docstring and comment checks.
     """
-    masked = _blank_prose_spans(text)
+    masked = blank_prose_spans(text)
     matches = [
         (match.start(), match.group())
         for pattern in _UNAMBIGUOUS_DASH_PATTERNS
@@ -413,7 +324,7 @@ def _nonstandard_dashes_in_prose(text: str) -> Iterator[tuple[int, str, str]]:
         yield offset, found, STANDARD_SENTENCE_DASH
 
 
-def _blank_prose_spans(text: str) -> str:
+def blank_prose_spans(text: str) -> str:
     """Replaces each backtick span and URI in `text` with equal-length spaces.
 
     Keeping the run's length preserves every other character's offset, so a
@@ -425,7 +336,7 @@ def _blank_prose_spans(text: str) -> str:
     return _PROSE_URI.sub(lambda match: " " * len(match.group()), without_spans)
 
 
-def _temporal_markers(text: str) -> list[str]:
+def temporal_markers(text: str) -> tuple[str, ...]:
     """Lists the distinct RS045 markers a prose unit narrates with.
 
     Backtick spans are masked first, so a marker quoted as a referenced token
@@ -439,11 +350,11 @@ def _temporal_markers(text: str) -> list[str]:
         marker = match.group(1).lower()
         if marker not in seen:
             seen.append(marker)
-    return seen
+    return tuple(seen)
 
 
 @lru_cache(maxsize=128)
-def _walk_tree(tree: ast.AST) -> tuple[ast.AST, ...]:
+def walk_tree(tree: ast.AST) -> tuple[ast.AST, ...]:
     """Returns every node under `tree`, in `ast.walk` order.
 
     Callers share one tuple, so they read the nodes and never rewrite a tree.

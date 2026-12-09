@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import Final
 
 from repostyle._shared import (
-    _join_source_lines,
-    _parse_python,
+    EMPTY_LINES,
+    join_source_lines,
+    parse_python,
 )
 from repostyle.rules._docstring_edits import (
     InternalSECTION_ALIASES,
@@ -40,7 +41,7 @@ from repostyle.rules._violation import (
 
 def check_no_attributes_block(path: Path, source: str) -> Iterator[Violation]:
     """Docstrings must not use a Google `Attributes:` block."""
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     for node in internal_walk_docstring_owners(tree):
@@ -75,7 +76,7 @@ def check_invalid_docstring_section(path: Path, source: str) -> Iterator[Violati
     prose -- a list introduction, a fragment -- and is left alone, as is any
     line inside a fenced block.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     for node in internal_walk_docstring_owners(tree):
@@ -111,7 +112,7 @@ def check_docstring_section_order(path: Path, source: str) -> Iterator[Violation
     follow it -- a `Raises:` above the `Returns:` -- is flagged at its own
     header. `Note:` and `Attributes:` hold no fixed slot and never fire.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     for node in internal_walk_docstring_owners(tree):
@@ -160,7 +161,7 @@ def check_docstring_section_alias(path: Path, source: str) -> Iterator[Violation
     in place. `Notes:` and `Examples:` are not aliases: singular versus plural
     there is the author's semantic choice.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     for node in internal_walk_docstring_owners(tree):
@@ -179,7 +180,7 @@ def check_docstring_section_alias(path: Path, source: str) -> Iterator[Violation
 
 
 def fix_docstring_section_alias(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Rewrites each alias section header to its canonical form, RS058's fix.
 
@@ -191,7 +192,7 @@ def fix_docstring_section_alias(
         The source with each alias header rewritten, unchanged when nothing
         rewrites.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return source
     source_lines = source.splitlines()
@@ -212,7 +213,7 @@ def fix_docstring_section_alias(
                     line[:offset] + canonical + line[offset + len(found) :]
                 )
                 changed = True
-    return _join_source_lines(source, source_lines) if changed else source
+    return join_source_lines(source, source_lines) if changed else source
 
 
 def check_duplicate_docstring_section(path: Path, source: str) -> Iterator[Violation]:
@@ -224,7 +225,7 @@ def check_duplicate_docstring_section(path: Path, source: str) -> Iterator[Viola
     duplicate is flagged at its own header; the fix is to merge its entries
     into the first.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     for node in internal_walk_docstring_owners(tree):

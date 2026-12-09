@@ -42,7 +42,7 @@ class TestCheckPrivateImport:
     def test_FileOutsideAnyPackage_NoViolation(self, tmp_path: Path) -> None:
         source = "from myapp.core._engine import run\n"
         target = tmp_path / "script.py"
-        target.write_text(source, encoding="utf-8")
+        _ = target.write_text(source, encoding="utf-8")
         assert list(check_private_import(target, source)) == []
 
     @pytest.mark.parametrize(
@@ -92,7 +92,7 @@ class TestCheckPrivateImportInTests:
         self, tmp_path: Path, package: str, source: str
     ) -> None:
         _write_config(tmp_path, None)
-        _write(tmp_path, package, "")
+        _ = _write(tmp_path, package, "")
         target = _write(tmp_path, "tests/unit/test_service.py", source)
         violations = list(check_private_import(target, source))
         assert len(violations) == 1
@@ -100,7 +100,7 @@ class TestCheckPrivateImportInTests:
         assert violations[0].line == 1
 
     def test_TestWithoutConfigFile_FlagsViolation(self, tmp_path: Path) -> None:
-        _write(tmp_path, "src/myapp/core/engine.py", "")
+        _ = _write(tmp_path, "src/myapp/core/engine.py", "")
         source = "from myapp.core._engine import run\n"
         target = _write(tmp_path, "tests/test_service.py", source)
         violations = list(check_private_import(target, source))
@@ -113,7 +113,7 @@ class TestCheckPrivateImportInTests:
         self, tmp_path: Path, globs: str
     ) -> None:
         _write_config(tmp_path, globs)
-        _write(tmp_path, "src/myapp/core/engine.py", "")
+        _ = _write(tmp_path, "src/myapp/core/engine.py", "")
         source = "from myapp.core._engine import run\n"
         target = _write(tmp_path, "tests/unit/test_service.py", source)
         violations = list(check_private_import(target, source))
@@ -138,12 +138,12 @@ class TestCheckPrivateImportInTests:
         self, tmp_path: Path, globs: str | None, source: str
     ) -> None:
         _write_config(tmp_path, globs)
-        _write(tmp_path, "src/myapp/core/engine.py", "")
+        _ = _write(tmp_path, "src/myapp/core/engine.py", "")
         target = _write(tmp_path, "tests/integration/test_service.py", source)
         assert list(check_private_import(target, source)) == []
 
     def test_TestImportingPackageAboveConfig_NoViolation(self, tmp_path: Path) -> None:
-        _write(tmp_path, "myapp/core/engine.py", "")
+        _ = _write(tmp_path, "myapp/core/engine.py", "")
         service = tmp_path / "services" / "foo"
         _write_config(service, None)
         source = "from myapp.core._engine import run\n"
@@ -153,8 +153,8 @@ class TestCheckPrivateImportInTests:
     def test_TestImportingOwnPackageSupport_NoViolation(self, tmp_path: Path) -> None:
         _write_config(tmp_path, None)
         (tmp_path / "tests").mkdir()
-        (tmp_path / "tests" / "__init__.py").write_text("", encoding="utf-8")
-        (tmp_path / "tests" / "_support.py").write_text("", encoding="utf-8")
+        _ = (tmp_path / "tests" / "__init__.py").write_text("", encoding="utf-8")
+        _ = (tmp_path / "tests" / "_support.py").write_text("", encoding="utf-8")
         source = "from tests._support import build\n"
         target = _write(tmp_path, "tests/test_service.py", source)
         assert list(check_private_import(target, source)) == []
@@ -175,7 +175,7 @@ def _write(tmp_path: Path, relative: str, source: str) -> Path:
         for part in parts[root:-1]:
             package = package / part
             (package / "__init__.py").touch()
-    target.write_text(source, encoding="utf-8")
+    _ = target.write_text(source, encoding="utf-8")
     return target
 
 
@@ -183,6 +183,6 @@ def _write_config(tmp_path: Path, globs: str | None) -> None:
     """Writes a `pyproject.toml` that sets the RS048 test globs if given."""
     setting = "" if globs is None else f"private-import-test-globs = {globs}\n"
     tmp_path.mkdir(parents=True, exist_ok=True)
-    (tmp_path / "pyproject.toml").write_text(
+    _ = (tmp_path / "pyproject.toml").write_text(
         f"[tool.repostyle]\n{setting}", encoding="utf-8"
     )

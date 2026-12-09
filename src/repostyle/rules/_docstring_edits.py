@@ -11,10 +11,11 @@ from pathlib import Path
 from typing import Final
 
 from repostyle._shared import (
-    _LIST_ITEM_PATTERN,
-    _join_source_lines,
-    _parse_python,
-    _terminal_punctuation_fault,
+    EMPTY_LINES,
+    LIST_ITEM_PATTERN,
+    join_source_lines,
+    parse_python,
+    terminal_punctuation_fault,
 )
 from repostyle.languages import comment_marker
 from repostyle.rules._docstring_source import (
@@ -57,7 +58,11 @@ def internal_blank_outside_docstring(
     to the docstring while keeping every following offset valid.
     """
     start = constant.col_offset if lineno == constant.lineno else 0
-    end = constant.end_col_offset if lineno == constant.end_lineno else len(line)
+    end = (
+        constant.end_col_offset
+        if lineno == constant.end_lineno and constant.end_col_offset is not None
+        else len(line)
+    )
     return " " * start + line[start:end] + " " * (len(line) - end)
 
 
@@ -89,7 +94,7 @@ InternalSECTION_ALIASES: dict[str, str] = {
 
 
 def fix_docstring_terminal_punctuation(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Appends a period to each unterminated docstring prose unit, RS030's fix.
 
@@ -102,7 +107,7 @@ def fix_docstring_terminal_punctuation(
         The source with a period appended to each flagged unit, unchanged when
         nothing appends.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return source
     source_lines = source.splitlines()
@@ -114,13 +119,13 @@ def fix_docstring_terminal_punctuation(
         for unit in internal_docstring_prose_units(constant):
             if unit.kind == "bullet" or unit.lineno in skip_lines:
                 continue
-            if _terminal_punctuation_fault(unit.text, is_prose=True) != "missing":
+            if terminal_punctuation_fault(unit.text, is_prose=True) != "missing":
                 continue
             line = source_lines[unit.lineno - 1]
             index = internal_terminal_insert_index(line, unit.lineno, constant)
             source_lines[unit.lineno - 1] = f"{line[:index]}.{line[index:]}"
             changed = True
-    return _join_source_lines(source, source_lines) if changed else source
+    return join_source_lines(source, source_lines) if changed else source
 
 
 def internal_backticks_a_code_symbol(units: Sequence[InternalProseUnit]) -> bool:
@@ -157,7 +162,7 @@ DOUBLE_BACKTICK_PATTERN: Final = re.compile("(?<!`)``(?!`)")
 
 
 def internal_comment_bullet_lists(
-    block: list[tuple[int, int, str]],
+    block: Sequence[tuple[int, int, str]],
 ) -> tuple[tuple[InternalBulletItem, ...], ...]:
     """Groups a comment block's bullet lines into the lists RS053 judges.
 
@@ -172,7 +177,7 @@ def internal_comment_bullet_lists(
     list_indent = -1
     for lineno, column, string in block:
         indent, text = _comment_body(string)
-        is_bullet = _LIST_ITEM_PATTERN.match(text) is not None
+        is_bullet = LIST_ITEM_PATTERN.match(text) is not None
         if internal_is_bullet_continuation(
             is_bullet=is_bullet,
             open_item=open_item,
