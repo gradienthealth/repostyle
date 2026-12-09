@@ -66,8 +66,11 @@ def _check_function(
     evidence = _function_evidence(function, path, record_index)
     if not evidence:
         return
+    exempt: set[int] = set()
     for node in _iter_own_body(function.body):
-        if not isinstance(node, ast.Tuple):
+        for child in _iterable_children(node):
+            exempt.add(id(child))
+        if not isinstance(node, ast.Tuple) or id(node) in exempt:
             continue
         violation = _tuple_violation(node, evidence)
         if violation is not None:
@@ -122,6 +125,26 @@ def _iter_own_body(statements: Sequence[ast.stmt]) -> Iterator[ast.AST]:
         pending.extend(reversed(list(ast.iter_child_nodes(node))))
 
 
+def _iterable_children(node: ast.AST) -> Iterator[ast.AST]:
+    """Yields direct child expressions consumed as iterables, not values."""
+    if isinstance(node, ast.Assign) and any(
+        isinstance(target, ast.Tuple | ast.List) for target in node.targets
+    ):
+        yield node.value
+    elif (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "join"
+    ):
+        yield from node.args
+        for keyword in node.keywords:
+            yield keyword.value
+    elif isinstance(node, ast.For | ast.AsyncFor | ast.comprehension):
+        yield node.iter
+    elif isinstance(node, ast.Starred):
+        yield node.value
+
+
 def _local_evidence(
     node: ast.AST,
     unique: frozenset[str],
@@ -150,32 +173,23 @@ def _local_evidence(
 
 
 def _narrowed_names(statements: Sequence[ast.stmt]) -> frozenset[str]:
-    """Collects names in `isinstance`, `type`, or `match` subjects."""
+    """Collects bare names in `isinstance`, `type`, or `match` subjects."""
     names: set[str] = set()
     pending: list[ast.AST] = list(statements)
     while pending:
         node = pending.pop()
-        if isinstance(node, ast.Match):
-            names.update(_expr_names(node.subject))
+        if isinstance(node, ast.Match) and isinstance(node.subject, ast.Name):
+            names.add(node.subject.id)
         elif (
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Name)
             and node.func.id in _NARROWING_CALLS
             and node.args
+            and isinstance(node.args[0], ast.Name)
         ):
-            names.update(_expr_names(node.args[0]))
+            names.add(node.args[0].id)
         pending.extend(ast.iter_child_nodes(node))
     return frozenset(names)
-
-
-def _expr_names(expr: ast.expr) -> Iterator[str]:
-    """Yields every bare `Name` identifier appearing inside `expr`."""
-    pending: list[ast.AST] = [expr]
-    while pending:
-        node = pending.pop()
-        if isinstance(node, ast.Name):
-            yield node.id
-        pending.extend(ast.iter_child_nodes(node))
 
 
 def _tuple_violation(

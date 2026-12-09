@@ -346,3 +346,141 @@ class TestRecordConservativeGuards:
         )
 
         assert list(check_record_unpacked_to_tuple(files)) == []
+
+    @pytest.mark.parametrize(
+        ("body", "expected_line"),
+        [
+            pytest.param(
+                "    assert isinstance(item.first, str)\n"
+                "    return (item.first, item.second)\n",
+                10,
+                id="isinstance-on-attribute-does-not-silence",
+            ),
+            pytest.param(
+                "    if type(item.first) is str:\n"
+                "        return (item.first, item.second)\n"
+                "    return None\n",
+                10,
+                id="type-on-attribute-does-not-silence",
+            ),
+            pytest.param(
+                "    match item.first:\n"
+                "        case 'a':\n"
+                "            return (item.first, item.second)\n"
+                "    return None\n",
+                11,
+                id="match-on-attribute-does-not-silence",
+            ),
+        ],
+    )
+    def test_TypeCheckOnReceiverAttribute_StillFlagsRecord(
+        self, write_package: _WritePackage, body: str, expected_line: int
+    ) -> None:
+        files = write_package(
+            {
+                "models.py": (
+                    "from dataclasses import dataclass\n\n"
+                    "@dataclass(frozen=True)\n"
+                    "class Record:\n"
+                    "    first: str\n"
+                    "    second: str\n\n"
+                    "def unpack(item: Record):\n"
+                    f"{body}"
+                ),
+            }
+        )
+
+        findings = list(check_record_unpacked_to_tuple(files))
+
+        assert [(p.name, v.rule, v.line) for p, v in findings] == [
+            ("models.py", RS_RECORD_UNPACKED_TO_TUPLE, expected_line)
+        ]
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            pytest.param(
+                "    a, b = item.first, item.second\n    return a + b\n",
+                id="tuple-unpack-assignment",
+            ),
+            pytest.param(
+                "    [a, b] = (item.first, item.second)\n    return a + b\n",
+                id="list-unpack-assignment",
+            ),
+            pytest.param(
+                "    return '-'.join((item.first, item.second))\n",
+                id="join-call-argument",
+            ),
+            pytest.param(
+                "    out = []\n"
+                "    for part in (item.first, item.second):\n"
+                "        out.append(part)\n"
+                "    return out\n",
+                id="for-loop-iterable",
+            ),
+            pytest.param(
+                "    return [*(item.first, item.second)]\n",
+                id="starred-tuple-unpack",
+            ),
+        ],
+    )
+    def test_TupleUsedAsIterable_IsNotFlagged(
+        self, write_package: _WritePackage, body: str
+    ) -> None:
+        files = write_package(
+            {
+                "models.py": (
+                    "from dataclasses import dataclass\n\n"
+                    "@dataclass(frozen=True)\n"
+                    "class Record:\n"
+                    "    first: str\n"
+                    "    second: str\n\n"
+                    "def use(item: Record):\n"
+                    f"{body}"
+                ),
+            }
+        )
+
+        assert list(check_record_unpacked_to_tuple(files)) == []
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            pytest.param("    return (item.first, item.second)\n", id="return-value"),
+            pytest.param(
+                "    return other == (item.first, item.second)\n", id="comparison"
+            ),
+            pytest.param("    return {(item.first, item.second): 1}\n", id="dict-key"),
+            pytest.param("    return {(item.first, item.second)}\n", id="set-member"),
+            pytest.param(
+                "    pair = (item.first, item.second)\n    return pair\n",
+                id="single-name-assignment",
+            ),
+            pytest.param(
+                "    return consume((item.first, item.second))\n",
+                id="non-join-call-argument",
+            ),
+        ],
+    )
+    def test_TupleUsedAsValue_StillFlagsRecord(
+        self, write_package: _WritePackage, body: str
+    ) -> None:
+        files = write_package(
+            {
+                "models.py": (
+                    "from dataclasses import dataclass\n\n"
+                    "@dataclass(frozen=True)\n"
+                    "class Record:\n"
+                    "    first: str\n"
+                    "    second: str\n\n"
+                    "def use(item: Record, other):\n"
+                    f"{body}"
+                ),
+            }
+        )
+
+        findings = list(check_record_unpacked_to_tuple(files))
+
+        assert [(p.name, v.rule, v.line) for p, v in findings] == [
+            ("models.py", RS_RECORD_UNPACKED_TO_TUPLE, 9)
+        ]
