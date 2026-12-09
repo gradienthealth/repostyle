@@ -275,7 +275,7 @@ def resolve_enabled_rules(config: Mapping[str, object] | None) -> frozenset[str]
     select_set = _rule_id_set(config, "select")
     ignore_set = _rule_id_set(config, "ignore")
     _check_known_rule_ids(select_set | ignore_set, known)
-    selected = select_set if select_set else known
+    selected = select_set or known
     return selected - ignore_set
 
 

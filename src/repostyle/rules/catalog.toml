@@ -655,3 +655,11 @@ rationale = "Ruff `ARG` and pylint `W0613` count `del param` as a use, so a lead
 examples = [{ bad = "def _is_unclaimed(path: Path) -> bool:\n    del path\n    return False", good = "def _is_unclaimed(_path: Path) -> bool:\n    return False", note = "Drop the parameter altogether when no caller requires it; keep the leading underscore only when an external contract fixes the signature." }]
 signals = []
 reference = []
+
+[RS084]
+name = "protocol-outside-ports"
+summary = "Declare an application `Protocol` in a port module."
+rationale = "A use case that declares the interface it depends on hides that dependency from readers of the ports, and the next use case needing the same interface tends to declare it again. The rule reports a class based on `Protocol` (bare, subscripted, or qualified through `typing` or `typing_extensions`) in a non-test module under an `application` directory that RS006's port scope does not cover: the `application/ports/` fragment by default, or `port-path-globs` when set. Infrastructure modules are not checked, since a narrow `Protocol` over a third-party client is fine there."
+examples = [{ bad = "# application/use_cases/ingest.py\nclass Clock(Protocol):\n    def now(self) -> datetime: ...", good = "# application/ports/clock.py\nclass Clock(Protocol):\n    def now(self) -> datetime: ...", note = "Import the port from the use case." }]
+signals = []
+reference = []

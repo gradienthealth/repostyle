@@ -1,4 +1,9 @@
-"""Port-purity rule: a port file may not name a concrete implementation."""
+"""Port rules: ports hold only contracts, and contracts live in ports.
+
+RS006 keeps implementation names out of port modules. RS084 keeps the other
+direction: an application module outside the ports declares no `Protocol`, so
+every contract the application depends on is found in one place.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +14,7 @@ from pathlib import Path
 
 from repostyle._shared import (
     find_config_file,
+    is_test_file,
     matches_config_glob,
     parse_python,
     posix,
@@ -16,7 +22,11 @@ from repostyle._shared import (
     string_list,
     walk_tree,
 )
-from repostyle.rules._violation import RS_PORT_NO_IMPLEMENTATION, Violation
+from repostyle.rules._violation import (
+    RS_PORT_NO_IMPLEMENTATION,
+    RS_PROTOCOL_OUTSIDE_PORTS,
+    Violation,
+)
 
 _PORT_IMPLEMENTATION_TOKENS: tuple[str, ...] = (
     "bigquery",
@@ -32,7 +42,9 @@ _PORT_TOKEN_PATTERNS: tuple[_TokenPattern, ...] = tuple(
     for token in _PORT_IMPLEMENTATION_TOKENS
 )
 
+_APPLICATION_SEGMENT = "application"
 _PORT_PATH_FRAGMENT = "application/ports/"
+_PROTOCOL_MODULES: frozenset[str] = frozenset({"typing", "typing_extensions"})
 _PORT_PATH_GLOBS_KEY = "port-path-globs"
 
 
@@ -61,6 +73,40 @@ def check_port_no_implementation(path: Path, source: str) -> Iterator[Violation]
                 )
 
 
+def check_protocol_outside_ports(path: Path, source: str) -> Iterator[Violation]:
+    """Flags a `Protocol` declared in an application module outside the ports.
+
+    Reports a class whose bases include `Protocol`, `Protocol[...]`, or
+    `typing.Protocol` (also from `typing_extensions`) in a non-test Python
+    module under an `application` directory that RS006's port scope does not
+    cover. A use case that declares the interface it depends on hides that
+    dependency from readers of the ports, and the next use case needing the
+    same interface tends to declare it again. Infrastructure modules are not
+    checked, since a narrow `Protocol` over a third-party client is fine there.
+    """
+    if (
+        path.suffix != ".py"
+        or is_test_file(path)
+        or _APPLICATION_SEGMENT not in path.parts[:-1]
+        or _is_in_port_scope(path)
+    ):
+        return
+    tree = parse_python(path, source)
+    if tree is None:
+        return
+    for node in walk_tree(tree):
+        if isinstance(node, ast.ClassDef) and any(
+            _is_protocol_base(base) for base in node.bases
+        ):
+            yield Violation(
+                node.lineno,
+                node.col_offset + 1,
+                RS_PROTOCOL_OUTSIDE_PORTS,
+                f"move Protocol '{node.name}' into a port module; "
+                + "application code outside the ports declares no contracts",
+            )
+
+
 def _is_in_port_scope(path: Path) -> bool:
     """Reports whether `path` falls in RS006's port scope.
 
@@ -73,3 +119,16 @@ def _is_in_port_scope(path: Path) -> bool:
     if string_list(table, _PORT_PATH_GLOBS_KEY):
         return matches_config_glob(path, pyproject, table, _PORT_PATH_GLOBS_KEY)
     return _PORT_PATH_FRAGMENT in posix(path)
+
+
+def _is_protocol_base(base: ast.expr) -> bool:
+    """Reports whether a class base names `Protocol`, bare or subscripted."""
+    target = base.value if isinstance(base, ast.Subscript) else base
+    if isinstance(target, ast.Name):
+        return target.id == "Protocol"
+    return (
+        isinstance(target, ast.Attribute)
+        and target.attr == "Protocol"
+        and isinstance(target.value, ast.Name)
+        and target.value.id in _PROTOCOL_MODULES
+    )

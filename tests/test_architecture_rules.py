@@ -9,11 +9,13 @@ from repostyle.rules import (
     RS_DURATION_AS_TIMEDELTA,
     RS_NO_PHI_SAFE_EXC_INFO,
     RS_PORT_NO_IMPLEMENTATION,
+    RS_PROTOCOL_OUTSIDE_PORTS,
     check_doc_fill,
     check_doc_summary_overflow,
     check_duration_as_timedelta,
     check_no_phi_safe_with_exc_info,
     check_port_no_implementation,
+    check_protocol_outside_ports,
 )
 
 # PEP 695 type-alias / type-parameter syntax only parses on Python 3.12+, so
@@ -397,6 +399,67 @@ class TestCheckDocSummaryOverflow:
     def test_UnparseablePython_NotChecked(self) -> None:
         source = "def f(:\n" + '"""' + "a" * 90 + '"""\n'
         assert list(check_doc_summary_overflow(Path("src/x.py"), source)) == []
+
+
+class TestCheckProtocolOutsidePorts:
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "from typing import Protocol\n\nclass Clock(Protocol):\n    ...\n",
+            "import typing\n\nclass Clock(typing.Protocol):\n    ...\n",
+            "from typing import Protocol\n\nclass Box[T](Protocol[T]):\n    ...\n",
+            "import typing_extensions\n\n"
+            + "class Clock(typing_extensions.Protocol):\n    ...\n",
+        ],
+        ids=["bare", "qualified", "subscripted", "typing_extensions"],
+    )
+    def test_ProtocolInUseCase_FlagsClassLine(self, source: str) -> None:
+        path = Path("src/example_service/application/use_cases/ingest.py")
+        violations = list(check_protocol_outside_ports(path, source))
+        assert [(v.rule, v.line) for v in violations] == [
+            (RS_PROTOCOL_OUTSIDE_PORTS, 3)
+        ]
+
+    @pytest.mark.parametrize(
+        "relative",
+        [
+            "src/example_service/application/ports/clock.py",
+            "src/example_service/infrastructure/clients/clock.py",
+            "src/example_service/domain/clock.py",
+            "tests/application/test_clock.py",
+            "src/example_service/application.py",
+        ],
+        ids=[
+            "port",
+            "infrastructure",
+            "domain",
+            "test_module",
+            "module_named_application",
+        ],
+    )
+    def test_ProtocolOutsideApplicationNonPorts_NoViolation(
+        self, relative: str
+    ) -> None:
+        source = "from typing import Protocol\n\nclass Clock(Protocol):\n    ...\n"
+        assert list(check_protocol_outside_ports(Path(relative), source)) == []
+
+    def test_NonProtocolBase_NoViolation(self) -> None:
+        source = "class Settings(Mapping[str, str]):\n    ...\n"
+        path = Path("src/example_service/application/use_cases/ingest.py")
+        assert list(check_protocol_outside_ports(path, source)) == []
+
+    def test_ConfiguredGlobs_ReplaceDefaultPortScope(self, tmp_path: Path) -> None:
+        source = "from typing import Protocol\n\nclass Clock(Protocol):\n    ...\n"
+        in_glob = _port_scope_target(
+            tmp_path,
+            '["src/app/application/contracts/*.py"]',
+            "src/app/application/contracts/clock.py",
+        )
+        default_port = tmp_path / "src/app/application/ports/clock.py"
+        assert list(check_protocol_outside_ports(in_glob, source)) == []
+        assert [v.line for v in check_protocol_outside_ports(default_port, source)] == [
+            3
+        ]
 
 
 def _port_scope_target(tmp_path: Path, globs_value: str, relative: str) -> Path:
