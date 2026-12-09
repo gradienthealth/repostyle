@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from pathlib import Path
 
 from repostyle.languages import java_declarations
 from repostyle.rules._doc_value_analysis import internal_describes_param_as_subject
@@ -19,7 +18,7 @@ from repostyle.rules._violation import (
 from repostyle.rules.signatures import MAX_POSITIONAL_ARGS
 
 
-def check_java_duration_constant(path: Path, source: str) -> Iterator[Violation]:
+def check_java_duration_constant(source: str) -> Iterator[Violation]:
     """A Java duration constant is a `Duration`, not a raw number of units.
 
     Flags a `static final` field of a primitive or boxed numeric type whose
@@ -70,7 +69,7 @@ _NUMERIC_TYPES = frozenset(
 )
 
 
-def check_java_too_many_parameters(path: Path, source: str) -> Iterator[Violation]:
+def check_java_too_many_parameters(source: str) -> Iterator[Violation]:
     """Flags a Java method or constructor over the parameter limit.
 
     Java has only positional parameters, so RS027's limit of five applies to
@@ -97,7 +96,7 @@ def check_java_too_many_parameters(path: Path, source: str) -> Iterator[Violatio
         )
 
 
-def check_java_param_described_in_prose(path: Path, source: str) -> Iterator[Violation]:
+def check_java_param_described_in_prose(source: str) -> Iterator[Violation]:
     """Flags a parameter explained in Javadoc prose, not in an `@param` tag.
 
     A method or constructor fires once per parameter that opens a sentence of
@@ -132,7 +131,7 @@ def check_java_param_described_in_prose(path: Path, source: str) -> Iterator[Vio
             )
 
 
-def check_record_component_tags(path: Path, source: str) -> Iterator[Violation]:
+def check_record_component_tags(source: str) -> Iterator[Violation]:
     """A documented Java record gives each component an `@param` tag.
 
     A record component has no declaration of its own to carry a Javadoc

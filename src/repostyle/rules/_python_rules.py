@@ -1,5 +1,6 @@
 """Binds checks for python rules."""
 
+from repostyle.rules._checks import PathRule, RuleTable
 from repostyle.rules._violation import (
     RS_ACRONYM_CASING,
     RS_ARGUMENT_MUTATION,
@@ -93,7 +94,7 @@ from repostyle.rules.signatures import (
     check_too_many_positional_args,
 )
 
-RULES = {
+RULES: RuleTable = {
     RS_ACRONYM_CASING: (check_acronym_casing,),
     RS_PORT_NO_IMPLEMENTATION: (check_port_no_implementation,),
     RS_DURATION_AS_TIMEDELTA: (check_duration_as_timedelta,),
@@ -111,7 +112,10 @@ RULES = {
     RS_IMPERATIVE_DOCSTRING_OPENING: (check_imperative_docstring_opening,),
     RS_TOO_MANY_POSITIONAL_ARGS: (check_too_many_positional_args,),
     RS_EXCEPTION_ALIAS: (check_exception_alias,),
-    RS_FILENAME_CONVENTION: (check_filename_extension, check_filename_casing),
+    RS_FILENAME_CONVENTION: (
+        PathRule(check_filename_extension),
+        PathRule(check_filename_casing),
+    ),
     RS_DEEPLY_NESTED_TYPE: (check_deeply_nested_type,),
     RS_EQ_HASH_PAIRING: (check_eq_hash_pairing,),
     RS_PREDICATE_FUNCTION_NAMING: (check_predicate_function_naming,),

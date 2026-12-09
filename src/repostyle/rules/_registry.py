@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 
 from repostyle.languages import language_for
+from repostyle.rules._checks import RuleTable, invoke_check
 from repostyle.rules._documentation_rules import RULES as DOCUMENTATION_RULES
 from repostyle.rules._python_rules import RULES as PYTHON_RULES
 from repostyle.rules._testing_rules import RULES as TESTING_RULES
@@ -88,12 +89,8 @@ from repostyle.rules.testing_reuse import (
 from repostyle.rules.type_names import check_duplicate_type_name
 from repostyle.rules.visibility import check_should_be_private, check_test_only_name
 
-# The single-file check contract every RULES entry holds: a `(path, source)`
-# pair in, a stream of violations out.
-RuleCheck = Callable[[Path, str], Iterator[Violation]]
-
 # A package rule sees every first-party file at once and yields its findings
-# keyed by path, rather than the single-file `RuleCheck` contract above.
+# keyed by path, rather than the single-file `RuleCheck` contract in `_checks`.
 PackageCheck = Callable[[Sequence[tuple[Path, str]]], Iterator[tuple[Path, Violation]]]
 
 RULES: RuleTable = {
@@ -105,8 +102,6 @@ RULES: RuleTable = {
 # Checks bound to one language, keyed by its `Language.name`. The runner hands
 # each only that language's files, so a check here reads its syntax without a
 # guard of its own; the checks in RULES see every file and guard themselves.
-RuleTable = dict[str, tuple[RuleCheck, ...]]
-
 _LANGUAGE_RULES: dict[str, RuleTable] = {
     "java": JAVA_RULES,
 }
@@ -228,12 +223,12 @@ def run_rule(rule_id: str, path: Path, source: str) -> Iterator[Violation]:
     file.
     """
     for check in RULES.get(rule_id, ()):
-        yield from check(path, source)
+        yield from invoke_check(check, path, source)
     language = language_for(path)
     if language is None:
         return
     for check in _LANGUAGE_RULES.get(language.name, {}).get(rule_id, ()):
-        yield from check(path, source)
+        yield from invoke_check(check, path, source)
 
 
 def run_package_rule(

@@ -81,3 +81,27 @@ Keep local pre-commit hooks that run each tool through that environment. Give sh
 The suite does not export mypy, pyright, or pip-audit. Type checkers need the consuming project's installed dependencies, and pip-audit needs its resolved dependency graph. Run those tools in the consuming repository's environment.
 
 Pydoclint also stays consumer-side when a project wants signature-to-docstring validation; ruff and repostyle enforce the docstring form but do not compare every section with a callable's signature.
+
+## Configure local type checkers
+
+Consuming repositories running mypy or pyright should enable these settings in `pyproject.toml`:
+
+```toml
+[tool.mypy]
+enable_error_code = ["explicit-override", "exhaustive-match", "redundant-expr"]
+
+[tool.pyright]
+reportImplicitOverride = "error"
+reportCallInDefaultInitializer = "error"
+reportUnusedCallResult = "error"
+reportImplicitStringConcatenation = "error"
+reportImportCycles = "error"
+```
+
+- `explicit-override` and `reportImplicitOverride` require `@override` on every overriding method; once it is there, renaming the base method makes the checker report the override that no longer matches.
+- `exhaustive-match` catches a `match` missing a case.
+- `redundant-expr` catches conditions and expressions whose outcome is already fixed.
+- `reportCallInDefaultInitializer` catches default arguments that evaluate a call once at definition time.
+- `reportUnusedCallResult` makes a discarded return value explicit (`_ = call()`) or makes a command return `None`.
+- `reportImplicitStringConcatenation` catches adjacent string literals silently joined by a missing comma.
+- `reportImportCycles` catches circular imports before they break module initialization.

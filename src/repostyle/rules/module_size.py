@@ -96,7 +96,8 @@ def _max_file_lines(path: Path, key: str, default: int) -> int:
         or isinstance(configured, bool)
         or configured <= 0
     ):
-        raise ValueError(f"`{key}` must be a positive integer")
+        message = f"`{key}` must be a positive integer"
+        raise ValueError(message)
     return configured
 
 

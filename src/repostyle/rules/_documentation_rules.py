@@ -1,5 +1,6 @@
 """Binds checks for documentation rules."""
 
+from repostyle.rules._checks import RuleTable
 from repostyle.rules._violation import (
     RS_ACRONYM_CASING_IN_PROSE,
     RS_ARG_DESCRIBED_IN_PROSE,
@@ -87,7 +88,7 @@ from repostyle.rules.docstrings import (
     check_unbackticked_sibling_symbol_in_comments,
 )
 
-RULES = {
+RULES: RuleTable = {
     RS_NO_ATTRIBUTES_BLOCK: (check_no_attributes_block,),
     RS_NO_DOUBLE_BACKTICKS: (
         check_no_double_backticks_in_md,

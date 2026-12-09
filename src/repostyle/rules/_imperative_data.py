@@ -10,9 +10,11 @@ def _load_verbs() -> tuple[str, ...]:
     with resource.open("rb") as vocabulary_file:
         value = tomllib.load(vocabulary_file).get("verbs")
     if not isinstance(value, list) or not all(isinstance(verb, str) for verb in value):
-        raise TypeError("imperative verb vocabulary must contain a string array")
+        message = "imperative verb vocabulary must contain a string array"
+        raise TypeError(message)
     if len(value) != len(set(value)):
-        raise ValueError("imperative verb vocabulary contains duplicates")
+        message = "imperative verb vocabulary contains duplicates"
+        raise ValueError(message)
     return tuple(value)
 
 

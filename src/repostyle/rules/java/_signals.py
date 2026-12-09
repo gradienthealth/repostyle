@@ -21,7 +21,7 @@ from repostyle.rules.complexity import COGNITIVE_COMPLEXITY_LIMIT
 from repostyle.rules.java._complexity import java_cognitive_complexity
 
 
-def check_java_cognitive_complexity(path: Path, source: str) -> Iterator[Violation]:
+def check_java_cognitive_complexity(source: str) -> Iterator[Violation]:
     """Flags a Java method or constructor over RS012's complexity limit.
 
     The score is the method body's cognitive complexity, the measure RS012

@@ -45,7 +45,6 @@ class TestMain:
     def test_DiffModeWithUnknownBase_RefusesTheRun(
         self,
         git_repo: Path,
-        git: Callable[..., None],
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         (git_repo / "pyproject.toml").write_text(
@@ -415,7 +414,7 @@ class TestBaselineOptOut:
         assert not (tmp_path / ".repostyle-baseline.json").exists()
 
     def test_UpdateBaseline_LeavesTheExistingFileUntouched(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+        self, tmp_path: Path
     ) -> None:
         _write_opted_out_project(tmp_path, "false")
         stale = tmp_path / ".repostyle-baseline.json"

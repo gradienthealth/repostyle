@@ -50,13 +50,11 @@ class TestJavaNoMockLibrary:
     )
     def test_MockitoImport_IsFlagged(self, line: str) -> None:
         source = f"{line}\n\nclass WidgetTest {{}}\n"
-        assert _rules(check_java_no_mock_library(_TEST_PATH, source)) == [
-            RS_NO_MOCK_PATCH
-        ]
+        assert _rules(check_java_no_mock_library(source)) == [RS_NO_MOCK_PATCH]
 
     def test_LookalikePackage_IsAccepted(self) -> None:
         source = "import org.mockitoish.Thing;\n\nclass WidgetTest {}\n"
-        assert list(check_java_no_mock_library(_TEST_PATH, source)) == []
+        assert list(check_java_no_mock_library(source)) == []
 
 
 class TestJavaConditionalTestLogic:
