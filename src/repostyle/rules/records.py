@@ -66,11 +66,8 @@ def _check_function(
     evidence = _function_evidence(function, path, record_index)
     if not evidence:
         return
-    exempt: set[int] = set()
     for node in _iter_own_body(function.body):
-        for child in _iterable_children(node):
-            exempt.add(id(child))
-        if not isinstance(node, ast.Tuple) or id(node) in exempt:
+        if not isinstance(node, ast.Tuple):
             continue
         violation = _tuple_violation(node, evidence)
         if violation is not None:
@@ -123,26 +120,6 @@ def _iter_own_body(statements: Sequence[ast.stmt]) -> Iterator[ast.AST]:
             continue
         yield node
         pending.extend(reversed(list(ast.iter_child_nodes(node))))
-
-
-def _iterable_children(node: ast.AST) -> Iterator[ast.AST]:
-    """Yields direct child expressions consumed as iterables, not values."""
-    if isinstance(node, ast.Assign) and any(
-        isinstance(target, ast.Tuple | ast.List) for target in node.targets
-    ):
-        yield node.value
-    elif (
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "join"
-    ):
-        yield from node.args
-        for keyword in node.keywords:
-            yield keyword.value
-    elif isinstance(node, ast.For | ast.AsyncFor | ast.comprehension):
-        yield node.iter
-    elif isinstance(node, ast.Starred):
-        yield node.value
 
 
 def _local_evidence(
@@ -208,7 +185,8 @@ def _tuple_violation(
         node.col_offset + 1,
         RS_RECORD_UNPACKED_TO_TUPLE,
         f"unpacks '{name}' into a tuple matching every field of "
-        f"'{record.name}'; pass or compare '{name}' itself",
+        f"'{record.name}'; pass or compare '{name}' itself, or give "
+        f"'{record.name}' a method for this use",
     )
 
 

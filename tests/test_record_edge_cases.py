@@ -399,53 +399,6 @@ class TestRecordConservativeGuards:
     @pytest.mark.parametrize(
         "body",
         [
-            pytest.param(
-                "    a, b = item.first, item.second\n    return a + b\n",
-                id="tuple-unpack-assignment",
-            ),
-            pytest.param(
-                "    [a, b] = (item.first, item.second)\n    return a + b\n",
-                id="list-unpack-assignment",
-            ),
-            pytest.param(
-                "    return '-'.join((item.first, item.second))\n",
-                id="join-call-argument",
-            ),
-            pytest.param(
-                "    out = []\n"
-                "    for part in (item.first, item.second):\n"
-                "        out.append(part)\n"
-                "    return out\n",
-                id="for-loop-iterable",
-            ),
-            pytest.param(
-                "    return [*(item.first, item.second)]\n",
-                id="starred-tuple-unpack",
-            ),
-        ],
-    )
-    def test_TupleUsedAsIterable_IsNotFlagged(
-        self, write_package: _WritePackage, body: str
-    ) -> None:
-        files = write_package(
-            {
-                "models.py": (
-                    "from dataclasses import dataclass\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class Record:\n"
-                    "    first: str\n"
-                    "    second: str\n\n"
-                    "def use(item: Record):\n"
-                    f"{body}"
-                ),
-            }
-        )
-
-        assert list(check_record_unpacked_to_tuple(files)) == []
-
-    @pytest.mark.parametrize(
-        "body",
-        [
             pytest.param("    return (item.first, item.second)\n", id="return-value"),
             pytest.param(
                 "    return other == (item.first, item.second)\n", id="comparison"
@@ -460,9 +413,29 @@ class TestRecordConservativeGuards:
                 "    return consume((item.first, item.second))\n",
                 id="non-join-call-argument",
             ),
+            pytest.param(
+                "    a, b = item.first, item.second\n    return a + b\n",
+                id="tuple-unpack-assignment",
+            ),
+            pytest.param(
+                "    [a, b] = (item.first, item.second)\n    return a + b\n",
+                id="list-unpack-assignment",
+            ),
+            pytest.param(
+                "    return '-'.join((item.first, item.second))\n",
+                id="join-call-argument",
+            ),
+            pytest.param(
+                "    for part in (item.first, item.second):\n        print(part)\n",
+                id="for-loop-iterable",
+            ),
+            pytest.param(
+                "    return [*(item.first, item.second)]\n",
+                id="starred-tuple-unpack",
+            ),
         ],
     )
-    def test_TupleUsedAsValue_StillFlagsRecord(
+    def test_TupleOfEveryField_FlagsRecordWhereverItIsUsed(
         self, write_package: _WritePackage, body: str
     ) -> None:
         files = write_package(
