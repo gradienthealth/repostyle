@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Callable, Iterator
+from typing import Final
 
 from repostyle.rules._docstring_entries import (
     internal_split_into_clauses,
@@ -48,7 +49,7 @@ def internal_check_function(
         )
 
 
-DOC_VALUE_COMPLEXITY_FLOOR = 5
+DOC_VALUE_COMPLEXITY_FLOOR: Final = 5
 
 InternalRETURNS_SECTION_PATTERN = re.compile(
     "^[ \\t]*(Returns|Yields):\\s*$", re.MULTILINE

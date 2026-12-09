@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 from collections.abc import Iterator, Mapping
+from typing import Final
 
 from repostyle._shared import (
     _walk_tree,
@@ -86,7 +87,7 @@ def _requested_fixtures(
     return requested
 
 
-INERT_PYTEST_FIXTURES = frozenset(
+INERT_PYTEST_FIXTURES: Final = frozenset(
     {
         "capfd",
         "capfdbinary",

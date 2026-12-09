@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Final
 
 from repostyle._shared import _repostyle_table, find_config_file
 from repostyle.languages import JAVA, JavaImport, java_code_tokens, java_imports
@@ -83,7 +84,7 @@ def _chosen_library(path: Path) -> str:
 
 
 # The values `assertion-library` accepts; the runner refuses any other
-ASSERTION_LIBRARIES = frozenset({"truth", "assertj", "junit"})
+ASSERTION_LIBRARIES: Final = frozenset({"truth", "assertj", "junit"})
 
 
 def _foreign_library(imported: JavaImport, chosen: str) -> str | None:

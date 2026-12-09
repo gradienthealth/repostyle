@@ -20,11 +20,11 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from pathlib import Path
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
 from repostyle.rules import Violation
 
-DEFAULT_BASELINE_NAME = ".repostyle-baseline.json"
+DEFAULT_BASELINE_NAME: Final = ".repostyle-baseline.json"
 
 _SCHEMA = 1
 

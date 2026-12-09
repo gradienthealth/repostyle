@@ -6,6 +6,7 @@ import ast
 import re
 from collections.abc import Iterator, Mapping
 from pathlib import Path
+from typing import Final
 
 from repostyle._shared import (
     _blank_prose_spans,
@@ -41,13 +42,13 @@ from repostyle.rules.naming_special import (
     disfavored_gcp_terms_in_prose as disfavored_gcp_terms_in_prose,
 )
 
-CAPWORDS_WORD_PATTERN = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+")
+CAPWORDS_WORD_PATTERN: Final = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+")
 
 _PROSE_ACRONYM_TOKEN = re.compile(
     r"(?<![A-Za-z0-9_.-])[A-Za-z][A-Za-z0-9]*(?![A-Za-z0-9_-])(?!\.[A-Za-z0-9])"
 )
 
-BANNED_ABBREVIATIONS: frozenset[str] = frozenset(
+BANNED_ABBREVIATIONS: Final[frozenset[str]] = frozenset(
     {
         "btn",
         "cfg",

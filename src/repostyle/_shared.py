@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from fnmatch import fnmatch
 from functools import lru_cache
 from pathlib import Path
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
 from repostyle import _ast_helpers, _punctuation
 from repostyle._config_files import (
@@ -37,12 +37,12 @@ _strip_trailing_closers = _punctuation.strip_trailing_closers
 _terminal_punctuation_fault = _punctuation.terminal_punctuation_fault
 _has_decorator = _ast_helpers.has_decorator
 
-TEST_CLASS_PATTERN = re.compile(r"^Test([A-Z_]|$)")
+TEST_CLASS_PATTERN: Final = re.compile(r"^Test([A-Z_]|$)")
 
 _DIRECTIVE_COMMENT_PATTERN = re.compile(
-    r"^[ \t]*(!|type:|style:|noqa|nosec|pragma|pylint:|mypy:|ruff:|isort:|fmt:"
-    r"|codespell:|noinspection\b|CHECKSTYLE:|@formatter:|spotless:|NOPMD\b"
-    r"|NOSONAR\b)",
+    r"^[ \t]*(!|type:|style:|noqa\b|nosec\b|pragma\b|pylint:|mypy:|pyright:"
+    r"|ruff:|isort:|fmt:|codespell:|noinspection\b|CHECKSTYLE:|@formatter:"
+    r"|spotless:|NOPMD\b|NOSONAR\b)",
 )
 
 _CODING_DECLARATION_PATTERN = re.compile(r"coding[:=]\s*[-\w.]+")
@@ -367,7 +367,7 @@ _BACKTICK_SPAN_PATTERN = re.compile(r"`[^`]*`")
 
 _PROSE_URI = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*://\S+")
 
-STANDARD_SENTENCE_DASH = " -- "
+STANDARD_SENTENCE_DASH: Final = " -- "
 
 _UNAMBIGUOUS_DASH_PATTERNS = (
     re.compile(r" ?— ?"),

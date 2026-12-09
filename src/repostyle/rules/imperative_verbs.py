@@ -12,6 +12,7 @@ an ordering conflict.
 from __future__ import annotations
 
 import re
+from typing import Final
 
 from repostyle.rules._imperative_data import (
     _ES_CONJUGATION_SUFFIXES,
@@ -31,9 +32,9 @@ def conjugate(verb: str) -> str:
     return f"{verb}s"
 
 
-IMPERATIVE_VERB_CONJUGATIONS: dict[str, str] = {
+IMPERATIVE_VERB_CONJUGATIONS: Final[dict[str, str]] = {
     verb: conjugate(verb) for verb in IMPERATIVE_VERBS
 }
-IMPERATIVE_OPENING_PATTERN = re.compile(
+IMPERATIVE_OPENING_PATTERN: Final = re.compile(
     r"^(" + "|".join(IMPERATIVE_VERB_CONJUGATIONS) + r")\b"
 )

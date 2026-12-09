@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import tomllib
 from importlib.resources import files
-from typing import Any
+from typing import Any, Final
 
 from repostyle.rules._catalog_types import ABBREVIATION_EXPANSIONS, Example, RuleDoc
 
@@ -73,7 +73,7 @@ def _strings(record: dict[str, Any], field: str, rule_id: str) -> tuple[str, ...
     return tuple(value)
 
 
-RULE_DOCS = _load_catalog()
+RULE_DOCS: Final = _load_catalog()
 
 
 def rule_doc(rule_id: str) -> RuleDoc | None:

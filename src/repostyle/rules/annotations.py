@@ -17,6 +17,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._shared import _parse_python, _walk_tree
+from repostyle.rules._record_imports import count_bindings, module_level_statements
 from repostyle.rules._violation import RS_DEEPLY_NESTED_TYPE, Violation
 
 # Two levels of subscripting (`Iterator[tuple[Path, str]]`, `dict[str,
@@ -37,23 +38,31 @@ _TYPE_ALIAS_MARKER = "TypeAlias"
 # skipped where the running interpreter has no such node.
 _TYPE_ALIAS_NODE = getattr(ast, "TypeAlias", None)
 
+_TYPING_MODULES = frozenset({"typing", "typing_extensions"})
+
 
 def check_deeply_nested_type(path: Path, source: str) -> Iterator[Violation]:
     """Flags a type annotation that nests subscripted generics too deeply.
 
-    Every `ast.Subscript` layer counts one level of depth, and an annotation
-    nesting them past the limit of two -- `list[tuple[int, list[str]]]`,
-    `dict[str, tuple[Callable[..., None], ...]]` -- is reported at its opening
-    node as a warning. The check covers a parameter annotation, a return
-    annotation, a variable annotation, and a `TypeAlias` value, in both its
-    old-style and PEP 695 spellings. The remedy is to name the buried type as a
-    `TypeAlias`, `NamedTuple`, or dataclass and reference the name instead.
+    Every `ast.Subscript` layer counts one level of depth except an outer
+    `Final[...]` qualifier resolved from a single-binding module-level import
+    of `typing`/`typing_extensions`, which marks binding constancy rather than
+    adding a generic layer. An annotation nesting subscripts past the limit of
+    two -- `list[tuple[int, list[str]]]`, `dict[str, tuple[Callable[..., None],
+    ...]]` -- is reported at its opening node as a warning. The check covers a
+    parameter annotation, a return annotation, a variable annotation, and a
+    `TypeAlias` value, in both its old-style and PEP 695 spellings. The remedy
+    is to name the buried type as a `TypeAlias`, `NamedTuple`, or dataclass and
+    reference the name instead.
     """
     tree = _parse_python(path, source)
-    if tree is None:
+    if not isinstance(tree, ast.Module):
         return
+    final_names, typing_modules = _unique_final_imports(tree)
     for annotation in _annotation_roots(tree):
-        depth = _subscript_depth(annotation)
+        depth = _subscript_depth(
+            _unwrap_outer_final(annotation, final_names, typing_modules)
+        )
         if depth > _TYPE_NESTING_LIMIT:
             yield Violation(
                 annotation.lineno,
@@ -114,3 +123,50 @@ def _subscript_depth(node: ast.AST) -> int:
     if isinstance(node, ast.Subscript):
         return deepest_child + 1
     return deepest_child
+
+
+def _unique_final_imports(tree: ast.Module) -> tuple[frozenset[str], frozenset[str]]:
+    """Returns single-binding module `Final` names and `typing` modules."""
+    counts = count_bindings(tree.body)
+    final_names: set[str] = set()
+    typing_modules: set[str] = set()
+    for stmt in module_level_statements(tree):
+        if (
+            isinstance(stmt, ast.ImportFrom)
+            and stmt.level == 0
+            and stmt.module in _TYPING_MODULES
+        ):
+            final_names.update(
+                alias.asname or "Final"
+                for alias in stmt.names
+                if alias.name == "Final" and counts[alias.asname or "Final"] == 1
+            )
+        elif isinstance(stmt, ast.Import):
+            typing_modules.update(
+                alias.asname or alias.name
+                for alias in stmt.names
+                if alias.name in _TYPING_MODULES
+                and counts[alias.asname or alias.name] == 1
+            )
+    return frozenset(final_names), frozenset(typing_modules)
+
+
+def _unwrap_outer_final(
+    annotation: ast.expr,
+    final_names: frozenset[str],
+    typing_modules: frozenset[str],
+) -> ast.expr:
+    """Strips one outer `Final[...]` wrapper from a unique module import."""
+    if not isinstance(annotation, ast.Subscript):
+        return annotation
+    target = annotation.value
+    if isinstance(target, ast.Name) and target.id in final_names:
+        return annotation.slice
+    if (
+        isinstance(target, ast.Attribute)
+        and target.attr == "Final"
+        and isinstance(target.value, ast.Name)
+        and target.value.id in typing_modules
+    ):
+        return annotation.slice
+    return annotation

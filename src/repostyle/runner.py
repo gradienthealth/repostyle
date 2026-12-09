@@ -31,6 +31,7 @@ from repostyle.rules import (
     RS_DOC_FILL,
     RS_DOCSTRING_SECTION_ALIAS,
     RS_DOUBLE_SPACE_AFTER_PERIOD,
+    RS_FINAL_CONSTANT,
     RS_NO_DOUBLE_BACKTICKS,
     RS_NONSTANDARD_DASH,
     RS_STRING_FILL,
@@ -47,6 +48,7 @@ from repostyle.rules import (
     fix_double_backticks,
     fix_double_space_in_comments,
     fix_double_space_in_docstrings,
+    fix_final_constant,
     fix_javadoc_tag_punctuation,
     fix_nonstandard_dash_in_comments,
     fix_nonstandard_dash_in_docstrings,
@@ -64,6 +66,7 @@ from repostyle.suppressions import filter_suppressed, suppressed_lines
 # the source it is handed, so chaining their edits is safe.
 _Fixer = Callable[[Path, str, frozenset[int]], str]
 _FIXERS: tuple[tuple[str, _Fixer], ...] = (
+    (RS_FINAL_CONSTANT, fix_final_constant),
     (RS_NO_DOUBLE_BACKTICKS, fix_double_backticks),
     (RS_DOCSTRING_SECTION_ALIAS, fix_docstring_section_alias),
     (RS_ACRONYM_CASING_IN_PROSE, fix_acronym_casing_in_docstrings),

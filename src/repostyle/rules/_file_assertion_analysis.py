@@ -6,6 +6,7 @@ import ast
 from collections.abc import Mapping
 from functools import cache
 from pathlib import Path
+from typing import Final
 
 from repostyle._shared import (
     _parse_python,
@@ -76,7 +77,9 @@ def _is_literal(node: ast.AST) -> bool:
     return False
 
 
-LITERAL_COLLECTION_BUILTINS = frozenset({"frozenset", "list", "set", "sorted", "tuple"})
+LITERAL_COLLECTION_BUILTINS: Final = frozenset(
+    {"frozenset", "list", "set", "sorted", "tuple"}
+)
 
 
 def internal_module_helpers(tree: ast.AST) -> Mapping[str, InternalTestFunction]:

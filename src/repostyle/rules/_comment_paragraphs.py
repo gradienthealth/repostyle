@@ -7,13 +7,13 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._shared import (
+    _DIRECTIVE_COMMENT_PATTERN,
     _join_source_lines,
     _parse_python,
     _walk_tree,
 )
 from repostyle.languages import (
     COMMENT_SUFFIXES,
-    MARKER_PATTERN,
     comment_text,
     extract_comments,
     extract_folded_runs,
@@ -114,7 +114,7 @@ def _comment_blocks(
         if comment.is_trailing:
             continue
         lineno, column = (comment.lineno, comment.column)
-        if _COMMENT_DIRECTIVE_PATTERN.match(comment.string):
+        if _is_comment_directive(lineno, comment.string):
             if block:
                 yield block
             block = []
@@ -133,10 +133,14 @@ def _comment_blocks(
         yield block
 
 
-_COMMENT_DIRECTIVE_PATTERN = re.compile(
-    f"^(?:{MARKER_PATTERN.pattern})\\s*(!|noqa\\b|nosec\\b|type:|ruff:|pragma\\b|codespell:"
-    "|noinspection\\b|CHECKSTYLE:|@formatter:|spotless:|NOPMD\\b|NOSONAR\\b)"
-)
+def _is_comment_directive(lineno: int, comment: str) -> bool:
+    """Reports whether `comment` on `lineno` is a directive or PEP 263 line."""
+    if lineno <= 2 and _PEP263_CODING_PATTERN.match(comment):
+        return True
+    return _DIRECTIVE_COMMENT_PATTERN.match(comment_text(comment)) is not None
+
+
+_PEP263_CODING_PATTERN = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*[-_.a-zA-Z0-9]+")
 
 
 def internal_comment_double_space_faults(

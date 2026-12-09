@@ -1,8 +1,8 @@
 """Structured metadata rendered by the rule explanation command."""
 
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
-ABBREVIATION_EXPANSIONS: dict[str, str] = {
+ABBREVIATION_EXPANSIONS: Final[dict[str, str]] = {
     "btn": "button",
     "cfg": "configuration",
     "conn": "connection",

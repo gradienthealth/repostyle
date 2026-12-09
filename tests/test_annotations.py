@@ -30,6 +30,37 @@ class TestCheckDeeplyNestedType:
                 "Alias: typing.TypeAlias = dict[str, tuple[int, list[str]]]\n",
                 id="dotted-type-alias-value",
             ),
+            pytest.param(
+                "from typing import Final\n"
+                "DEEP: Final[dict[str, tuple[int, list[str]]]] = {}\n",
+                id="final-wrapping-too-deep-type",
+            ),
+            pytest.param(
+                "import typing\nDEEP: typing.Final[list[tuple[str, list[int]]]] = []\n",
+                id="qualified-final-wrapping-too-deep-type",
+            ),
+            pytest.param(
+                "from typing import Final as F\n"
+                "DEEP: F[dict[str, tuple[int, list[str]]]] = {}\n",
+                id="aliased-final-wrapping-too-deep-type",
+            ),
+            pytest.param(
+                "from typing import Final\n"
+                "def f() -> None:\n"
+                "    class Final:\n        pass\n"
+                "    value: Final[list[list[int]]] = []\n",
+                id="rebound-final-not-unwrapped",
+            ),
+            pytest.param(
+                "from typing import Final as F\n"
+                "def f(F: object) -> None:\n"
+                "    value: F[list[list[int]]] = []\n",
+                id="rebound-final-alias-not-unwrapped",
+            ),
+            pytest.param(
+                "PACKAGE_RULES: Final[dict[str, tuple[int, ...]]] = {}\n",
+                id="unimported-final-not-unwrapped",
+            ),
         ],
     )
     def test_NestedAnnotation_FlagsViolation(self, source: str) -> None:
@@ -42,6 +73,15 @@ class TestCheckDeeplyNestedType:
         violations = list(check_deeply_nested_type(Path("src/x.py"), source))
         assert len(violations) == 1
         assert "4 levels" in violations[0].message
+
+    def test_FinalWrappedTooDeep_ReportsInnerDepthNotIncludingFinal(self) -> None:
+        source = (
+            "from typing import Final\n"
+            "DEEP: Final[dict[str, tuple[int, list[str]]]] = {}\n"
+        )
+        violations = list(check_deeply_nested_type(Path("src/x.py"), source))
+        assert len(violations) == 1
+        assert "3 levels" in violations[0].message
 
     @pytest.mark.skipif(
         sys.version_info < (3, 12),
@@ -68,6 +108,26 @@ class TestCheckDeeplyNestedType:
                 "from typing import TypeAlias\n"
                 "Alias: TypeAlias = dict[str, list[int]]\n",
                 id="two-level-alias",
+            ),
+            pytest.param(
+                "from typing import Final\n"
+                "PACKAGE_RULES: Final[dict[str, tuple[PackageCheck, ...]]] = {}\n",
+                id="final-package-rules-two-levels",
+            ),
+            pytest.param(
+                "import typing\n"
+                "PACKAGE_RULES: typing.Final[dict[str, tuple[int, ...]]] = {}\n",
+                id="qualified-final-two-levels",
+            ),
+            pytest.param(
+                "from typing import Final as F\n"
+                "PACKAGE_RULES: F[dict[str, tuple[int, ...]]] = {}\n",
+                id="aliased-final-two-levels",
+            ),
+            pytest.param(
+                "import typing_extensions as te\n"
+                "PACKAGE_RULES: te.Final[dict[str, tuple[int, ...]]] = {}\n",
+                id="typing-extensions-aliased-final-two-levels",
             ),
         ],
     )

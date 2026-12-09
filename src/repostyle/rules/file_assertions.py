@@ -7,6 +7,7 @@ from collections.abc import Iterator, Mapping
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
 from repostyle._shared import (
     _has_decorator,
@@ -142,7 +143,7 @@ def _exercises_code(names: AbstractSet[str], scope: _ResolvedScope) -> bool:
     )
 
 
-FILE_PARSER_MODULES = frozenset(
+FILE_PARSER_MODULES: Final = frozenset(
     {
         "collections",
         "configparser",
@@ -156,7 +157,7 @@ FILE_PARSER_MODULES = frozenset(
     }
 )
 
-FILE_METADATA_NAMES = frozenset({"access", "lstat", "st_mode", "stat"})
+FILE_METADATA_NAMES: Final = frozenset({"access", "lstat", "st_mode", "stat"})
 
 
 @dataclass(frozen=True)
