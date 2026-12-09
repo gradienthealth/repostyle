@@ -32,6 +32,7 @@ from repostyle.rules._violation import (
     RS_PROTOCOL_OUTSIDE_PORTS,
     RS_RANGE_LEN_REINDEX,
     RS_SOURCE_MODULE_SIZE,
+    RS_STDLIB_TYPE_CHECKING_IMPORT,
     RS_TOO_MANY_POSITIONAL_ARGS,
 )
 from repostyle.rules.annotations import (
@@ -103,6 +104,7 @@ from repostyle.rules.ports import (
 from repostyle.rules.signatures import (
     check_too_many_positional_args,
 )
+from repostyle.rules.type_checking import check_stdlib_type_checking_import
 
 RULES: Final[RuleTable] = {
     RS_ACRONYM_CASING: (check_acronym_casing,),
@@ -137,4 +139,5 @@ RULES: Final[RuleTable] = {
     RS_ARGUMENT_MUTATION: (check_argument_mutation,),
     RS_FINAL_CONSTANT: (check_final_constant,),
     RS_DELETED_PARAMETER: (check_deleted_parameter,),
+    RS_STDLIB_TYPE_CHECKING_IMPORT: (check_stdlib_type_checking_import,),
 }

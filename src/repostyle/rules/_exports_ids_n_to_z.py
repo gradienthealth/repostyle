@@ -46,6 +46,9 @@ from repostyle.rules._violation import RS_SHARED_TEST_HELPER as RS_SHARED_TEST_H
 from repostyle.rules._violation import RS_SHOULD_BE_PRIVATE as RS_SHOULD_BE_PRIVATE
 from repostyle.rules._violation import RS_SLEEPY_TEST as RS_SLEEPY_TEST
 from repostyle.rules._violation import RS_SOURCE_MODULE_SIZE as RS_SOURCE_MODULE_SIZE
+from repostyle.rules._violation import (
+    RS_STDLIB_TYPE_CHECKING_IMPORT as RS_STDLIB_TYPE_CHECKING_IMPORT,
+)
 from repostyle.rules._violation import RS_STRING_FILL as RS_STRING_FILL
 from repostyle.rules._violation import (
     RS_SUMMARY_COMMENT_AS_DOCSTRING as RS_SUMMARY_COMMENT_AS_DOCSTRING,

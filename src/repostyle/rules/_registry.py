@@ -24,7 +24,6 @@ from repostyle.rules._violation import (
     RS_DEEPLY_NESTED_TYPE,
     RS_DELETED_PARAMETER,
     RS_DISFAVORED_GCP_TERM,
-    RS_DOC_FILL,
     RS_DOC_SUMMARY_OVERFLOW,
     RS_DOC_VALUE_SIGNAL,
     RS_DOCSTRING_SECTION_ALIAS,
@@ -48,7 +47,6 @@ from repostyle.rules._violation import (
     RS_INVALID_DOCSTRING_SECTION,
     RS_LOWERCASE_ENTRY_DESCRIPTION,
     RS_MUTABLE_CONTAINER_EXPOSURE,
-    RS_NO_DOUBLE_BACKTICKS,
     RS_NO_NEGATED_BOOLEAN,
     RS_NONSTANDARD_DASH,
     RS_OVER_BROAD_EXCEPT,
@@ -66,6 +64,7 @@ from repostyle.rules._violation import (
     RS_SHARED_TEST_HELPER,
     RS_SHOULD_BE_PRIVATE,
     RS_SOURCE_MODULE_SIZE,
+    RS_STDLIB_TYPE_CHECKING_IMPORT,
     RS_STRING_FILL,
     RS_SUMMARY_COMMENT_AS_DOCSTRING,
     RS_TAG_COMMENT_CONTINUATION_INDENT,
@@ -193,27 +192,9 @@ RULE_SEVERITY: Final[dict[str, Severity]] = {
     RS_MUTABLE_CONTAINER_EXPOSURE: Severity.WARNING,
     RS_FINAL_CONSTANT: Severity.WARNING,
     RS_DELETED_PARAMETER: Severity.WARNING,
+    RS_STDLIB_TYPE_CHECKING_IMPORT: Severity.WARNING,
     RS_PROTOCOL_OUTSIDE_PORTS: Severity.WARNING,
 }
-
-
-# The rules `repostyle --fix` rewrites in place. The single source both the
-# runner's fix path and the `explain` card's fixable line consult, so a card
-# never promises a fix the runner does not perform.
-FIXABLE_RULES: Final[frozenset[str]] = frozenset(
-    {
-        RS_ACRONYM_CASING_IN_PROSE,
-        RS_DISFAVORED_GCP_TERM,
-        RS_DOC_FILL,
-        RS_DOCSTRING_SECTION_ALIAS,
-        RS_DOUBLE_SPACE_AFTER_PERIOD,
-        RS_FINAL_CONSTANT,
-        RS_NO_DOUBLE_BACKTICKS,
-        RS_NONSTANDARD_DASH,
-        RS_STRING_FILL,
-        RS_TERMINAL_PUNCTUATION,
-    }
-)
 
 
 def severity_of(rule_id: str) -> Severity:
