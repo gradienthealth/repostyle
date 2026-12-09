@@ -203,13 +203,15 @@ class TestMutableContainerNegatives:
             pytest.param(
                 {
                     "rebound.py": (
-                        "class Box:\n"
+                        "class Base:\n"
+                        "    pass\n\n"
+                        "Base = type('Wrapped', (), {})\n\n"
+                        "class Sub(Base):\n"
                         "    def items(self) -> list[int]:\n"
-                        "        return []\n\n"
-                        "Box = type('Wrapped', (), {})\n"
+                        "        return []\n"
                     )
                 },
-                id="rebound-class-name-skipped",
+                id="rebound-base-class-skipped",
             ),
         ],
     )
@@ -232,9 +234,24 @@ class TestMutableContainerNegatives:
                 id="parameter-rebound-list",
             ),
             pytest.param(
-                "def helper() -> int:\n    dict = 1\n    return dict\n\n"
-                "def items() -> dict[str, int]:\n    return {}\n",
-                id="local-rebound-dict",
+                "def items() -> dict[str, int]:\n    dict = {}\n    return dict\n",
+                id="own-body-rebound-dict",
+            ),
+            pytest.param(
+                "class Store:\n"
+                "    def set(self) -> None:\n"
+                "        pass\n\n"
+                "    def tags(self) -> set[str]:\n"
+                "        return set()\n",
+                id="enclosing-class-body-rebound-set",
+            ),
+            pytest.param(
+                "from dataclasses import dataclass\n\n"
+                "def outer(list: type) -> None:\n"
+                "    @dataclass(frozen=True)\n"
+                "    class Inner:\n"
+                "        items: list[int]\n",
+                id="enclosing-function-rebound-list-for-nested-frozen",
             ),
             pytest.param(
                 "class set:\n    pass\n\ndef tags() -> set:\n    return set()\n",

@@ -300,12 +300,13 @@ def _rule_id_set(config: Mapping[str, object], key: str) -> frozenset[str]:
     """Reads an array of rule ids from `config[key]`, rejecting non-arrays.
 
     Raises:
-        ValueError: When `config[key]` is present and not an array of strings.
+        ValueError: When `config[key]` is present and not a list or tuple of
+            strings.
     """
-    if key not in config or config[key] is None:
+    if key not in config:
         return frozenset()
     raw = config[key]
-    if not isinstance(raw, list | tuple | set | frozenset) or not all(
+    if not isinstance(raw, list | tuple) or not all(
         isinstance(item, str) for item in raw
     ):
         raise ValueError(

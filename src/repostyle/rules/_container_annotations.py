@@ -2,11 +2,12 @@
 
 Resolves builtin and stdlib mutable container types (`list`, `dict`, `set`,
 `bytearray`, `collections` mutable containers, and `typing` / `collections.abc`
-mutable generics) conservatively: bare builtins count only when unbound
-anywhere in the module, and `collections`/`typing`/`dataclasses` names count
-only through a single-binding module-level import (with aliases resolved) in a
-file without `import *`. All annotation inspection uses explicit stacks so
-deeply nested types never hit Python's recursion limit.
+mutable generics) conservatively: bare builtins count only when unbound at
+module level or in any scope enclosing the annotation, and
+`collections`/`typing`/`dataclasses` names count only through verified
+module-level imports (with aliases resolved) in a file without `import *`. All
+annotation inspection uses explicit stacks so deeply nested types never hit
+Python's recursion limit.
 """
 
 from __future__ import annotations
@@ -16,7 +17,8 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import NamedTuple
 
-from repostyle._ast_helpers import has_decorator, parse_annotation_string
+from repostyle._ast_helpers import parse_annotation_string
+from repostyle.rules._container_scopes import verified_override_symbols
 from repostyle.rules._record_annotations import dotted_parts
 from repostyle.rules._record_imports import (
     ModuleImports,
@@ -28,7 +30,6 @@ _StdlibSymbol = tuple[ModuleParts, str]
 
 _BUILTIN_NAMES = frozenset({"bytearray", "dict", "list", "object", "set"})
 _DATACLASS_SYMBOL: _StdlibSymbol = (("dataclasses",), "dataclass")
-_OVERRIDE_NAMES = frozenset({"override"})
 _STDLIB_ROOTS = frozenset(
     {"builtins", "collections", "dataclasses", "typing", "typing_extensions"}
 )
@@ -103,25 +104,27 @@ _MUTABLE_SYMBOLS: dict[_StdlibSymbol, MutableContainer] = {
 
 @dataclass(frozen=True)
 class StdlibImports:
-    """Verified single-binding stdlib imports and file-wide binding facts."""
+    """Verified module-level stdlib imports and module-level bindings."""
 
     symbols: Mapping[str, _StdlibSymbol]
-    """Single-binding `from ... import` stdlib symbols, aliases resolved."""
+    """Verified `from ... import` stdlib symbols, aliases resolved."""
     modules: Mapping[str, ModuleParts]
     """Single-binding stdlib module imports and aliases."""
-    bound_names: frozenset[str]
-    """Every name bound anywhere in the module."""
+    module_bound_names: frozenset[str]
+    """Names bound directly at module level."""
     has_star_import: bool
     """Whether the module contains any `from ... import *` statement."""
 
 
-def collect_stdlib_imports(tree: ast.Module, imported: ModuleImports) -> StdlibImports:
-    """Collects verified single-binding stdlib imports from `tree`."""
+def collect_stdlib_imports(
+    tree: ast.Module, imported: ModuleImports, module_bound: frozenset[str]
+) -> StdlibImports:
+    """Collects verified module-level stdlib imports from `tree`."""
     if imported.has_star_import:
         return StdlibImports(
             symbols={},
             modules={},
-            bound_names=imported.bound_names,
+            module_bound_names=module_bound,
             has_star_import=True,
         )
     symbols: dict[str, _StdlibSymbol] = {}
@@ -134,10 +137,11 @@ def collect_stdlib_imports(tree: ast.Module, imported: ModuleImports) -> StdlibI
             from_symbols, from_modules = _stdlib_from_bindings(stmt, unique)
             symbols.update(from_symbols)
             modules.update(from_modules)
+    symbols.update(verified_override_symbols(tree))
     return StdlibImports(
         symbols=symbols,
         modules=modules,
-        bound_names=imported.bound_names,
+        module_bound_names=module_bound,
         has_star_import=False,
     )
 
@@ -146,33 +150,44 @@ def is_frozen_dataclass(node: ast.ClassDef, imports: StdlibImports) -> bool:
     """Reports whether `node` carries `@dataclasses.dataclass(frozen=True)`."""
     return any(
         isinstance(decorator, ast.Call)
-        and _resolve_stdlib_symbol(decorator.func, imports) == _DATACLASS_SYMBOL
+        and _resolve_stdlib_symbol(decorator.func, imports, imports.module_bound_names)
+        == _DATACLASS_SYMBOL
         and _has_literal_frozen_true(decorator)
         for decorator in node.decorator_list
     )
 
 
-def is_ignored_class_base(base: ast.expr, imports: StdlibImports) -> bool:
+def is_ignored_class_base(
+    base: ast.expr,
+    imports: StdlibImports,
+    shadowed: frozenset[str] = frozenset(),
+) -> bool:
     """Reports whether `base` is `object` or verified `Generic`/`Protocol`."""
     target = base.value if isinstance(base, ast.Subscript) else base
-    return _resolve_stdlib_symbol(target, imports) in _IGNORED_BASE_SYMBOLS
+    scope_shadowed = imports.module_bound_names | shadowed
+    return (
+        _resolve_stdlib_symbol(target, imports, scope_shadowed) in _IGNORED_BASE_SYMBOLS
+    )
 
 
 def is_override_method(
     node: ast.FunctionDef | ast.AsyncFunctionDef, imports: StdlibImports
 ) -> bool:
-    """Reports whether `node` carries an `@override` decorator."""
-    if has_decorator(node, _OVERRIDE_NAMES):
-        return True
+    """Reports whether `node` has a verified `typing.override` decorator."""
     for decorator in node.decorator_list:
         target = decorator.func if isinstance(decorator, ast.Call) else decorator
-        if _resolve_stdlib_symbol(target, imports) in _OVERRIDE_SYMBOLS:
+        if (
+            _resolve_stdlib_symbol(target, imports, imports.module_bound_names)
+            in _OVERRIDE_SYMBOLS
+        ):
             return True
     return False
 
 
 def outer_mutable_container(
-    annotation: ast.expr | None, imports: StdlibImports
+    annotation: ast.expr | None,
+    imports: StdlibImports,
+    shadowed: frozenset[str] | None = None,
 ) -> MutableContainer | None:
     """Returns the first outer mutable container in `annotation`, if any.
 
@@ -184,9 +199,10 @@ def outer_mutable_container(
     """
     if annotation is None:
         return None
+    scope_shadowed = imports.module_bound_names if shadowed is None else shadowed
     pending: list[ast.expr] = [annotation]
     while pending:
-        match, children = _annotation_step(pending.pop(), imports)
+        match, children = _annotation_step(pending.pop(), imports, scope_shadowed)
         if match is not None:
             return match
         pending.extend(children)
@@ -194,7 +210,7 @@ def outer_mutable_container(
 
 
 def _annotation_step(
-    node: ast.expr, imports: StdlibImports
+    node: ast.expr, imports: StdlibImports, shadowed: frozenset[str]
 ) -> tuple[MutableContainer | None, tuple[ast.expr, ...]]:
     """Inspects one annotation node, returning `(match, children_to_visit)`."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
@@ -203,8 +219,8 @@ def _annotation_step(
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
         return None, (node.right, node.left)
     if isinstance(node, ast.Subscript):
-        return _inspect_subscript(node, imports)
-    return _mutable_ref(node, imports), ()
+        return _inspect_subscript(node, imports, shadowed)
+    return _mutable_ref(node, imports, shadowed), ()
 
 
 def _has_literal_frozen_true(call: ast.Call) -> bool:
@@ -218,28 +234,30 @@ def _has_literal_frozen_true(call: ast.Call) -> bool:
 
 
 def _inspect_subscript(
-    node: ast.Subscript, imports: StdlibImports
+    node: ast.Subscript, imports: StdlibImports, shadowed: frozenset[str]
 ) -> tuple[MutableContainer | None, tuple[ast.expr, ...]]:
     """Unwraps verified union/`Annotated` wrappers or checks `node.value`."""
-    wrapper = _resolve_stdlib_symbol(node.value, imports)
+    wrapper = _resolve_stdlib_symbol(node.value, imports, shadowed)
     unwrapper = None if wrapper is None else _WRAPPER_UNWRAPPERS.get(wrapper)
     if unwrapper is not None:
         return None, unwrapper(node.slice)
-    return _mutable_ref(node.value, imports), ()
+    return _mutable_ref(node.value, imports, shadowed), ()
 
 
-def _mutable_ref(node: ast.expr, imports: StdlibImports) -> MutableContainer | None:
+def _mutable_ref(
+    node: ast.expr, imports: StdlibImports, shadowed: frozenset[str]
+) -> MutableContainer | None:
     """Returns the `MutableContainer` named by `node`, or `None`."""
-    symbol = _resolve_stdlib_symbol(node, imports)
+    symbol = _resolve_stdlib_symbol(node, imports, shadowed)
     return None if symbol is None else _MUTABLE_SYMBOLS.get(symbol)
 
 
 def _resolve_stdlib_symbol(
-    expr: ast.expr, imports: StdlibImports
+    expr: ast.expr, imports: StdlibImports, shadowed: frozenset[str]
 ) -> _StdlibSymbol | None:
     """Resolves a name or dotted expression to a verified stdlib symbol."""
     if isinstance(expr, ast.Name):
-        return _resolve_stdlib_name(expr.id, imports)
+        return _resolve_stdlib_name(expr.id, imports, shadowed)
     if isinstance(expr, ast.Attribute):
         parts = dotted_parts(expr)
         base = imports.modules.get(parts[0]) if len(parts) >= 2 else None
@@ -247,11 +265,13 @@ def _resolve_stdlib_symbol(
     return None
 
 
-def _resolve_stdlib_name(name: str, imports: StdlibImports) -> _StdlibSymbol | None:
+def _resolve_stdlib_name(
+    name: str, imports: StdlibImports, shadowed: frozenset[str]
+) -> _StdlibSymbol | None:
     """Resolves a bare name to a verified import or unshadowed builtin."""
     if name in imports.symbols:
         return imports.symbols[name]
-    if name in _BUILTIN_NAMES and name not in imports.bound_names:
+    if name in _BUILTIN_NAMES and name not in shadowed:
         return (("builtins",), name)
     return None
 

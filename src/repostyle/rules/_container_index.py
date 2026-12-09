@@ -19,6 +19,7 @@ from repostyle.rules._container_annotations import (
     collect_stdlib_imports,
     is_ignored_class_base,
 )
+from repostyle.rules._container_scopes import direct_scope_bindings, type_param_names
 from repostyle.rules._record_annotations import dotted_parts
 from repostyle.rules._record_imports import (
     ModuleImports,
@@ -42,7 +43,8 @@ def build_repo_class_index(index: PackageIndex) -> RepoClassIndex:
         mod_parts = module_parts(relative)
         mod_imports = collect_imports(tree, relative, index.first_party_names[path])
         imports[path] = mod_imports
-        stdlib_imports[path] = collect_stdlib_imports(tree, mod_imports)
+        module_bound = direct_scope_bindings(tree.body)
+        stdlib_imports[path] = collect_stdlib_imports(tree, mod_imports, module_bound)
         path_classes: dict[str, ClassEntry] = {}
         if not mod_imports.has_star_import:
             for node in tree.body:
@@ -76,14 +78,11 @@ class RepoClassIndex:
     imports: dict[Path, ModuleImports]
     """Module-level first-party import facts keyed by path."""
     stdlib_imports: dict[Path, StdlibImports]
-    """Verified single-binding stdlib imports keyed by path."""
+    """Verified module-level stdlib imports keyed by path."""
     _known_bases: dict[_ClassKey, bool] = field(default_factory=dict)
 
     def has_only_known_bases(self, start: ClassEntry) -> bool:
         """Reports whether every ancestor of `start` is in-repo or ignored."""
-        imported = self.imports.get(start.path)
-        if imported is None or start.node.name not in imported.unique_names:
-            return False
         start_key = (start.path, id(start.node))
         if start_key in self._known_bases:
             return self._known_bases[start_key]
@@ -139,9 +138,10 @@ class RepoClassIndex:
         stdlib = self.stdlib_imports.get(entry.path)
         if stdlib is None or stdlib.has_star_import:
             return None
+        base_shadowed = type_param_names(entry.node)
         resolved: list[ClassEntry] = []
         for base in entry.node.bases:
-            if is_ignored_class_base(base, stdlib):
+            if is_ignored_class_base(base, stdlib, base_shadowed):
                 continue
             target = self._resolve_base(base, entry.path)
             if target is None:

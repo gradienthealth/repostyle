@@ -67,10 +67,21 @@ class TestResolveEnabledRules:
         [
             ({"select": "RS079"}, "select"),
             ({"ignore": "RS080"}, "ignore"),
+            ({"select": None}, "select"),
+            ({"ignore": None}, "ignore"),
+            ({"select": {"RS080"}}, "select"),
             ({"select": 123}, "select"),
             ({"ignore": [123]}, "ignore"),
         ],
-        ids=["scalar-select", "scalar-ignore", "int-select", "non-string-ignore-item"],
+        ids=[
+            "scalar-select",
+            "scalar-ignore",
+            "none-select",
+            "none-ignore",
+            "set-select",
+            "int-select",
+            "non-string-ignore-item",
+        ],
     )
     def test_NonArraySelectOrIgnore_Raises(
         self, config: dict[str, object], key: str
@@ -120,8 +131,8 @@ class TestResolvePromotedRules:
 
     @pytest.mark.parametrize(
         "value",
-        ["RS080", True, [123]],
-        ids=["scalar-string", "bool", "non-string-item"],
+        ["RS080", None, {"RS080"}, True, [123]],
+        ids=["scalar-string", "none", "set", "bool", "non-string-item"],
     )
     def test_NonArrayError_Raises(self, value: object) -> None:
         with pytest.raises(ValueError, match=r"`error`.*array"):

@@ -206,9 +206,9 @@ def _report_path(
         touched = changed_lines(path, reporting.diff_base)
         if touched is not None:
             violations = [v for v in violations if v.line in touched]
-    if reporting.grandfathered is not None:
-        violations = baseline_file.filter_baselined(
-            path, violations, reporting.grandfathered, reporting.root
+    if (base := reporting.grandfathered) is not None:
+        violations = list(
+            baseline_file.filter_baselined(path, violations, base, reporting.root)
         )
     failed = False
     fired: set[str] = set()

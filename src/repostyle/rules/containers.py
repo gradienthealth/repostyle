@@ -18,6 +18,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 from repostyle.rules._class_index import build_index
 from repostyle.rules._container_annotations import (
@@ -30,6 +31,10 @@ from repostyle.rules._container_index import (
     ClassEntry,
     RepoClassIndex,
     build_repo_class_index,
+)
+from repostyle.rules._container_scopes import (
+    class_scope_bindings,
+    function_scope_bindings,
 )
 from repostyle.rules._record_imports import ModuleParts, module_parts
 from repostyle.rules._violation import RS_MUTABLE_CONTAINER_EXPOSURE, Violation
@@ -83,7 +88,9 @@ def _check_module(
         elif isinstance(stmt, ast.ClassDef):
             yield from _check_module_class(stmt, path, mod_parts, stdlib, repo_index)
         else:
-            yield from _check_nested_frozen_classes((stmt,), stdlib)
+            yield from _check_nested_frozen_classes(
+                (stmt,), stdlib, stdlib.module_bound_names
+            )
 
 
 def _check_module_class(
@@ -94,41 +101,56 @@ def _check_module_class(
     repo_index: RepoClassIndex,
 ) -> Iterator[Violation]:
     """Checks one module-level class for frozen fields and public methods."""
-    yield from _check_frozen_fields(stmt, stdlib)
+    class_shadowed = stdlib.module_bound_names | class_scope_bindings(stmt)
+    yield from _check_frozen_fields(stmt, stdlib, class_shadowed)
     if not stmt.name.startswith("_") and repo_index.has_only_known_bases(
         ClassEntry(path, mod_parts, stmt)
     ):
-        yield from _check_public_methods(stmt, stdlib)
-    yield from _check_nested_frozen_classes(stmt.body, stdlib)
+        yield from _check_public_methods(stmt, stdlib, class_shadowed)
+    yield from _check_nested_frozen_classes(stmt.body, stdlib, class_shadowed)
 
 
 def _check_module_function(
     stmt: _FunctionNode, stdlib: StdlibImports
 ) -> Iterator[Violation]:
     """Checks one module-level function and any frozen classes inside it."""
+    func_shadowed = stdlib.module_bound_names | function_scope_bindings(stmt)
     if not stmt.name.startswith("_"):
-        violation = _return_violation(stmt, None, stdlib)
+        violation = _return_violation(stmt, None, stdlib, func_shadowed)
         if violation is not None:
             yield violation
-    yield from _check_nested_frozen_classes(stmt.body, stdlib)
+    yield from _check_nested_frozen_classes(stmt.body, stdlib, func_shadowed)
 
 
 def _check_nested_frozen_classes(
-    nodes: Sequence[ast.AST], stdlib: StdlibImports
+    nodes: Sequence[ast.AST], stdlib: StdlibImports, shadowed: frozenset[str]
 ) -> Iterator[Violation]:
     """Yields RS080 violations for frozen dataclasses nested inside `nodes`."""
-    pending: list[ast.AST] = list(reversed(nodes))
+    pending: list[_NestedFrame] = [
+        _NestedFrame(node, shadowed) for node in reversed(nodes)
+    ]
     while pending:
-        node = pending.pop()
+        node, current_shadowed = pending.pop()
         if isinstance(node, ast.ClassDef):
-            yield from _check_frozen_fields(node, stdlib)
-            pending.extend(reversed(node.body))
+            next_shadowed = current_shadowed | class_scope_bindings(node)
+            yield from _check_frozen_fields(node, stdlib, next_shadowed)
+            pending.extend(
+                _NestedFrame(child, next_shadowed) for child in reversed(node.body)
+            )
+        elif isinstance(node, _FUNCTION_NODES):
+            next_shadowed = current_shadowed | function_scope_bindings(node)
+            pending.extend(
+                _NestedFrame(child, next_shadowed) for child in reversed(node.body)
+            )
         else:
-            pending.extend(reversed(list(ast.iter_child_nodes(node))))
+            children = list(ast.iter_child_nodes(node))
+            pending.extend(
+                _NestedFrame(child, current_shadowed) for child in reversed(children)
+            )
 
 
 def _check_frozen_fields(
-    node: ast.ClassDef, stdlib: StdlibImports
+    node: ast.ClassDef, stdlib: StdlibImports, shadowed: frozenset[str]
 ) -> Iterator[Violation]:
     """Yields RS080 violations for mutable fields on a frozen dataclass."""
     if not is_frozen_dataclass(node, stdlib):
@@ -140,7 +162,7 @@ def _check_frozen_fields(
             or not isinstance(member.target, ast.Name)
         ):
             continue
-        container = outer_mutable_container(member.annotation, stdlib)
+        container = outer_mutable_container(member.annotation, stdlib, shadowed)
         if container is None:
             continue
         yield Violation(
@@ -153,7 +175,7 @@ def _check_frozen_fields(
 
 
 def _check_public_methods(
-    cls: ast.ClassDef, stdlib: StdlibImports
+    cls: ast.ClassDef, stdlib: StdlibImports, class_shadowed: frozenset[str]
 ) -> Iterator[Violation]:
     """Yields RS080 violations for public non-override methods of `cls`."""
     for member in cls.body:
@@ -163,18 +185,22 @@ def _check_public_methods(
             or is_override_method(member, stdlib)
         ):
             continue
-        violation = _return_violation(member, cls.name, stdlib)
+        method_shadowed = class_shadowed | function_scope_bindings(member)
+        violation = _return_violation(member, cls.name, stdlib, method_shadowed)
         if violation is not None:
             yield violation
 
 
 def _return_violation(
-    func: _FunctionNode, class_name: str | None, stdlib: StdlibImports
+    func: _FunctionNode,
+    class_name: str | None,
+    stdlib: StdlibImports,
+    shadowed: frozenset[str],
 ) -> Violation | None:
     """Returns a violation when `func` returns an outer mutable container."""
     if func.returns is None:
         return None
-    container = outer_mutable_container(func.returns, stdlib)
+    container = outer_mutable_container(func.returns, stdlib, shadowed)
     if container is None:
         return None
     label = (
@@ -189,3 +215,10 @@ def _return_violation(
         f"{label} returns mutable container '{container.name}'; "
         f"use {container.replacement}",
     )
+
+
+class _NestedFrame(NamedTuple):
+    """One AST node paired with the names shadowed in its enclosing scopes."""
+
+    node: ast.AST
+    shadowed: frozenset[str]

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import NamedTuple
 
 from repostyle.rules._prose_sources import (
@@ -121,7 +121,7 @@ InternalBACKTICK_SPAN_PATTERN = re.compile("`[^`]*`")
 
 
 def internal_has_indented_section_body(
-    lines: list[InternalDocLine], index: int
+    lines: Sequence[InternalDocLine], index: int
 ) -> bool:
     """Reports whether the line at `index` owns an indented section body.
 
