@@ -11,16 +11,19 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 from repostyle._shared import _is_test_file, _parse_python
 from repostyle.rules._mutation_scope import (
     RECEIVER_NAMES,
+    BodyBindings,
     FunctionNode,
+    FunctionParams,
     ScopeBindings,
+    body_bindings,
     function_scope,
     iter_own_nodes,
     parameter_bindings,
-    plain_rebindings,
     unpack_target,
 )
 from repostyle.rules._violation import RS_ARGUMENT_MUTATION, Violation
@@ -29,22 +32,35 @@ _ATTR_MUTATORS = frozenset({"setattr", "delattr"})
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 _MUTATING_METHODS = frozenset(
     {
+        "__delitem__",
+        "__iadd__",
+        "__iand__",
+        "__imul__",
+        "__ior__",
+        "__isub__",
+        "__ixor__",
+        "__setitem__",
         "add",
         "append",
         "appendleft",
         "clear",
+        "difference_update",
         "discard",
         "extend",
         "extendleft",
         "insert",
+        "intersection_update",
+        "move_to_end",
         "pop",
         "popitem",
         "popleft",
         "remove",
         "reverse",
+        "rotate",
         "setdefault",
         "sort",
         "subtract",
+        "symmetric_difference_update",
         "update",
     }
 )
@@ -58,10 +74,11 @@ def check_argument_mutation(path: Path, source: str) -> Iterator[Violation]:
     local variable bound by an enclosing function. A mutation is a mutating
     method call on the bare name when its annotation or enclosing binding shows
     a builtin mutable collection, any subscript or attribute store, augmented
-    assignment, or deletion rooted on the name, or `setattr`/`delattr` with the
-    name as its first argument. A plain assignment to the name in the function
-    body exempts it as a rebinding, and nested functions are checked on their
-    own rather than attributed to the outer function.
+    assignment, or deletion rooted on the name (including `for` and
+    comprehension targets), or `setattr`/`delattr` with the name as its first
+    argument. A plain assignment to the name in the function body exempts it as
+    a rebinding, `global` and inner parameters stop closure lookup, and nested
+    definitions' decorators and defaults are checked in the defining scope.
     """
     if _is_test_file(path) or path.name == "conftest.py":
         return
@@ -74,16 +91,23 @@ def check_argument_mutation(path: Path, source: str) -> Iterator[Violation]:
 def _walk_nested_functions(
     nodes: Iterable[ast.AST], enclosing: tuple[ScopeBindings, ...]
 ) -> Iterator[Violation]:
-    """Checks each function in `nodes`, passing enclosing function scopes."""
-    for node in nodes:
+    """Checks each function in `nodes` using an explicit stack."""
+    pending: list[_WalkFrame] = [
+        _WalkFrame(node, enclosing) for node in reversed(list(nodes))
+    ]
+    while pending:
+        node, scopes = pending.pop()
         if isinstance(node, _FUNCTION_NODES):
-            yield from _check_function(node, enclosing)
-            scope = function_scope(node)
-            yield from _walk_nested_functions(node.body, (*enclosing, scope))
+            yield from _check_function(node, scopes)
+            child_scopes = (*scopes, function_scope(node))
+            pending.extend(
+                _WalkFrame(child, child_scopes) for child in reversed(node.body)
+            )
         elif isinstance(node, ast.ClassDef):
-            yield from _walk_nested_functions(node.body, enclosing)
+            pending.extend(_WalkFrame(child, scopes) for child in reversed(node.body))
         else:
-            yield from _walk_nested_functions(ast.iter_child_nodes(node), enclosing)
+            children = list(ast.iter_child_nodes(node))
+            pending.extend(_WalkFrame(child, scopes) for child in reversed(children))
 
 
 def _check_function(
@@ -91,36 +115,42 @@ def _check_function(
 ) -> Iterator[Violation]:
     """Yields RS078 violations for mutations inside the body of `function`."""
     params = parameter_bindings(function)
-    rebound = plain_rebindings(function)
+    body = body_bindings(function)
     for node, shadowed in iter_own_nodes(function.body, frozenset()):
-        for name, operation, is_method_call in _node_mutations(node):
-            if name in shadowed or name in rebound or name in RECEIVER_NAMES:
+        for site, name, operation, is_method_call in _node_mutations(node):
+            if name in shadowed or name in RECEIVER_NAMES:
                 continue
-            kind = _target_kind(name, is_method_call, params, enclosing)
+            kind = _target_kind(
+                name,
+                params,
+                body,
+                enclosing,
+                is_method_call=is_method_call,
+            )
             if kind is None:
                 continue
             yield Violation(
-                node.lineno,  # type: ignore[attr-defined]
-                node.col_offset + 1,  # type: ignore[attr-defined]
+                site.lineno,
+                site.col_offset + 1,
                 RS_ARGUMENT_MUTATION,
                 f"mutates {kind} '{name}' via {operation}; return a new value "
                 "or keep mutable state on a class",
             )
 
 
-def _node_mutations(node: ast.AST) -> Iterator[tuple[str, str, bool]]:
-    """Yields `(name, op, is_method_call)` for mutations at `node`."""
+def _node_mutations(node: ast.AST) -> Iterator[tuple[ast.expr, str, str, bool]]:
+    """Yields `(site, name, op, is_method_call)` for mutations at `node`."""
     if isinstance(node, ast.Call):
         yield from _call_mutations(node)
         return
     is_delete = isinstance(node, ast.Delete)
     for target in _mutation_targets(node):
-        mutation = _target_mutation(target, is_delete)
+        mutation = _target_mutation(target, is_delete=is_delete)
         if mutation is not None:
             yield mutation
 
 
-def _call_mutations(call: ast.Call) -> Iterator[tuple[str, str, bool]]:
+def _call_mutations(call: ast.Call) -> Iterator[tuple[ast.expr, str, str, bool]]:
     """Yields mutations expressed as a method call or `setattr`/`delattr`."""
     func = call.func
     if (
@@ -128,11 +158,11 @@ def _call_mutations(call: ast.Call) -> Iterator[tuple[str, str, bool]]:
         and func.attr in _MUTATING_METHODS
         and isinstance(func.value, ast.Name)
     ):
-        yield func.value.id, f"'{func.value.id}.{func.attr}()'", True
+        yield call, func.value.id, f"'{func.value.id}.{func.attr}()'", True
     elif isinstance(func, ast.Name) and func.id in _ATTR_MUTATORS and call.args:
         base = _base_name(call.args[0])
         if base is not None:
-            yield base, f"'{func.id}()'", False
+            yield call, base, f"'{func.id}()'", False
 
 
 def _mutation_targets(node: ast.AST) -> Iterator[ast.expr]:
@@ -140,7 +170,9 @@ def _mutation_targets(node: ast.AST) -> Iterator[ast.expr]:
     raw: Sequence[ast.expr] = ()
     if isinstance(node, ast.Assign | ast.Delete):
         raw = node.targets
-    elif isinstance(node, ast.AugAssign | ast.AnnAssign | ast.For | ast.AsyncFor):
+    elif isinstance(node, ast.AnnAssign):
+        raw = (node.target,) if node.value is not None else ()
+    elif isinstance(node, ast.AugAssign | ast.For | ast.AsyncFor | ast.comprehension):
         raw = (node.target,)
     elif isinstance(node, ast.With | ast.AsyncWith):
         raw = tuple(
@@ -152,15 +184,30 @@ def _mutation_targets(node: ast.AST) -> Iterator[ast.expr]:
 
 def _target_kind(
     name: str,
-    is_method_call: bool,
-    params: ScopeBindings,
+    params: FunctionParams,
+    body: BodyBindings,
     enclosing: tuple[ScopeBindings, ...],
+    *,
+    is_method_call: bool,
 ) -> str | None:
     """Returns `'parameter'`, `'enclosing local'`, or `None` if exempt."""
-    if name in params.names:
-        if not is_method_call or name in params.mutable_collections:
+    if name in params.all_names:
+        is_eligible = name in params.eligible and name not in body.rebound
+        if is_eligible and (not is_method_call or name in params.mutable_collections):
             return "parameter"
         return None
+    if name in body.declared_global or name in body.rebound:
+        return None
+    return _enclosing_kind(name, enclosing, is_method_call=is_method_call)
+
+
+def _enclosing_kind(
+    name: str,
+    enclosing: tuple[ScopeBindings, ...],
+    *,
+    is_method_call: bool,
+) -> str | None:
+    """Resolves `name` against the nearest enclosing scope that binds it."""
     for scope in reversed(enclosing):
         if name in scope.names:
             if not is_method_call or name in scope.mutable_collections:
@@ -169,20 +216,27 @@ def _target_kind(
     return None
 
 
+class _WalkFrame(NamedTuple):
+    """One AST node paired with its enclosing function scopes."""
+
+    node: ast.AST
+    enclosing: tuple[ScopeBindings, ...]
+
+
 def _target_mutation(
-    target: ast.expr, is_delete: bool
-) -> tuple[str, str, bool] | None:
+    target: ast.expr, *, is_delete: bool
+) -> tuple[ast.expr, str, str, bool] | None:
     """Returns the mutation record for a subscript or attribute target."""
     if isinstance(target, ast.Subscript):
         base = _base_name(target)
         if base is not None:
             op = "subscript deletion" if is_delete else "subscript assignment"
-            return base, op, False
+            return target, base, op, False
     elif isinstance(target, ast.Attribute):
         base = _base_name(target)
         if base is not None:
             op = "attribute deletion" if is_delete else "attribute assignment"
-            return base, op, False
+            return target, base, op, False
     return None
 
 

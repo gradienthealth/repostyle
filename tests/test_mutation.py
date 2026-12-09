@@ -26,15 +26,13 @@ class TestCheckArgumentMutation:
                 id="dict-method",
             ),
             pytest.param(
-                "def track(seen: set[str], value: str) -> None:\n"
-                "    seen.add(value)\n",
+                "def track(seen: set[str], value: str) -> None:\n    seen.add(value)\n",
                 2,
                 "mutates parameter 'seen' via 'seen.add()'",
                 id="set-method",
             ),
             pytest.param(
-                "def push(buf: bytearray) -> None:\n"
-                "    buf.extend(b'ab')\n",
+                "def push(buf: bytearray) -> None:\n    buf.extend(b'ab')\n",
                 2,
                 "mutates parameter 'buf' via 'buf.extend()'",
                 id="bytearray-method",
@@ -81,43 +79,37 @@ class TestCheckArgumentMutation:
                 id="typing-optional-list",
             ),
             pytest.param(
-                'def push(items: "list[int]") -> None:\n'
-                "    items.reverse()\n",
+                'def push(items: "list[int]") -> None:\n    items.reverse()\n',
                 2,
                 "mutates parameter 'items' via 'items.reverse()'",
                 id="string-annotation-list",
             ),
             pytest.param(
-                "def put(mapping, key, value):\n"
-                "    mapping[key] = value\n",
+                "def put(mapping, key, value):\n    mapping[key] = value\n",
                 2,
                 "mutates parameter 'mapping' via subscript assignment",
                 id="subscript-store-unannotated",
             ),
             pytest.param(
-                "def bump(counts, key):\n"
-                "    counts[key] += 1\n",
+                "def bump(counts, key):\n    counts[key] += 1\n",
                 2,
                 "mutates parameter 'counts' via subscript assignment",
                 id="subscript-augassign",
             ),
             pytest.param(
-                "def drop(mapping, key):\n"
-                "    del mapping[key]\n",
+                "def drop(mapping, key):\n    del mapping[key]\n",
                 2,
                 "mutates parameter 'mapping' via subscript deletion",
                 id="subscript-delete",
             ),
             pytest.param(
-                "def tag(arguments, value):\n"
-                "    arguments.mode = value\n",
+                "def tag(arguments, value):\n    arguments.mode = value\n",
                 2,
                 "mutates parameter 'arguments' via attribute assignment",
                 id="attribute-store",
             ),
             pytest.param(
-                "def clear_flag(arguments):\n"
-                "    del arguments.mode\n",
+                "def clear_flag(arguments):\n    del arguments.mode\n",
                 2,
                 "mutates parameter 'arguments' via attribute deletion",
                 id="attribute-delete",
@@ -130,11 +122,124 @@ class TestCheckArgumentMutation:
                 id="setattr-call",
             ),
             pytest.param(
-                "def unconfigure(namespace):\n"
-                "    delattr(namespace, 'flag')\n",
+                "def unconfigure(namespace):\n    delattr(namespace, 'flag')\n",
                 2,
                 "mutates parameter 'namespace' via 'delattr()'",
                 id="delattr-call",
+            ),
+            pytest.param(
+                "def trim(seen: set[str], other: set[str]) -> None:\n"
+                "    seen.difference_update(other)\n",
+                2,
+                "mutates parameter 'seen' via 'seen.difference_update()'",
+                id="set-difference-update",
+            ),
+            pytest.param(
+                "def narrow(seen: set[str], other: set[str]) -> None:\n"
+                "    seen.intersection_update(other)\n",
+                2,
+                "mutates parameter 'seen' via 'seen.intersection_update()'",
+                id="set-intersection-update",
+            ),
+            pytest.param(
+                "def xor(seen: set[str], other: set[str]) -> None:\n"
+                "    seen.symmetric_difference_update(other)\n",
+                2,
+                "mutates parameter 'seen' via 'seen.symmetric_difference_update()'",
+                id="set-symmetric-difference-update",
+            ),
+            pytest.param(
+                "from collections import deque\n"
+                "def shift(queue: deque[int]) -> None:\n"
+                "    queue.rotate(1)\n",
+                3,
+                "mutates parameter 'queue' via 'queue.rotate()'",
+                id="deque-rotate",
+            ),
+            pytest.param(
+                "def poke(items: list[int]) -> None:\n    items.__setitem__(0, 1)\n",
+                2,
+                "mutates parameter 'items' via 'items.__setitem__()'",
+                id="dunder-setitem",
+            ),
+            pytest.param(
+                "def drop(mapping: dict[str, int]) -> None:\n"
+                "    mapping.__delitem__('k')\n",
+                2,
+                "mutates parameter 'mapping' via 'mapping.__delitem__()'",
+                id="dunder-delitem",
+            ),
+            pytest.param(
+                "def grow(items: list[int]) -> None:\n    items.__iadd__([1])\n",
+                2,
+                "mutates parameter 'items' via 'items.__iadd__()'",
+                id="dunder-iadd",
+            ),
+            pytest.param(
+                "def merge(mapping: dict[str, int]) -> None:\n"
+                "    mapping.__ior__({'a': 1})\n",
+                2,
+                "mutates parameter 'mapping' via 'mapping.__ior__()'",
+                id="dunder-ior",
+            ),
+            pytest.param(
+                "def fill(obj, values):\n    return [0 for obj[0] in values]\n",
+                2,
+                "mutates parameter 'obj' via subscript assignment",
+                id="comprehension-subscript-target",
+            ),
+            pytest.param(
+                "def fill(obj, values):\n    return [0 for obj.attr in values]\n",
+                2,
+                "mutates parameter 'obj' via attribute assignment",
+                id="comprehension-attribute-target",
+            ),
+            pytest.param(
+                "def fill(obj, values):\n    for obj[0] in values:\n        pass\n",
+                2,
+                "mutates parameter 'obj' via subscript assignment",
+                id="for-loop-subscript-target",
+            ),
+            pytest.param(
+                "def tag(obj):\n    obj.attr: int = 1\n",
+                2,
+                "mutates parameter 'obj' via attribute assignment",
+                id="annassign-with-value-attribute",
+            ),
+            pytest.param(
+                "def outer(items: list[int]):\n"
+                "    def inner(first=items.pop()):\n"
+                "        return first\n"
+                "    return inner\n",
+                2,
+                "mutates parameter 'items' via 'items.pop()'",
+                id="nested-def-default-mutation",
+            ),
+            pytest.param(
+                "def outer(items: list[int]):\n"
+                "    def inner(*, first=items.pop()):\n"
+                "        return first\n"
+                "    return inner\n",
+                2,
+                "mutates parameter 'items' via 'items.pop()'",
+                id="nested-def-kw-default-mutation",
+            ),
+            pytest.param(
+                "def outer(items: list[int]):\n"
+                "    @register(items.pop())\n"
+                "    def inner():\n"
+                "        return 1\n"
+                "    return inner\n",
+                2,
+                "mutates parameter 'items' via 'items.pop()'",
+                id="nested-def-decorator-mutation",
+            ),
+            pytest.param(
+                "def outer(items: list[int]):\n"
+                "    return lambda first=items.pop(): first\n",
+                2,
+                "mutates parameter 'items' via 'items.pop()'",
+                id="lambda-default-mutation",
             ),
         ],
     )
@@ -287,9 +392,64 @@ class TestCheckArgumentMutation:
                 "    return [items.append(1) for items in groups]\n",
                 id="comprehension-shadowed-target",
             ),
+            pytest.param(
+                "def outer(x: list[int]):\n"
+                "    def inner():\n"
+                "        global x\n"
+                "        x.append(1)\n"
+                "        x[0] = 2\n"
+                "    return inner\n",
+                id="global-declaration-stops-closure-lookup",
+            ),
+            pytest.param(
+                "def outer(x: list[int]):\n"
+                "    def middle():\n"
+                "        x = make_custom()\n"
+                "        def inner():\n"
+                "            nonlocal x\n"
+                "            x.append(1)\n"
+                "        return inner\n"
+                "    return middle\n",
+                id="nonlocal-points-to-non-mutable-middle",
+            ),
+            pytest.param(
+                "def outer(x: dict[str, int]):\n"
+                "    def inner(**x):\n"
+                "        x['a'] = 1\n"
+                "    return inner\n",
+                id="inner-kwargs-stops-closure-lookup",
+            ),
+            pytest.param(
+                "def outer(x: list[int]):\n"
+                "    def inner(*x):\n"
+                "        x[0] = 1\n"
+                "    return inner\n",
+                id="inner-vararg-stops-closure-lookup",
+            ),
+            pytest.param(
+                "def outer():\n"
+                "    def middle():\n"
+                "        global shared\n"
+                "        shared = []\n"
+                "        def inner():\n"
+                "            shared.append(1)\n"
+                "        return inner\n"
+                "    return middle\n",
+                id="global-assignment-in-middle-not-enclosing-local",
+            ),
+            pytest.param(
+                "def annotate_only(obj):\n    obj.attr: int\n    obj[0]: str\n",
+                id="annassign-without-value-is-not-store",
+            ),
         ],
     )
     def test_ExemptOrPureCode_IsNotFlagged(self, source: str) -> None:
+        assert list(check_argument_mutation(Path("pkg/mod.py"), source)) == []
+
+    def test_DeeplyNestedExpression_DoesNotHitRecursionLimit(self) -> None:
+        expression = " + ".join(["x"] * 1200)
+        source = f"def total(x: int) -> int:\n    return {expression}\n"
+
         assert list(check_argument_mutation(Path("pkg/mod.py"), source)) == []
 
     @pytest.mark.parametrize(

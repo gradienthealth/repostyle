@@ -24,8 +24,6 @@ from repostyle._shared import (
 
 # A method definition, sync or async
 MethodDef = ast.FunctionDef | ast.AsyncFunctionDef
-_MIN_RECORD_FIELDS = 2
-_NON_FIELD_ANNOTATIONS = frozenset({"ClassVar", "InitVar", "KW_ONLY"})
 
 
 @dataclass(frozen=True)
@@ -43,11 +41,6 @@ class ClassFacts:
     inherited or keyword-only field makes the order unknowable."""
     init: MethodDef | None
     """The class's own `__init__`, absent for a generated constructor."""
-    record_fields: tuple[str, ...] = ()
-    """Annotated fields of a dataclass or `NamedTuple` in declaration order,
-    excluding `ClassVar`, `InitVar`, and `KW_ONLY`."""
-    is_named_tuple: bool = False
-    """Whether the class inherits directly from `NamedTuple`."""
 
 
 @dataclass
@@ -56,9 +49,6 @@ class PackageIndex:
 
     classes: dict[str, ClassFacts] = field(default_factory=dict)
     """Each resolvable class, keyed by its simple name."""
-    records: dict[tuple[str, ...], list[ClassFacts]] = field(default_factory=dict)
-    """First-party dataclass and `NamedTuple` classes keyed by ordered field
-    names, for records with at least two fields."""
     sources: list[tuple[Path, ast.Module, str]] = field(default_factory=list)
     """Each non-test module with its tree and config-relative path."""
     first_party_names: dict[Path, frozenset[str]] = field(default_factory=dict)
@@ -95,8 +85,6 @@ def build_index(files: Sequence[tuple[Path, str]]) -> PackageIndex:
         function_names.update(functions)
         for facts in classes:
             class_defs.setdefault(facts.node.name, []).append(facts)
-            if len(facts.record_fields) >= _MIN_RECORD_FIELDS:
-                index.records.setdefault(facts.record_fields, []).append(facts)
     index.classes = {
         name: defs[0]
         for name, defs in class_defs.items()
@@ -122,17 +110,15 @@ def _module_definitions(
 
 
 def _class_facts(path: Path, node: ast.ClassDef) -> ClassFacts:
-    """Builds `ClassFacts` from an explicit `__init__` or record fields."""
+    """Builds `ClassFacts` from an explicit `__init__` or dataclass fields."""
     init = next((m for m in methods(node) if m.name == "__init__"), None)
-    is_dataclass = _is_dataclass(node)
-    is_named_tuple = _is_named_tuple(node)
     if init is not None:
         arguments = init.args
         positional = [*arguments.posonlyargs, *arguments.args][1:]
         declared = [*positional, *arguments.kwonlyargs]
         params = tuple(argument.arg for argument in declared)
         positional_params = tuple(argument.arg for argument in positional)
-    elif is_dataclass:
+    elif _is_dataclass(node):
         params = tuple(
             member.target.id
             for member in node.body
@@ -145,16 +131,7 @@ def _class_facts(path: Path, node: ast.ClassDef) -> ClassFacts:
         positional_params = params if is_ordered else ()
     else:
         params, positional_params = (), ()
-    record_fields = _record_fields(node) if is_dataclass or is_named_tuple else ()
-    return ClassFacts(
-        path,
-        node,
-        params,
-        positional_params,
-        init,
-        record_fields=record_fields,
-        is_named_tuple=is_named_tuple,
-    )
+    return ClassFacts(path, node, params, positional_params, init)
 
 
 def methods(node: ast.ClassDef) -> Iterator[MethodDef]:
@@ -244,28 +221,6 @@ def _is_keyword_only(node: ast.ClassDef) -> bool:
         isinstance(member, ast.AnnAssign)
         and "KW_ONLY" in set(_annotation_names(member.annotation))
         for member in node.body
-    )
-
-
-def _is_named_tuple(node: ast.ClassDef) -> bool:
-    """Reports whether a class inherits directly from `NamedTuple`."""
-    for base in node.bases:
-        name = base.attr if isinstance(base, ast.Attribute) else None
-        if isinstance(base, ast.Name):
-            name = base.id
-        if name == "NamedTuple":
-            return True
-    return False
-
-
-def _record_fields(node: ast.ClassDef) -> tuple[str, ...]:
-    """Returns a record class's annotated fields in declaration order."""
-    return tuple(
-        member.target.id
-        for member in node.body
-        if isinstance(member, ast.AnnAssign)
-        and isinstance(member.target, ast.Name)
-        and not (_NON_FIELD_ANNOTATIONS & set(_annotation_names(member.annotation)))
     )
 
 
