@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.48.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.47.1...repostyle-v0.48.0) (2026-12-09)
+
+
+### Features
+
+* **PROC-4626:** keep application Protocols in port modules ([#221](https://github.com/gradienthealth/repostyle/issues/221)) ([7f0ade1](https://github.com/gradienthealth/repostyle/commit/7f0ade103468ad9fd925a493625d8d933fce32fe))
+
 ## [0.47.1](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.47.0...repostyle-v0.47.1) (2026-12-09)
 
 
