@@ -12,30 +12,11 @@ The house style has two layers, and they do not overlap.
 
 A convention belongs in exactly one layer. Once a judgment convention turns out to be mechanically decidable with near-zero false positives, it graduates to an `RSnnn` rule and leaves this doc. RS024, RS025, and RS026 all took that path. What remains here is the judgment that resisted it.
 
-## A. A docstring states the unit's own contract
+## Docstrings, comments, and stale prose
 
-A docstring covers what *this* unit does: its inputs, outputs, behavior, edge cases, and the errors it raises. It does not describe callers, neighboring services, deployment topology, or someone else's responsibility. That context belongs in a README or a design doc, where it stays current as the topology shifts.
+The `trim-code-docs` and `review-code` skills in the `gradient-workflow` plugin own these: a docstring states only its own unit's contract, a comment explains a non-obvious why, and prose changed by an edit is checked against the current code.
 
-- A sentence describing a neighbor ("the caller then persists this to BigQuery") → cut it, or move it to the neighbor.
-- Change history ("previously this returned a list, now...") → cut it. That lives in the commit and the pull request.
-- A rejected alternative ("we considered a cache but...") → cut it. The docstring states the contract, not the design debate.
-- A project-wide invariant the `CLAUDE.md` already owns → cut it. Do not duplicate it per unit.
-- A docstring that only repeats the unit's name, signature, or types (an attribute documented as "The series.") → delete it. A unit those already explain needs no docstring; RS018 asks for one only where complexity warrants it.
-- A constraint that genuinely shaped this unit → keep it, restated from the unit's own perspective. Write "rejects timestamps before the epoch", not "because downstream BigQuery cannot store them".
-
-RS018 flags the presence and shape of under-documentation. Whether the prose is about the right subject is judgment.
-
-## B. A comment justifies why, not what
-
-A comment earns its place only for a non-obvious *why*: a hidden constraint, a subtle invariant, a bug workaround, or surprising third-party behavior. The identifiers already show the *what*.
-
-- What-narration restating the line below it (`# increment the counter`) → cut it.
-- Absence narration (`# no error handling needed here`, `# intentionally empty`) → cut it. An absence is not a comment-worthy fact.
-- A ticket reference (`PROC-1234`, `#1234`) on ordinary new code → cut it. The ticket lives in the pull request title and the commit, and `git blame` supplies provenance.
-
-Keep a ticket reference only where it carries out-of-band context the reader needs, such as a workaround for an incident or a flag added after an outage. Keep one in a regression test too, where it pins why that specific behavior is defended. RS022 owns the shape of a tag comment. Whether it earns its place is judgment.
-
-## C. Verbs encode cost and failure mode
+## Verbs encode cost and failure mode
 
 The verb tells a reader, without opening the body, whether a call does I/O, can raise, or mutates. A name is syntactically valid whatever verb it picks, so only judgment catches a verb that lies.
 
@@ -50,7 +31,7 @@ Retrieval is layered. At the transport layer, `get_` and `post_` mirror the HTTP
 
 The predicate verbs stay judgment rather than a rule because whether a function signals failure can hinge on a helper it calls, which a linter cannot see. A predicate that swallows its result is mis-named.
 
-## D. Nouns name identity, and clarity beats brevity
+## Nouns name identity, and clarity beats brevity
 
 A noun names what an object *is*, by its responsibility, not by a vague role. RS011 bans the literal `Manager`, `Helper`, `Util`, and `Utils` suffixes. Judgment catches the misses those four words cannot enumerate, such as a `Processor` or `Coordinator` that names what a class loosely does. A class whose best name is a verb usually wants to be a function.
 
@@ -60,7 +41,9 @@ Judgment catches two misses neither reaches. The first is a boolean that reads n
 
 Clarity beats brevity. This codebase is verbose on purpose, and a longer name that removes a guess wins. RS010 owns the fixed abbreviation list. Judgment catches the wide-scope, too-terse name it cannot pre-enumerate: a module-level `data`, `tmp`, or `val`, or a single-letter variable outside a loop, each of which forces the reader to reconstruct intent.
 
-## E. Tests pin contract, not implementation
+A Google Cloud identifier says which of three things it holds. `*_id` is the bare token, such as `project_id` or `bucket_id`, which feeds a Pulumi `project=` or `name=` argument. `*_resource_name` or `*_path` is the full path, such as `projects/{project}` or `buckets/{bucket}/objects/{object}`, which an IAM condition needs. `logical_name` is the Pulumi resource's first positional argument, which is neither. RS051 catches a bare `project` or `bucket` parameter; a `*_name` that holds one of these needs review.
+
+## Tests pin contract, not implementation
 
 Ask this of every assertion: if a refactor preserves the behavior the user actually relies on, would this assertion still pass? If not, it pins implementation. The mechanical test smells are gated by RS013 through RS016. What follows is the semantic residue those token checks cannot see.
 
@@ -70,14 +53,6 @@ Ask this of every assertion: if a refactor preserves the behavior the user actua
 - Incidental call counts: `assert spy.call_count == 3` where the 3 is incidental. This is acceptable only when the count *is* the contract, as in "a 5-item page deduped to 1 request".
 
 Prefer asserting the fields a message must surface over its exact layout. Looping `for sub in ["401", "invalid_client"]: assert sub in str(exc.value)` survives a formatting refactor that `match=r"401 invalid_client: ..."` does not.
-
-## F. Prose stays accurate after edits
-
-The most common find on a polished branch is a docstring or comment that a later edit left stale. Cross-reference each changed docstring against the current signature and body, not against what it said before.
-
-- A concept an earlier edit renamed, now wrong in a docstring still using the old name.
-- A behavior a fix subtly changed, now mis-described by prose written before the fix.
-- An `Args:` or `Returns:` line describing a parameter or return the signature no longer has.
 
 ## Using this canon
 

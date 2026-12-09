@@ -57,7 +57,6 @@ repostyle explain --all             # Show every rule card.
 | [Configuration](docs/configuration.md) | Selection, baselines, exclusions, suppressions, fixers, and per-rule settings. |
 | [Gate suite](docs/gates.md) | The shared ruff base and optional third-party hooks. |
 | [Judgment conventions](docs/judgment-conventions.md) | Review decisions that a linter cannot make. |
-| [Google Cloud naming](docs/gcp-naming.md) | Resource identifiers and current product names. |
 | [Development](docs/development.md) | Local setup, architecture, testing, and releases. |
 
 A finding carries the short remediation. Run `repostyle explain RSnnn` when a rule needs rationale or examples.
