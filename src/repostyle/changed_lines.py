@@ -66,7 +66,7 @@ def _rev_parse(ref: str, directory: Path) -> bool:
     return probe.returncode == 0
 
 
-def changed_lines(path: Path, base: str) -> set[int] | None:
+def changed_lines(path: Path, base: str) -> frozenset[int] | None:
     """Returns the new-file line numbers `path` adds or modifies versus `base`.
 
     Returns:
@@ -96,7 +96,7 @@ def changed_lines(path: Path, base: str) -> set[int] | None:
         )
         if tracked.returncode != 0:
             return None
-    return lines
+    return frozenset(lines)
 
 
 def _run_git(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:

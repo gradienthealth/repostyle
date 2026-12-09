@@ -30,7 +30,7 @@ from repostyle.rules._test_reuse_keys import (
 
 def internal_maximal_setup_groups(
     scoped: list[InternalSetupCandidate],
-) -> list[_SetupGroup]:
+) -> tuple[_SetupGroup, ...]:
     """Returns the longest qualifying prefix for each matching member group."""
     prefix_groups: dict[object, list[_ReuseFunction]] = defaultdict(list)
     for item in scoped:
@@ -70,7 +70,7 @@ def internal_maximal_setup_groups(
             continue
         claimed.update(member.qualified_name for member in reported)
         selected.append(_SetupGroup(group.assignment_count, group.members, reported))
-    return selected
+    return tuple(selected)
 
 
 InternalTEST_REUSE_MINIMUM = 3
@@ -118,11 +118,11 @@ def internal_is_reuse_test_file(path: Path) -> bool:
     return path.suffix == ".py" and _is_test_file(path)
 
 
-def internal_reuse_functions(path: Path, source: str) -> list[_ReuseFunction]:
+def internal_reuse_functions(path: Path, source: str) -> tuple[_ReuseFunction, ...]:
     """Returns directly reviewable functions with their module context."""
     tree = _parse_python(path, source)
     if not isinstance(tree, ast.Module):
-        return []
+        return ()
     context = _import_context(tree, path)
     functions: list[_ReuseFunction] = []
     for statement in tree.body:
@@ -134,7 +134,7 @@ def internal_reuse_functions(path: Path, source: str) -> list[_ReuseFunction]:
                 for member in statement.body
                 if isinstance(member, ast.FunctionDef | ast.AsyncFunctionDef)
             )
-    return functions
+    return tuple(functions)
 
 
 def _shared_helper_candidate(function: _ReuseFunction) -> _SharedHelperCandidate | None:
@@ -164,14 +164,14 @@ class _SharedHelperCandidate:
     function: _ReuseFunction
 
 
-def internal_test_name_terms(name: str) -> set[str]:
+def internal_test_name_terms(name: str) -> frozenset[str]:
     """Returns the meaningful lowercase words in a test function name."""
-    return {
+    return frozenset(
         term.lower()
         for component in name.removeprefix("test_").split("_")
         for term in _TEST_NAME_TERM.findall(component)
         if term.lower() not in _GENERIC_TEST_NAME_TERMS
-    }
+    )
 
 
 _TEST_NAME_TERM = re.compile("[A-Z]+(?=[A-Z][a-z]|\\b)|[A-Z]?[a-z]+|\\d+")

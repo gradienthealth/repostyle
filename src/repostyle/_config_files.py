@@ -8,6 +8,7 @@ packaging -- a Java service, say -- configures the linter the same way.
 from __future__ import annotations
 
 import tomllib
+from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
 
@@ -52,10 +53,11 @@ def _repostyle_table(pyproject: Path | None) -> dict[str, object]:
     them under `[tool.repostyle]`. A missing, unreadable, or settings-free file
     reads as an empty table.
     """
-    return config_table(pyproject) or {}
+    table = config_table(pyproject)
+    return dict(table) if table is not None else {}
 
 
-def config_table(config: Path | None) -> dict[str, object] | None:
+def config_table(config: Path | None) -> Mapping[str, object] | None:
     """Returns the repostyle settings in a config file, or `None` for none."""
     if config is None:
         return None

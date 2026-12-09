@@ -10,7 +10,7 @@ from repostyle._shared import (
 )
 
 
-def internal_atomic_tokens(text: str) -> list[str]:
+def internal_atomic_tokens(text: str) -> tuple[str, ...]:
     """Splits `text` into fill tokens, keeping each backtick span whole.
 
     Whitespace splits `text` into tokens, except inside a backtick `...` span,
@@ -19,7 +19,7 @@ def internal_atomic_tokens(text: str) -> list[str]:
     splits on whitespace alone.
     """
     if text.count("`") % 2:
-        return text.split()
+        return tuple(text.split())
     tokens: list[str] = []
     current = ""
     in_span = False
@@ -35,7 +35,7 @@ def internal_atomic_tokens(text: str) -> list[str]:
             current += char
     if current:
         tokens.append(current)
-    return tokens
+    return tuple(tokens)
 
 
 def internal_display_width(text: str) -> int:

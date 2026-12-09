@@ -43,6 +43,7 @@ from repostyle.rules._violation import (
     RS_IMPERATIVE_DOCSTRING_OPENING,
     RS_INVALID_DOCSTRING_SECTION,
     RS_LOWERCASE_ENTRY_DESCRIPTION,
+    RS_MUTABLE_CONTAINER_EXPOSURE,
     RS_NO_DOUBLE_BACKTICKS,
     RS_NO_NEGATED_BOOLEAN,
     RS_NONSTANDARD_DASH,
@@ -74,6 +75,7 @@ from repostyle.rules._violation import (
     Severity,
     Violation,
 )
+from repostyle.rules.containers import check_mutable_container_exposure
 from repostyle.rules.java import RULES as JAVA_RULES
 from repostyle.rules.plumbing import (
     check_forwarded_collaborator,
@@ -121,6 +123,7 @@ PACKAGE_RULES: dict[str, tuple[PackageCheck, ...]] = {
     RS_DUPLICATE_TYPE_NAME: (check_duplicate_type_name,),
     RS_TEST_ONLY_NAME: (check_test_only_name,),
     RS_RECORD_UNPACKED_TO_TUPLE: (check_record_unpacked_to_tuple,),
+    RS_MUTABLE_CONTAINER_EXPOSURE: (check_mutable_container_exposure,),
 }
 
 
@@ -188,6 +191,7 @@ RULE_SEVERITY: dict[str, Severity] = {
     RS_FIELD_NAME_DIGEST: Severity.WARNING,
     RS_ARGUMENT_MUTATION: Severity.WARNING,
     RS_RECORD_UNPACKED_TO_TUPLE: Severity.WARNING,
+    RS_MUTABLE_CONTAINER_EXPOSURE: Severity.WARNING,
 }
 
 

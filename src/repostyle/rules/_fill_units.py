@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 
 from repostyle._shared import (
     _walk_tree,
@@ -47,7 +47,7 @@ InternalDOUBLE_SPACE_RE = re.compile("([.!?]) {2,}")
 
 def internal_docstring_fill_lines(
     source_lines: list[str], start: int, end: int
-) -> list[InternalFillLine]:
+) -> tuple[InternalFillLine, ...]:
     lines: list[InternalFillLine] = []
     for lineno in range(start + 1, end + 1):
         rendered = source_lines[lineno - 1].rstrip()
@@ -57,12 +57,12 @@ def internal_docstring_fill_lines(
         lines.append(
             InternalFillLine(lineno, rendered, len(rendered) - len(text), text)
         )
-    return lines
+    return tuple(lines)
 
 
 def internal_folded_fill_lines(
     source_lines: list[str], run: tuple[int, ...]
-) -> list[InternalFillLine]:
+) -> tuple[InternalFillLine, ...]:
     """Builds the fill lines of one YAML folded-scalar run."""
     lines: list[InternalFillLine] = []
     for lineno in run:
@@ -73,7 +73,7 @@ def internal_folded_fill_lines(
                 lineno, rendered, len(rendered) - len(text), text, is_folded=True
             )
         )
-    return lines
+    return tuple(lines)
 
 
 def internal_is_bare_string_literal_statement(node: ast.AST) -> bool:
@@ -85,7 +85,7 @@ def internal_is_bare_string_literal_statement(node: ast.AST) -> bool:
     )
 
 
-def internal_is_folded_prose(lines: list[InternalFillLine]) -> bool:
+def internal_is_folded_prose(lines: Sequence[InternalFillLine]) -> bool:
     """Reports whether a YAML folded-scalar run reads as prose."""
     return lines[-1].text.endswith(_FOLDED_PROSE_TERMINATORS)
 
@@ -94,7 +94,7 @@ _FOLDED_PROSE_TERMINATORS = (".", "!", "?")
 
 
 def internal_group_paragraphs(
-    lines: list[InternalFillLine],
+    lines: Sequence[InternalFillLine],
 ) -> Iterator[list[InternalFillLine]]:
     accumulator = InternalParagraphGrouper()
     for line in lines:

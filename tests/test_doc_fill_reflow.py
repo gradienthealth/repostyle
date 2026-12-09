@@ -195,3 +195,14 @@ class TestReflowDocFill:
     def test_NonPythonFile_ReturnsUnchanged(self) -> None:
         source = "aaa\nbbb\n"
         assert fix_doc_fill(Path("README.md"), source) == source
+
+    def test_IdenticalReflowLines_SkipsReplacement(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        source = 'def f():\n    """Summary.\n\n    aaa\n    bbb\n    """\n'
+        monkeypatch.setitem(
+            fix_doc_fill.__globals__,
+            "internal_reflow_unit",
+            lambda unit, _columns: tuple(line.rendered for line in unit),
+        )
+        assert fix_doc_fill(_PY, source) is source

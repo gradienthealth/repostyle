@@ -67,7 +67,7 @@ def fix_doc_fill(
         if rewrapped is None:
             continue
         start, stop = (unit[0].lineno, unit[-1].lineno)
-        if rewrapped == source_lines[start - 1 : stop]:
+        if rewrapped == tuple(source_lines[start - 1 : stop]):
             continue
         replacements.append((start, stop, rewrapped))
     if not replacements:
@@ -77,7 +77,7 @@ def fix_doc_fill(
     return _join_source_lines(source, source_lines)
 
 
-_Replacement = tuple[int, int, list[str]]
+_Replacement = tuple[int, int, tuple[str, ...]]
 
 
 def check_double_space_after_period(path: Path, source: str) -> Iterator[Violation]:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from functools import lru_cache
 
 from repostyle._shared import (
@@ -65,8 +65,8 @@ def internal_dataclass_classes(tree: ast.Module) -> Iterator[ast.ClassDef]:
 
 
 def internal_docstring_bullet_lists(
-    units: list[InternalProseUnit], source_lines: list[str]
-) -> list[list[InternalBulletItem]]:
+    units: Sequence[InternalProseUnit], source_lines: Sequence[str]
+) -> tuple[tuple[InternalBulletItem, ...], ...]:
     """Groups a docstring's bullet units into the lists RS053 judges.
 
     A maximal run of consecutive bullet units whose first lines share one
@@ -94,7 +94,7 @@ def internal_docstring_bullet_lists(
         run.append(InternalBulletItem(lineno, indent + 1, unit.text))
     if run:
         lists.append(run)
-    return lists
+    return tuple(tuple(group) for group in lists)
 
 
 def internal_entry_description(text: str) -> str:
@@ -109,7 +109,7 @@ def internal_entry_description(text: str) -> str:
 
 
 def internal_miscased_bullet_items(
-    items: list[InternalBulletItem],
+    items: Sequence[InternalBulletItem],
 ) -> Iterator[Violation]:
     """Yields RS053's violation for each lowercase item in a prose-cased list.
 
@@ -241,7 +241,7 @@ def _string_literal_symbols(
 
 def internal_unbackticked_references(
     unit: InternalProseUnit, known: frozenset[str]
-) -> list[str]:
+) -> tuple[str, ...]:
     """Returns the distinct known names a prose unit uses without backticks."""
     text = _URI_PATTERN.sub(" ", InternalBACKTICK_SPAN_PATTERN.sub(" ", unit.text))
     if unit.kind == "entry":
@@ -253,7 +253,7 @@ def internal_unbackticked_references(
             continue
         if internal_reads_as_code_reference(name, text, match.start()):
             found.append(name)
-    return found
+    return tuple(found)
 
 
 _URI_PATTERN = re.compile("[a-zA-Z][a-zA-Z0-9+.-]*://\\S+")

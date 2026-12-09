@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 
 from repostyle._shared import (
@@ -85,7 +85,7 @@ def check_banned_abbreviation(path: Path, source: str) -> Iterator[Violation]:
 
 
 def miscased_acronyms_in_prose(
-    text: str, canonical_casing: dict[str, str]
+    text: str, canonical_casing: Mapping[str, str]
 ) -> Iterator[tuple[int, str, str]]:
     """Yields each miscased acronym occurrence in a run of prose text.
 

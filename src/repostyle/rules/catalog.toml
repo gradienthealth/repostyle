@@ -631,3 +631,11 @@ rationale = "Unpacking every field of a record into a plain tuple throws away it
 examples = [{ bad = "def record_key(scanner: ScannerKey) -> tuple[str, str, str]:\n    return (scanner.manufacturer, scanner.model, scanner.serial_number)", good = "def record_key(scanner: ScannerKey) -> ScannerKey:\n    return scanner", note = "Partial keys on a larger record (such as `(entry.scope, entry.capability)` on a multi-field entry) stay untouched." }]
 signals = []
 reference = []
+
+[RS080]
+name = "mutable-container-exposure"
+summary = "Type public return values and frozen dataclass fields with read-only container types instead of mutable ones."
+rationale = "Returning a mutable container (`list`, `dict`, `set`, `bytearray`, `collections` mutable containers, or `MutableMapping`/`MutableSequence`/`MutableSet`) from a public function or method lets callers mutate shared state, and a mutable container field on a `@dataclass(frozen=True)` lets callers change a frozen value in place and makes its generated hash fail when the field takes part in it. Read-only annotations (`tuple`/`Sequence`, `Mapping`, `frozenset`/`AbstractSet`, or `bytes`) let type checkers reject the mutation at the call site. The rule checks outer types (including branches of top-level unions) on non-test public module-level functions, public methods (including `@property`) of public module-level classes whose bases stay within the repository or `object`/`Generic`/`Protocol`, and fields of verified `@dataclasses.dataclass(frozen=True)` classes. Private and dunder names, `@override` methods, `ClassVar`/`InitVar` fields, nested generics such as `tuple[list[int], ...]`, shadowed builtins, unverified imports, and test files are skipped."
+examples = [{ bad = "@dataclass(frozen=True)\nclass Policy:\n    allowed_hosts: list[str]\n\ndef load_headers() -> dict[str, str]:\n    return {'accept': 'application/json'}", good = "@dataclass(frozen=True)\nclass Policy:\n    allowed_hosts: tuple[str, ...]\n\ndef load_headers() -> Mapping[str, str]:\n    return {'accept': 'application/json'}", note = "Callers that genuinely need a mutable copy build one explicitly (`list(policy.allowed_hosts)` or `dict(load_headers())`)." }]
+signals = []
+reference = []

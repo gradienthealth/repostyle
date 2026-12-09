@@ -7,7 +7,7 @@ Acronym casing, banned abbreviations, vague class suffixes, boolean naming, the
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from functools import lru_cache
 from pathlib import Path
 
@@ -127,7 +127,7 @@ def check_acronym_casing(path: Path, source: str) -> Iterator[Violation]:
 
 
 @lru_cache(maxsize=128)
-def effective_prose_acronyms(pyproject: Path | None) -> dict[str, str]:
+def effective_prose_acronyms(pyproject: Path | None) -> Mapping[str, str]:
     """Returns the uppercased-to-canonical acronym map RS049 corrects prose to.
 
     The map is the shipped acronyms plus `acronyms-extra` minus

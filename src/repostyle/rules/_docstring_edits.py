@@ -6,7 +6,7 @@ import ast
 import io
 import re
 import tokenize
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from repostyle._shared import (
@@ -122,7 +122,7 @@ def fix_docstring_terminal_punctuation(
     return _join_source_lines(source, source_lines) if changed else source
 
 
-def internal_backticks_a_code_symbol(units: list[InternalProseUnit]) -> bool:
+def internal_backticks_a_code_symbol(units: Sequence[InternalProseUnit]) -> bool:
     """Reports whether a docstring already backticks a code-shaped token.
 
     A backticked span whose content holds a distinctive identifier is the
@@ -157,7 +157,7 @@ DOUBLE_BACKTICK_PATTERN = re.compile("(?<!`)``(?!`)")
 
 def internal_comment_bullet_lists(
     block: list[tuple[int, int, str]],
-) -> list[list[InternalBulletItem]]:
+) -> tuple[tuple[InternalBulletItem, ...], ...]:
     """Groups a comment block's bullet lines into the lists RS053 judges.
 
     A line whose post-hash text opens with a bullet marker starts an item; a
@@ -196,7 +196,7 @@ def internal_comment_bullet_lists(
     items.extend(_comment_finish_bullet_item(open_item))
     if items:
         lists.append(items)
-    return lists
+    return tuple(tuple(group) for group in lists)
 
 
 def _comment_body(comment: str) -> tuple[int, str]:

@@ -27,6 +27,7 @@ from repostyle.rules._record_imports import (
     ModuleImports,
     ModuleParts,
     collect_imports,
+    module_parts,
 )
 
 _MAX_INHERITANCE_DEPTH = 32
@@ -220,7 +221,7 @@ def build_record_index(index: PackageIndex) -> RecordIndex:
     by_name: dict[str, list[_RawClass]] = {}
     imports: dict[Path, ModuleImports] = {}
     for path, tree, relative in index.sources:
-        mod_parts = _module_parts(relative)
+        mod_parts = module_parts(relative)
         mod_imports = collect_imports(tree, relative, index.first_party_names[path])
         imports[path] = mod_imports
         path_classes: dict[str, _RawClass] = {}
@@ -265,12 +266,6 @@ def _merge_disjoint(
     if set(existing) & set(additions):
         return None
     return existing + additions
-
-
-def _module_parts(relative: str) -> ModuleParts:
-    """Splits a config-relative module path into package/module name parts."""
-    parts = Path(relative).with_suffix("").parts
-    return parts[:-1] if parts and parts[-1] == "__init__" else parts
 
 
 def _pick_candidate(

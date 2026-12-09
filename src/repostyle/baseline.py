@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from collections.abc import Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from pathlib import Path
 from typing import NamedTuple
 
@@ -90,7 +92,7 @@ def save(path: Path, baseline: Baseline) -> None:
 
 
 def build(
-    findings: dict[Path, list[Violation]], root: Path, rules: frozenset[str]
+    findings: Mapping[Path, Sequence[Violation]], root: Path, rules: frozenset[str]
 ) -> Baseline:
     """Counts `findings` per file per rule into a fresh baseline."""
     counts: dict[str, dict[str, int]] = {}
@@ -103,12 +105,14 @@ def build(
     return Baseline(rules=frozenset(rules), counts=counts)
 
 
-def keys(findings: dict[Path, list[Violation]], root: Path) -> set[str]:
+def keys(findings: Mapping[Path, Sequence[Violation]], root: Path) -> frozenset[str]:
     """Returns the baseline keys for the files a scan covered."""
-    return {_key(path, root) for path in findings}
+    return frozenset(_key(path, root) for path in findings)
 
 
-def refresh(existing: Baseline, current: Baseline, scanned: set[str]) -> Baseline:
+def refresh(
+    existing: Baseline, current: Baseline, scanned: AbstractSet[str]
+) -> Baseline:
     """Merges a fresh scan into an existing baseline, admitting only new rules.
 
     A count drops to whatever the tree now holds, so fixing a finding retires
@@ -145,8 +149,8 @@ def refresh(existing: Baseline, current: Baseline, scanned: set[str]) -> Baselin
 
 
 def filter_baselined(
-    path: Path, violations: list[Violation], baseline: Baseline, root: Path
-) -> list[Violation]:
+    path: Path, violations: Sequence[Violation], baseline: Baseline, root: Path
+) -> Sequence[Violation]:
     """Drops each path's grandfathered findings, keeping the excess.
 
     Within one rule the findings kept are the last ones in file order. Which

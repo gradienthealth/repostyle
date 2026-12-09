@@ -47,7 +47,7 @@ same four languages.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 
 from repostyle._shared import (
@@ -402,7 +402,7 @@ def _is_correctable_comment(comment_string: str) -> bool:
 
 
 def _recased_comment_line(
-    line: str, column: int, comment_string: str, canonical_casing: dict[str, str]
+    line: str, column: int, comment_string: str, canonical_casing: Mapping[str, str]
 ) -> str:
     """Returns `line` with each miscased acronym in its comment recased.
 

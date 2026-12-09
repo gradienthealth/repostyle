@@ -116,7 +116,7 @@ def check_test_only_name(
         for name, line, col, decorators in package.candidates(module):
             if decorators or name in module.name_loads:
                 continue
-            paths = package.referencing.get(name, set()) - {module.path}
+            paths = package.referencing.get(name, frozenset()) - {module.path}
             if not paths or not all(_is_test_file(path) for path in paths):
                 continue
             yield (

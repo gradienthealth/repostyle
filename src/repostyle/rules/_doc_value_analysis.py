@@ -131,7 +131,7 @@ def internal_describes_return(body: str) -> bool:
 
 def internal_exceptions_described_in_prose(
     docstring: str, node: ast.FunctionDef | ast.AsyncFunctionDef
-) -> list[str]:
+) -> tuple[str, ...]:
     """Lists exception types that unstructured docstring prose describes.
 
     Named references come from the body prose. An unnamed `Raises if/when ...`
@@ -150,7 +150,7 @@ def internal_exceptions_described_in_prose(
         )
     ):
         names.append(raised[0])
-    return names
+    return tuple(names)
 
 
 _UNNAMED_RAISE_CONDITION_PATTERN = re.compile(

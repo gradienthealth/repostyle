@@ -16,7 +16,7 @@ from repostyle.rules._docstring_entries import (
 
 def internal_raised_exception_types(
     node: ast.FunctionDef | ast.AsyncFunctionDef,
-) -> list[str]:
+) -> tuple[str, ...]:
     """Lists the specific exception types the function's own body raises.
 
     Collects the class name of every `raise SomeError(...)` or `raise
@@ -40,7 +40,7 @@ def internal_raised_exception_types(
             if name is not None and name not in names:
                 names.append(name)
         stack.extend(reversed(list(ast.iter_child_nodes(child))))
-    return names
+    return tuple(names)
 
 
 def _exception_type_name(exc: ast.expr) -> str | None:
@@ -93,7 +93,9 @@ def internal_has_return_annotation(
     return not (isinstance(annotation, ast.Constant) and annotation.value is None)
 
 
-def internal_param_names(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
+def internal_param_names(
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> tuple[str, ...]:
     """Lists a function's parameter names, excluding a leading `self`/`cls`."""
     args = node.args
     positional = args.posonlyargs + args.args
@@ -104,7 +106,7 @@ def internal_param_names(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[s
         names.append(args.kwarg.arg)
     if positional and positional[0].arg in ("self", "cls"):
         names = names[1:]
-    return names
+    return tuple(names)
 
 
 def internal_public_functions(
@@ -157,7 +159,9 @@ def internal_returns_multi_element_tuple(
     return len(elements) >= 2
 
 
-def internal_split_docstring(docstring: str) -> tuple[str, set[str], set[str]]:
+def internal_split_docstring(
+    docstring: str,
+) -> tuple[str, frozenset[str], frozenset[str]]:
     """Splits a cleaned docstring into body prose and documented names.
 
     Args:
@@ -169,10 +173,10 @@ def internal_split_docstring(docstring: str) -> tuple[str, set[str], set[str]]:
     sections = internal_group_by_section(docstring)
     body = "\n".join(sections.get(None, ()))
     documented_args = internal_entries(sections, _ARGS_CAPTIONS, _ARG_ENTRY_PATTERN)
-    documented_raises = {
+    documented_raises = frozenset(
         name.rpartition(".")[2]
         for name in internal_entries(sections, {"Raises"}, _RAISES_ENTRY_PATTERN)
-    }
+    )
     return (body, documented_args, documented_raises)
 
 

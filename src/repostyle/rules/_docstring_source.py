@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import NamedTuple
 
 from repostyle.rules._prose_sources import (
@@ -57,16 +57,18 @@ def internal_docstring_constant(node: ast.AST) -> ast.Constant | None:
     return None
 
 
-def internal_docstring_prose_units(constant: ast.Constant) -> list[InternalProseUnit]:
+def internal_docstring_prose_units(
+    constant: ast.Constant,
+) -> tuple[InternalProseUnit, ...]:
     """Groups a docstring's lines into summary, body, and entry units."""
     segmenter = InternalDocstringSegmenter()
     for line in internal_doc_lines(constant):
         segmenter.consume(line)
     segmenter.close()
-    return segmenter.units
+    return tuple(segmenter.units)
 
 
-def internal_doc_lines(constant: ast.Constant) -> list[InternalDocLine]:
+def internal_doc_lines(constant: ast.Constant) -> tuple[InternalDocLine, ...]:
     """Splits a docstring literal into structure-tagged source lines.
 
     The first line abuts the opening quote, so it anchors its column at the
@@ -87,7 +89,7 @@ def internal_doc_lines(constant: ast.Constant) -> list[InternalDocLine]:
         column = constant.col_offset if index == 0 else len(line) - len(line.lstrip())
         relative = 0 if index == 0 else max(0, column - margin)
         result.append(InternalDocLine(lineno, column, relative, line.strip()))
-    return result
+    return tuple(result)
 
 
 def internal_docstring_summary_line(docstring: str) -> str:
@@ -119,7 +121,7 @@ InternalBACKTICK_SPAN_PATTERN = re.compile("`[^`]*`")
 
 
 def internal_has_indented_section_body(
-    lines: list[InternalDocLine], index: int
+    lines: Sequence[InternalDocLine], index: int
 ) -> bool:
     """Reports whether the line at `index` owns an indented section body.
 
