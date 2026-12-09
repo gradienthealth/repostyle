@@ -1,9 +1,9 @@
 """First-party record field index and annotation resolver for RS079.
 
 Builds on `PackageIndex` without re-parsing files: resolves inherited dataclass
-field lists in MRO order (skipping subclasses with unresolvable bases) and
-resolves parameter, local, and iterable type annotations to the record class
-they name.
+field lists in MRO order (applying subclass `ClassVar`/`InitVar` removals and
+skipping subclasses with unresolvable bases), refuses any class name bound more
+than once in a module, and resolves parameter, local, and iterable annotations.
 """
 
 from __future__ import annotations
@@ -12,20 +12,24 @@ import ast
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from repostyle.rules._class_index import PackageIndex, _annotation_names, _is_dataclass
+from repostyle.rules._class_index import PackageIndex, _is_dataclass
 from repostyle.rules._record_annotations import (
+    classify_field_annotation,
     dotted_parts,
     iterable_element_expr,
     simple_name,
     unwrap_optional,
 )
+from repostyle.rules._record_imports import (
+    ModuleImports,
+    ModuleParts,
+    collect_imports,
+)
 
 _IGNORED_BASES = frozenset({"Generic", "object"})
 _MIN_RECORD_FIELDS = 2
-_NON_FIELD_ANNOTATIONS = frozenset({"ClassVar", "InitVar", "KW_ONLY"})
 
 _ClassKey = tuple[Path, str]
-_ModuleParts = tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -50,14 +54,6 @@ class TypeBinding:
     """The resolved record class when the variable is an iterable of one."""
 
 
-@dataclass(frozen=True)
-class _ModuleImports:
-    """First-party symbol and module imports visible in one module."""
-
-    symbols: dict[str, tuple[str, _ModuleParts]]
-    modules: dict[str, _ModuleParts]
-
-
 @dataclass
 class RecordIndex:
     """Resolves record classes and type annotations across a package."""
@@ -66,7 +62,7 @@ class RecordIndex:
     """Non-test modules reused from `PackageIndex`."""
     _by_path: dict[Path, dict[str, _RawClass]]
     _by_name: dict[str, list[_RawClass]]
-    _imports: dict[Path, _ModuleImports]
+    _imports: dict[Path, ModuleImports]
     _records: dict[_ClassKey, RecordInfo]
     _field_cache: dict[_ClassKey, tuple[str, ...] | None] = field(default_factory=dict)
 
@@ -116,13 +112,13 @@ class RecordIndex:
         node = raw.node
         if _is_named_tuple(node):
             is_valid = all(_is_named_tuple_base(base) for base in node.bases)
-            return _own_record_fields(node) if is_valid else None
+            return _merge_body_fields((), node) if is_valid else None
         if not _is_dataclass(node):
             return None
         inherited = self._inherited_dataclass_fields(raw, visiting)
         if inherited is None:
             return None
-        return _merge_field_order(inherited, _own_record_fields(node))
+        return _merge_body_fields(inherited, node)
 
     def _inherited_dataclass_fields(
         self, raw: _RawClass, visiting: frozenset[_ClassKey]
@@ -138,7 +134,10 @@ class RecordIndex:
             base_fields = self._resolve_fields(base_raw, visiting)
             if base_fields is None:
                 return None
-            collected = _merge_field_order(collected, base_fields)
+            removed = _body_removals(base_raw.node)
+            if removed is None:
+                return None
+            collected = _apply_base_fields(collected, base_fields, removed)
         return collected
 
     def _resolve_attribute(self, node: ast.Attribute, path: Path) -> _RawClass | None:
@@ -147,7 +146,11 @@ class RecordIndex:
         if imported is None:
             return None
         prefix = dotted_parts(node.value)
-        if not prefix or prefix[0] not in imported.modules:
+        if (
+            not prefix
+            or prefix[0] in imported.ambiguous_modules
+            or prefix[0] not in imported.modules
+        ):
             return None
         mod_parts = imported.modules[prefix[0]] + prefix[1:]
         return _pick_candidate(self._by_name.get(node.attr, ()), mod_parts)
@@ -166,11 +169,13 @@ class RecordIndex:
         return fields
 
     def _resolve_name(self, name: str, path: Path) -> _RawClass | None:
-        """Resolves a bare class name defined in or imported into `path`."""
+        """Resolves a bare class name if unambiguously bound in `path`."""
+        imported = self._imports.get(path)
+        if imported is not None and name in imported.ambiguous_symbols:
+            return None
         local = self._by_path.get(path, {}).get(name)
         if local is not None:
             return local
-        imported = self._imports.get(path)
         if imported is None or name not in imported.symbols:
             return None
         original, mod_parts = imported.symbols[name]
@@ -192,10 +197,10 @@ def build_record_index(index: PackageIndex) -> RecordIndex:
     """Builds a `RecordIndex` over `index.sources` with inherited fields."""
     by_path: dict[Path, dict[str, _RawClass]] = {}
     by_name: dict[str, list[_RawClass]] = {}
-    imports: dict[Path, _ModuleImports] = {}
+    imports: dict[Path, ModuleImports] = {}
     for path, tree, relative in index.sources:
         mod_parts = _module_parts(relative)
-        imports[path] = _collect_imports(tree, relative, index.first_party_names[path])
+        imports[path] = collect_imports(tree, relative, index.first_party_names[path])
         path_classes: dict[str, _RawClass] = {}
         for node in tree.body:
             if isinstance(node, ast.ClassDef):
@@ -213,40 +218,36 @@ class _RawClass:
     """One top-level class definition collected from a non-test module."""
 
     path: Path
-    module_parts: _ModuleParts
+    module_parts: ModuleParts
     node: ast.ClassDef
 
 
-def _collect_imports(
-    tree: ast.Module, relative: str, first_party_names: frozenset[str]
-) -> _ModuleImports:
-    """Collects first-party symbol and module imports across `tree`."""
-    symbols: dict[str, tuple[str, _ModuleParts]] = {}
-    modules: dict[str, _ModuleParts] = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom):
-            entry = _from_import_entries(node, relative, first_party_names)
-            symbols.update(entry.symbols)
-            modules.update(entry.modules)
-        elif isinstance(node, ast.Import):
-            modules.update(_plain_import_entries(node, first_party_names))
-    return _ModuleImports(symbols, modules)
+def _apply_base_fields(
+    existing: tuple[str, ...],
+    base_fields: tuple[str, ...],
+    removed: frozenset[str],
+) -> tuple[str, ...]:
+    """Applies one base's fields and `ClassVar`/`InitVar` removals."""
+    kept = [name for name in existing if name not in removed]
+    seen = set(kept)
+    for name in base_fields:
+        if name not in seen:
+            kept.append(name)
+            seen.add(name)
+    return tuple(kept)
 
 
-def _from_import_entries(
-    node: ast.ImportFrom, relative: str, first_party_names: frozenset[str]
-) -> _ModuleImports:
-    """Extracts first-party symbol and module entries from one `ImportFrom`."""
-    mod_parts = _resolved_from_parts(node, relative)
-    symbols: dict[str, tuple[str, _ModuleParts]] = {}
-    modules: dict[str, _ModuleParts] = {}
-    for alias in node.names:
-        bound = alias.asname or alias.name
-        if bound not in first_party_names:
-            continue
-        symbols[bound] = (alias.name, mod_parts)
-        modules[bound] = (*mod_parts, alias.name)
-    return _ModuleImports(symbols, modules)
+def _body_removals(node: ast.ClassDef) -> frozenset[str] | None:
+    """Returns fields overridden as `ClassVar` or `InitVar`, or `None`."""
+    removed: set[str] = set()
+    for member in node.body:
+        if isinstance(member, ast.AnnAssign) and isinstance(member.target, ast.Name):
+            kind = classify_field_annotation(member.annotation)
+            if kind == "unsure":
+                return None
+            if kind == "remove":
+                removed.add(member.target.id)
+    return frozenset(removed)
 
 
 def _is_ignored_base(base: ast.expr) -> bool:
@@ -267,33 +268,35 @@ def _is_named_tuple_base(base: ast.expr) -> bool:
     return name == "NamedTuple" or name in _IGNORED_BASES
 
 
-def _merge_field_order(
-    existing: tuple[str, ...], additions: tuple[str, ...]
-) -> tuple[str, ...]:
-    """Appends unseen field names from `additions`, preserving order."""
-    seen = set(existing)
-    return existing + tuple(name for name in additions if name not in seen)
+def _merge_body_fields(
+    inherited: tuple[str, ...], node: ast.ClassDef
+) -> tuple[str, ...] | None:
+    """Merges fields and `ClassVar`/`InitVar` removals from `node`."""
+    ordered = list(inherited)
+    for member in node.body:
+        if not (
+            isinstance(member, ast.AnnAssign) and isinstance(member.target, ast.Name)
+        ):
+            continue
+        kind = classify_field_annotation(member.annotation)
+        if kind == "unsure":
+            return None
+        name = member.target.id
+        if kind == "remove":
+            ordered = [field_name for field_name in ordered if field_name != name]
+        elif kind == "field" and name not in ordered:
+            ordered.append(name)
+    return tuple(ordered)
 
 
-def _module_parts(relative: str) -> _ModuleParts:
+def _module_parts(relative: str) -> ModuleParts:
     """Splits a config-relative module path into package/module name parts."""
     parts = Path(relative).with_suffix("").parts
     return parts[:-1] if parts and parts[-1] == "__init__" else parts
 
 
-def _own_record_fields(node: ast.ClassDef) -> tuple[str, ...]:
-    """Returns a class body's own annotated field names in order."""
-    return tuple(
-        member.target.id
-        for member in node.body
-        if isinstance(member, ast.AnnAssign)
-        and isinstance(member.target, ast.Name)
-        and not (_NON_FIELD_ANNOTATIONS & set(_annotation_names(member.annotation)))
-    )
-
-
 def _pick_candidate(
-    candidates: tuple[_RawClass, ...] | list[_RawClass], mod_parts: _ModuleParts
+    candidates: tuple[_RawClass, ...] | list[_RawClass], mod_parts: ModuleParts
 ) -> _RawClass | None:
     """Picks a single matching class from `candidates` using `mod_parts`."""
     if len(candidates) == 1:
@@ -307,29 +310,3 @@ def _pick_candidate(
         and cand.module_parts[-len(mod_parts) :] == mod_parts
     ]
     return matched[0] if len(matched) == 1 else None
-
-
-def _plain_import_entries(
-    node: ast.Import, first_party_names: frozenset[str]
-) -> dict[str, _ModuleParts]:
-    """Extracts first-party module bindings from one `import` statement."""
-    modules: dict[str, _ModuleParts] = {}
-    for alias in node.names:
-        parts = tuple(alias.name.split("."))
-        bound = alias.asname or parts[0]
-        if bound in first_party_names:
-            modules[bound] = parts if alias.asname else (parts[0],)
-    return modules
-
-
-def _resolved_from_parts(node: ast.ImportFrom, relative: str) -> _ModuleParts:
-    """Resolves a relative or absolute `from ... import` module to parts."""
-    module_parts = tuple(node.module.split(".")) if node.module else ()
-    if node.level == 0:
-        return module_parts
-    parent_parts = Path(relative).parent.parts
-    trim = node.level - 1
-    if trim > len(parent_parts):
-        return module_parts
-    base = parent_parts[: len(parent_parts) - trim] if trim else parent_parts
-    return (*base, *module_parts)

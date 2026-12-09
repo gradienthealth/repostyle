@@ -60,6 +60,8 @@ class ScopeBindings:
     """Parameter and local names bound in the function, excluding receivers."""
     mutable_collections: frozenset[str]
     """Subset of `names` annotated or bound as a builtin mutable collection."""
+    barriers: frozenset[str] = frozenset()
+    """Names declared `global` or rebound via `nonlocal` blocking lookup."""
 
 
 def function_scope(function: FunctionNode) -> ScopeBindings:
@@ -75,11 +77,13 @@ def function_scope(function: FunctionNode) -> ScopeBindings:
     )
     mutable_locals = frozenset(
         name
-        for node, _ in iter_own_nodes(function.body, frozenset())
+        for node, shadowed in iter_own_nodes(function.body, frozenset())
         for name in local_mutable_names(node)
+        if name not in shadowed
     )
     mutable = (params.mutable_collections | mutable_locals | kwarg) & names
-    return ScopeBindings(names=names, mutable_collections=mutable)
+    barriers = body.declared_global | (body.declared_nonlocal & body.rebound)
+    return ScopeBindings(names=names, mutable_collections=mutable, barriers=barriers)
 
 
 def parameter_bindings(function: FunctionNode) -> FunctionParams:
@@ -137,15 +141,18 @@ def iter_own_nodes(
 ) -> Iterator[OwnNode]:
     """Yields nodes in a function's own scope using an explicit stack.
 
-    Visits definition-time expressions (decorators, defaults, class bases) of
-    nested definitions in the defining scope without descending into nested
-    bodies. Tracks comprehension loop targets as shadowed within their own
-    comprehension.
+    Visits definition-time expressions (decorators, defaults, class headers,
+    and nested class bodies including their method headers) without descending
+    into nested function or lambda bodies. Tracks comprehension loop targets
+    and nested class-body names as shadowed within their own scope.
     """
     pending: list[OwnNode] = [(node, shadowed) for node in reversed(list(nodes))]
     while pending:
         node, current_shadowed = pending.pop()
-        if isinstance(node, _NESTED_SCOPE_NODES):
+        if isinstance(node, ast.ClassDef):
+            pending.extend(reversed(_class_def_children(node, current_shadowed)))
+            continue
+        if isinstance(node, (*_FUNCTION_NODES, ast.Lambda)):
             children = _definition_time_children(node)
             pending.extend((child, current_shadowed) for child in reversed(children))
             continue
@@ -157,6 +164,30 @@ def iter_own_nodes(
         else:
             children = list(ast.iter_child_nodes(node))
             pending.extend((child, current_shadowed) for child in reversed(children))
+
+
+def _class_def_children(node: ast.ClassDef, shadowed: frozenset[str]) -> list[OwnNode]:
+    """Pairs a nested class's header and body with their shadowed sets."""
+    header = [(child, shadowed) for child in _definition_time_children(node)]
+    class_shadowed = shadowed | _class_local_names(node)
+    body = [(stmt, class_shadowed) for stmt in node.body]
+    return [*header, *body]
+
+
+def _class_local_names(node: ast.ClassDef) -> frozenset[str]:
+    """Returns names bound directly in a class body, outside method bodies."""
+    names: set[str] = set()
+    pending: list[ast.AST] = list(node.body)
+    while pending:
+        current = pending.pop()
+        if isinstance(current, _NESTED_SCOPE_NODES):
+            if isinstance(current, (*_FUNCTION_NODES, ast.ClassDef)):
+                names.add(current.name)
+            continue
+        names.update(_statement_rebindings(current))
+        if not isinstance(current, _COMP_NODES):
+            pending.extend(ast.iter_child_nodes(current))
+    return frozenset(names)
 
 
 def _comprehension_children(

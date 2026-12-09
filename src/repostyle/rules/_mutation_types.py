@@ -2,7 +2,8 @@
 
 Identifies parameter annotations and local bindings that denote builtin mutable
 collections (`list`, `dict`, `set`, `bytearray`, `collections` mutable
-containers, and `MutableMapping`/`MutableSequence`/`MutableSet`).
+containers, and `MutableMapping`/`MutableSequence`/`MutableSet`) using explicit
+stacks so deep annotations never hit Python's recursion limit.
 """
 
 from __future__ import annotations
@@ -67,33 +68,37 @@ def is_mutable_annotation(annotation: ast.expr | None) -> bool:
     """Reports whether `annotation` names a builtin mutable collection."""
     if annotation is None:
         return False
-    if isinstance(annotation, ast.Constant) and isinstance(annotation.value, str):
-        try:
-            parsed = ast.parse(annotation.value, mode="eval")
-        except SyntaxError:
-            return False
-        return is_mutable_annotation(parsed.body)
-    if isinstance(annotation, ast.BinOp) and isinstance(annotation.op, ast.BitOr):
-        return is_mutable_annotation(annotation.left) or is_mutable_annotation(
-            annotation.right
-        )
-    if isinstance(annotation, ast.Subscript):
-        return _is_mutable_subscript(annotation)
-    return _is_mutable_type_ref(annotation)
+    pending: list[ast.expr] = [annotation]
+    while pending:
+        is_match, children = _annotation_step(pending.pop())
+        if is_match:
+            return True
+        pending.extend(children)
+    return False
 
 
-def _is_mutable_subscript(annotation: ast.Subscript) -> bool:
-    """Reports whether a subscripted annotation is a mutable collection."""
+def _annotation_step(node: ast.expr) -> tuple[bool, tuple[ast.expr, ...]]:
+    """Checks one annotation node, returning `(is_mutable, unwrapped)`."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        parsed = _parse_annotation_string(node.value)
+        return False, () if parsed is None else (parsed,)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        return False, (node.right, node.left)
+    if isinstance(node, ast.Subscript):
+        return _inspect_subscript(node)
+    return _is_mutable_type_ref(node), ()
+
+
+def _inspect_subscript(annotation: ast.Subscript) -> tuple[bool, tuple[ast.expr, ...]]:
+    """Checks a subscripted annotation, returning `(is_mutable, unwrapped)`."""
     wrapper = _simple_name(annotation.value)
     if wrapper in _UNION_WRAPPERS:
         if isinstance(annotation.slice, ast.Tuple):
-            return any(is_mutable_annotation(elt) for elt in annotation.slice.elts)
-        return is_mutable_annotation(annotation.slice)
+            return False, tuple(annotation.slice.elts)
+        return False, (annotation.slice,)
     if wrapper == "Annotated" and isinstance(annotation.slice, ast.Tuple):
-        return bool(annotation.slice.elts) and is_mutable_annotation(
-            annotation.slice.elts[0]
-        )
-    return _is_mutable_type_ref(annotation.value)
+        return False, (annotation.slice.elts[0],) if annotation.slice.elts else ()
+    return _is_mutable_type_ref(annotation.value), ()
 
 
 def _is_mutable_type_ref(node: ast.expr) -> bool:
@@ -110,15 +115,18 @@ def _is_mutable_type_ref(node: ast.expr) -> bool:
 
 def _mutable_assigned_names(target: ast.expr, value: ast.expr) -> Iterator[str]:
     """Yields names in `target` bound to a mutable collection expression."""
-    if isinstance(target, ast.Name) and _is_mutable_value(value):
-        yield target.id
-    elif (
-        isinstance(target, ast.Tuple | ast.List)
-        and isinstance(value, ast.Tuple | ast.List)
-        and len(target.elts) == len(value.elts)
-    ):
-        for subtarget, subvalue in zip(target.elts, value.elts, strict=True):
-            yield from _mutable_assigned_names(subtarget, subvalue)
+    pending: list[tuple[ast.expr, ast.expr]] = [(target, value)]
+    while pending:
+        current_target, current_value = pending.pop()
+        if isinstance(current_target, ast.Name) and _is_mutable_value(current_value):
+            yield current_target.id
+        elif (
+            isinstance(current_target, ast.Tuple | ast.List)
+            and isinstance(current_value, ast.Tuple | ast.List)
+            and len(current_target.elts) == len(current_value.elts)
+        ):
+            pairs = list(zip(current_target.elts, current_value.elts, strict=True))
+            pending.extend(reversed(pairs))
 
 
 def _is_mutable_value(value: ast.expr) -> bool:
@@ -143,6 +151,14 @@ def _is_mutable_value(value: ast.expr) -> bool:
         ):
             return True
     return False
+
+
+def _parse_annotation_string(text: str) -> ast.expr | None:
+    """Parses a stringified annotation, returning `None` on error or depth."""
+    try:
+        return ast.parse(text, mode="eval").body
+    except (SyntaxError, RecursionError):
+        return None
 
 
 def _root_name(node: ast.Attribute) -> str | None:

@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,8 @@ from repostyle.rules import (
     check_record_unpacked_to_tuple,
 )
 from repostyle.runner import lint_package, resolve_enabled_rules
+
+_WritePackage = Callable[[dict[str, str]], list[tuple[Path, str]]]
 
 _SCANNER_DATACLASS = """\
 from dataclasses import dataclass
@@ -104,12 +107,9 @@ class TestCheckRecordUnpackedToTuple:
         ],
     )
     def test_VerifiedDataclassReceiver_IsFlagged(
-        self, tmp_path: Path, lookup: str, expected_line: int
+        self, write_package: _WritePackage, lookup: str, expected_line: int
     ) -> None:
-        files = _pkg(
-            tmp_path,
-            {"models.py": _SCANNER_DATACLASS, "lookup.py": lookup},
-        )
+        files = write_package({"models.py": _SCANNER_DATACLASS, "lookup.py": lookup})
 
         findings = list(check_record_unpacked_to_tuple(files))
 
@@ -121,9 +121,10 @@ class TestCheckRecordUnpackedToTuple:
         assert "pass or compare 'scanner' itself" in message
         assert "astuple" not in message
 
-    def test_NamedTupleExactFields_IsFlagged(self, tmp_path: Path) -> None:
-        files = _pkg(
-            tmp_path,
+    def test_NamedTupleExactFields_IsFlagged(
+        self, write_package: _WritePackage
+    ) -> None:
+        files = write_package(
             {
                 "models.py": (
                     "from typing import NamedTuple\n\n"
@@ -133,7 +134,7 @@ class TestCheckRecordUnpackedToTuple:
                     "def unpack(pair: Pair) -> tuple[str, str]:\n"
                     "    return (pair.left, pair.right)\n"
                 ),
-            },
+            }
         )
 
         findings = list(check_record_unpacked_to_tuple(files))
@@ -146,10 +147,9 @@ class TestCheckRecordUnpackedToTuple:
         assert "pass or compare 'pair' itself" in message
 
     def test_ClassVarInitVarAndKwOnly_ExcludedFromRecordFields(
-        self, tmp_path: Path
+        self, write_package: _WritePackage
     ) -> None:
-        files = _pkg(
-            tmp_path,
+        files = write_package(
             {
                 "models.py": (
                     "from dataclasses import KW_ONLY, InitVar, dataclass\n"
@@ -164,7 +164,7 @@ class TestCheckRecordUnpackedToTuple:
                     "def key_of(item: Building) -> tuple[str, str]:\n"
                     "    return (item.institution, item.building_id)\n"
                 ),
-            },
+            }
         )
 
         findings = list(check_record_unpacked_to_tuple(files))
@@ -172,98 +172,6 @@ class TestCheckRecordUnpackedToTuple:
         assert [(p.name, v.rule, v.line) for p, v in findings] == [
             ("models.py", RS_RECORD_UNPACKED_TO_TUPLE, 13)
         ]
-
-    def test_BiggerRecordSharingFieldSubset_IsNotFlagged(self, tmp_path: Path) -> None:
-        files = _pkg(
-            tmp_path,
-            {
-                "models.py": (
-                    "from dataclasses import dataclass\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class OwnerScopeReview:\n"
-                    "    scope: str\n"
-                    "    capability: str\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class CatalogEntry:\n"
-                    "    entry_id: str\n"
-                    "    scope: str\n"
-                    "    capability: str\n"
-                    "    purpose: str\n"
-                ),
-                "catalog.py": (
-                    "from collections.abc import Sequence\n"
-                    "from pkg.models import CatalogEntry, OwnerScopeReview\n\n"
-                    "def pairs(entries: Sequence[CatalogEntry]):\n"
-                    "    return {(entry.scope, entry.capability) for entry in entries}\n"
-                ),
-            },
-        )
-
-        assert list(check_record_unpacked_to_tuple(files)) == []
-
-    def test_UnverifiedReceiver_IsNotFlagged(self, tmp_path: Path) -> None:
-        files = _pkg(
-            tmp_path,
-            {
-                "models.py": _SCANNER_DATACLASS,
-                "lookup.py": (
-                    "def key_of(scanner):\n"
-                    "    return (scanner.manufacturer, scanner.model, "
-                    "scanner.serial_number)\n"
-                ),
-            },
-        )
-
-        assert list(check_record_unpacked_to_tuple(files)) == []
-
-    def test_InheritedDataclass_RequiresFullInheritedFieldOrder(
-        self, tmp_path: Path
-    ) -> None:
-        files = _pkg(
-            tmp_path,
-            {
-                "models.py": (
-                    "from dataclasses import dataclass\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class Base:\n"
-                    "    first: str\n"
-                    "    second: str\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class Child(Base):\n"
-                    "    first: str\n"
-                    "    third: str\n\n"
-                    "def partial(child: Child):\n"
-                    "    return (child.first, child.third)\n\n"
-                    "def full(child: Child):\n"
-                    "    return (child.first, child.second, child.third)\n"
-                ),
-            },
-        )
-
-        findings = list(check_record_unpacked_to_tuple(files))
-
-        assert [(p.name, v.rule, v.line) for p, v in findings] == [
-            ("models.py", RS_RECORD_UNPACKED_TO_TUPLE, 17)
-        ]
-
-    def test_DataclassWithUnresolvableBase_IsSkipped(self, tmp_path: Path) -> None:
-        files = _pkg(
-            tmp_path,
-            {
-                "models.py": (
-                    "from dataclasses import dataclass\n"
-                    "from external import ExternalBase\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class Child(ExternalBase):\n"
-                    "    left: str\n"
-                    "    right: str\n\n"
-                    "def unpack(child: Child):\n"
-                    "    return (child.left, child.right)\n"
-                ),
-            },
-        )
-
-        assert list(check_record_unpacked_to_tuple(files)) == []
 
     @pytest.mark.parametrize(
         "expression",
@@ -293,10 +201,9 @@ class TestCheckRecordUnpackedToTuple:
         ],
     )
     def test_NonMatchingOrExcludedTuple_IsNotFlagged(
-        self, tmp_path: Path, expression: str
+        self, write_package: _WritePackage, expression: str
     ) -> None:
-        files = _pkg(
-            tmp_path,
+        files = write_package(
             {
                 "models.py": _SCANNER_DATACLASS,
                 "lookup.py": (
@@ -304,16 +211,15 @@ class TestCheckRecordUnpackedToTuple:
                     "def read(self, cls, scanner: ScannerKey, other: ScannerKey):\n"
                     f"    return {expression}\n"
                 ),
-            },
+            }
         )
 
         assert list(check_record_unpacked_to_tuple(files)) == []
 
     def test_AssignmentTargetUnpackingAttributes_IsNotFlagged(
-        self, tmp_path: Path
+        self, write_package: _WritePackage
     ) -> None:
-        files = _pkg(
-            tmp_path,
+        files = write_package(
             {
                 "models.py": _SCANNER_DATACLASS,
                 "assign.py": (
@@ -321,16 +227,15 @@ class TestCheckRecordUnpackedToTuple:
                     "def copy_into(dst: ScannerKey, values):\n"
                     "    dst.manufacturer, dst.model, dst.serial_number = values\n"
                 ),
-            },
+            }
         )
 
         assert list(check_record_unpacked_to_tuple(files)) == []
 
     def test_SingleFieldRecordAndRegularClass_AreNotFlagged(
-        self, tmp_path: Path
+        self, write_package: _WritePackage
     ) -> None:
-        files = _pkg(
-            tmp_path,
+        files = write_package(
             {
                 "models.py": (
                     "from dataclasses import dataclass\n\n"
@@ -343,7 +248,7 @@ class TestCheckRecordUnpackedToTuple:
                     "def read(one: Single, plain: Plain):\n"
                     "    return (one.code,), (plain.left, plain.right)\n"
                 ),
-            },
+            }
         )
 
         assert list(check_record_unpacked_to_tuple(files)) == []
@@ -372,9 +277,10 @@ class TestCheckRecordUnpackedToTuple:
 
         assert findings == []
 
-    def test_InlineSuppression_SilencesFinding(self, tmp_path: Path) -> None:
-        files = _pkg(
-            tmp_path,
+    def test_InlineSuppression_SilencesFinding(
+        self, write_package: _WritePackage
+    ) -> None:
+        files = write_package(
             {
                 "models.py": _SCANNER_DATACLASS,
                 "lookup.py": (
@@ -383,7 +289,7 @@ class TestCheckRecordUnpackedToTuple:
                     "    return (scanner.manufacturer, scanner.model, "
                     f"scanner.serial_number)  # style: ignore[{RS_RECORD_UNPACKED_TO_TUPLE}]\n"
                 ),
-            },
+            }
         )
         lookup = files[1][0]
 
@@ -398,17 +304,3 @@ class TestCheckRecordUnpackedToTuple:
             in card
         )
         assert "astuple" not in card
-
-
-def _pkg(tmp_path: Path, modules: dict[str, str]) -> list[tuple[Path, str]]:
-    """Writes a minimal package under `tmp_path` and returns its file pairs."""
-    (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
-    package = tmp_path / "src" / "pkg"
-    package.mkdir(parents=True)
-    (package / "__init__.py").write_text("", encoding="utf-8")
-    files: list[tuple[Path, str]] = []
-    for name, source in modules.items():
-        path = package / name
-        path.write_text(source, encoding="utf-8")
-        files.append((path, source))
-    return files

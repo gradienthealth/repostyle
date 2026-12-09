@@ -55,6 +55,7 @@ _MUTATING_METHODS = frozenset(
         "popitem",
         "popleft",
         "remove",
+        "resize",
         "reverse",
         "rotate",
         "setdefault",
@@ -207,8 +208,10 @@ def _enclosing_kind(
     *,
     is_method_call: bool,
 ) -> str | None:
-    """Resolves `name` against the nearest enclosing scope that binds it."""
+    """Resolves `name` against the nearest enclosing scope or barrier."""
     for scope in reversed(enclosing):
+        if name in scope.barriers:
+            return None
         if name in scope.names:
             if not is_method_call or name in scope.mutable_collections:
                 return "enclosing local"

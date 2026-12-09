@@ -41,8 +41,9 @@ def check_record_unpacked_to_tuple(
     direct constructor call, or `for`/comprehension target over a typed
     iterable), and the attribute names match that record's complete field list
     in declaration order (including inherited dataclass fields when every base
-    resolves). Partial or reordered field tuples, unverified receivers,
-    assignment targets, and test modules are skipped.
+    resolves). Partial or reordered field tuples, unverified or rebound
+    receivers, ambiguous class names, assignment targets, and test modules are
+    skipped.
     """
     if not files:
         return
@@ -72,6 +73,8 @@ def _child_frames(
     """Returns child AST nodes paired with the scope visible inside each."""
     if isinstance(node, _FUNCTION_NODES):
         return _function_frames(node, scope, path, record_index)
+    if isinstance(node, ast.ClassDef):
+        return _class_frames(node, scope, path, record_index)
     if isinstance(node, ast.Lambda):
         return _lambda_frames(node, scope)
     if isinstance(node, ast.For | ast.AsyncFor):
@@ -81,6 +84,20 @@ def _child_frames(
     return [_Frame(child, scope) for child in ast.iter_child_nodes(node)]
 
 
+def _class_frames(
+    node: ast.ClassDef,
+    enclosing: ScopeMap,
+    path: Path,
+    record_index: RecordIndex,
+) -> list[_Frame]:
+    """Builds child frames for a class header and its body scope."""
+    header = [*node.decorator_list, *node.bases, *node.keywords]
+    frames = [_Frame(child, enclosing) for child in header]
+    class_scope = body_local_bindings(node.body, enclosing, path, record_index)
+    frames.extend(_Frame(stmt, class_scope) for stmt in node.body)
+    return frames
+
+
 def _comprehension_frames(
     node: ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp,
     scope: ScopeMap,
@@ -88,21 +105,27 @@ def _comprehension_frames(
     """Builds child frames for a comprehension with each generator's target."""
     frames: list[_Frame] = []
     current = dict(scope)
-    for generator in node.generators:
+    tail_nodes: list[ast.AST] = (
+        [node.key, node.value] if isinstance(node, ast.DictComp) else [node.elt]
+    )
+    for index, generator in enumerate(node.generators):
         frames.append(_Frame(generator.iter, current))
-        current = scope_with_loop_target(current, generator.target, generator.iter)
+        following: list[ast.AST] = [
+            *generator.ifs,
+            *node.generators[index + 1 :],
+            *tail_nodes,
+        ]
+        current = scope_with_loop_target(
+            current, generator.target, generator.iter, following
+        )
         frames.extend(_Frame(clause, current) for clause in generator.ifs)
-    if isinstance(node, ast.DictComp):
-        frames.append(_Frame(node.key, current))
-        frames.append(_Frame(node.value, current))
-    else:
-        frames.append(_Frame(node.elt, current))
+    frames.extend(_Frame(tail, current) for tail in tail_nodes)
     return frames
 
 
 def _for_frames(node: ast.For | ast.AsyncFor, scope: ScopeMap) -> list[_Frame]:
     """Builds child frames for a `for` loop with its bound loop target."""
-    loop_scope = scope_with_loop_target(scope, node.target, node.iter)
+    loop_scope = scope_with_loop_target(scope, node.target, node.iter, node.body)
     frames = [_Frame(node.iter, scope)]
     frames.extend(_Frame(stmt, loop_scope) for stmt in node.body)
     frames.extend(_Frame(stmt, scope) for stmt in node.orelse)
@@ -117,9 +140,10 @@ def _function_frames(
 ) -> list[_Frame]:
     """Builds child frames for a function's header and body."""
     frames = [_Frame(child, enclosing) for child in _header_nodes(node)]
-    fn_scope = dict(enclosing)
-    fn_scope.update(param_bindings(node, path, record_index))
-    fn_scope = body_local_bindings(node.body, fn_scope, path, record_index)
+    params = param_bindings(node, path, record_index)
+    fn_scope = body_local_bindings(
+        node.body, enclosing, path, record_index, initial_bindings=params
+    )
     frames.extend(_Frame(stmt, fn_scope) for stmt in node.body)
     return frames
 
