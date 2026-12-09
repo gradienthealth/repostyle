@@ -151,22 +151,19 @@ def is_final_annotation(
         return False
     target = unwrapped.value if isinstance(unwrapped, ast.Subscript) else unwrapped
     if isinstance(target, ast.Name):
-        if target.id in bindings.final_names:
-            return True
-        return (
+        return target.id in bindings.final_names or (
             is_unimported_allowed
             and target.id == "Final"
             and target.id not in bindings.bound_names
         )
     if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
-        if target.attr != "Final":
-            return False
-        if target.value.id in bindings.typing_modules:
-            return True
-        return (
-            is_unimported_allowed
-            and target.value.id in _TYPING_MODULES
-            and target.value.id not in bindings.bound_names
+        return target.attr == "Final" and (
+            target.value.id in bindings.typing_modules
+            or (
+                is_unimported_allowed
+                and target.value.id in _TYPING_MODULES
+                and target.value.id not in bindings.bound_names
+            )
         )
     return False
 

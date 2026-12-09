@@ -69,16 +69,30 @@ def is_possible_type_expression(
     is_top: bool = True,
 ) -> bool:
     """Reports whether `expr` looks like or might be a type expression."""
-    if isinstance(expr, ast.BinOp):
-        return isinstance(expr.op, ast.BitOr) and _is_possible_type_union(
-            expr, bindings, local_types, local_values
-        )
-    if isinstance(expr, ast.Subscript):
-        return _is_possible_type_subscript(expr, bindings, local_types, local_values)
     if isinstance(expr, ast.Name):
         return _is_possible_type_name(expr.id, bindings, local_types, local_values)
     if isinstance(expr, ast.Attribute):
         return _is_possible_type_attr(expr, bindings)
+    if isinstance(expr, ast.Subscript):
+        return _is_possible_type_subscript(expr, bindings, local_types, local_values)
+    if isinstance(expr, ast.BinOp):
+        return isinstance(expr.op, ast.BitOr) and _is_possible_type_union(
+            expr, bindings, local_types, local_values
+        )
+    return _is_conditional_or_nested_type(
+        expr, bindings, local_types, local_values, is_top=is_top
+    )
+
+
+def _is_conditional_or_nested_type(
+    expr: ast.expr,
+    bindings: TypingBindings,
+    local_types: set[str],
+    local_values: set[str],
+    *,
+    is_top: bool,
+) -> bool:
+    """Handles conditional expressions and nested `None`/string type leaves."""
     if isinstance(expr, ast.IfExp):
         return is_possible_type_expression(
             expr.body, bindings, local_types, local_values, is_top=is_top
