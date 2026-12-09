@@ -11,6 +11,7 @@ from repostyle.rules._violation import (
     RS_BOOLEAN_PREFIX_REQUIRED,
     RS_COGNITIVE_COMPLEXITY,
     RS_DEEPLY_NESTED_TYPE,
+    RS_DELETED_PARAMETER,
     RS_DISCOURAGED_CLASS_SUFFIX,
     RS_DURATION_AS_TIMEDELTA,
     RS_ELEMENT_ORDER,
@@ -64,6 +65,7 @@ from repostyle.rules.filenames import (
     check_filename_extension,
 )
 from repostyle.rules.idioms import (
+    check_deleted_parameter,
     check_range_len_reindex,
 )
 from repostyle.rules.import_layering import (
@@ -131,4 +133,5 @@ RULES: Final[RuleTable] = {
     RS_FIELD_NAME_DIGEST: (check_field_name_digest,),
     RS_ARGUMENT_MUTATION: (check_argument_mutation,),
     RS_FINAL_CONSTANT: (check_final_constant,),
+    RS_DELETED_PARAMETER: (check_deleted_parameter,),
 }

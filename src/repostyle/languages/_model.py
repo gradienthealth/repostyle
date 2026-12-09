@@ -50,15 +50,13 @@ SpanScanner = Callable[[str], Iterator[tuple[int, int]]]
 PathPredicate = Callable[[Path], bool]
 
 
-def _is_unclaimed(path: Path) -> bool:
+def _is_unclaimed(_path: Path) -> bool:
     """Reports no path as a test, for a language without test files."""
-    del path
     return False
 
 
-def _no_spans(source: str) -> Iterator[tuple[int, int]]:
+def _no_spans(_source: str) -> Iterator[tuple[int, int]]:
     """Yields no block spans, for a language without nested blocks."""
-    del source
     yield from ()
 
 

@@ -6,17 +6,107 @@ reads better. RS046 catches the canonical case -- a `for` loop over
 where direct iteration (`for item in seq:`) says the same thing without the
 index. The check is scoped tightly so an index genuinely needed for arithmetic,
 a second sequence, or a call never fires; it does not reach for the weaker
-`enumerate` suggestion, to keep its false-positive rate near zero.
+`enumerate` suggestion, to keep its false-positive rate near zero. RS082
+catches parameters discarded by a leading `del` statement, which silences
+unused-argument linters instead of removing the dead parameter or marking an
+interface-required one with a leading underscore.
 """
 
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from repostyle._shared import _parse_python, _walk_tree
-from repostyle.rules._violation import RS_RANGE_LEN_REINDEX, Violation
+from repostyle.rules._violation import (
+    RS_DELETED_PARAMETER,
+    RS_RANGE_LEN_REINDEX,
+    Violation,
+)
+
+
+def check_deleted_parameter(path: Path, source: str) -> Iterator[Violation]:
+    """Flags parameters discarded by a `del` that opens a function body.
+
+    Ruff ARG and pylint W0613 count `del param` as a use, so the `del` hides an
+    unused parameter. Only `del` statements ahead of any other statement, after
+    an optional docstring, are checked; a later `del` usually frees memory.
+    """
+    tree = _parse_python(path, source)
+    if tree is None:
+        return
+    for node in _walk_tree(tree):
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            yield from _deleted_parameter_violations(node)
+
+
+def _deleted_parameter_violations(
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> Iterator[Violation]:
+    """Yields one violation per bare parameter discarded by a leading `del`."""
+    parameters = _parameter_names(node.args)
+    if not parameters:
+        return
+    start = 1 if _has_docstring(node.body) else 0
+    for stmt in node.body[start:]:
+        if not isinstance(stmt, ast.Delete):
+            break
+        targets = tuple(_iter_delete_targets(stmt.targets))
+        is_pure_param_delete = bool(targets)
+        for target in targets:
+            if isinstance(target, ast.Name) and target.id in parameters:
+                yield Violation(
+                    target.lineno,
+                    target.col_offset + 1,
+                    RS_DELETED_PARAMETER,
+                    f"parameter '{target.id}' is unused and discarded with a "
+                    "leading `del`; remove it, or rename it with a leading "
+                    "underscore when a caller fixes the signature (ruff ARG "
+                    "exempts leading-underscore names)",
+                )
+            else:
+                is_pure_param_delete = False
+        if not is_pure_param_delete:
+            break
+
+
+def _has_docstring(body: Sequence[ast.stmt]) -> bool:
+    """Reports whether `body` opens with a string-literal docstring."""
+    if not body:
+        return False
+    first = body[0]
+    return (
+        isinstance(first, ast.Expr)
+        and isinstance(first.value, ast.Constant)
+        and isinstance(first.value.value, str)
+    )
+
+
+def _iter_delete_targets(targets: Sequence[ast.expr]) -> Iterator[ast.expr]:
+    """Yields leaf targets of a `del` statement, flattening tuples/lists."""
+    for target in targets:
+        if isinstance(target, ast.Tuple | ast.List):
+            yield from _iter_delete_targets(target.elts)
+        else:
+            yield target
+
+
+def _parameter_names(arguments: ast.arguments) -> frozenset[str]:
+    """Returns every parameter name declared by one function signature."""
+    names = [
+        arg.arg
+        for arg in (
+            *arguments.posonlyargs,
+            *arguments.args,
+            *arguments.kwonlyargs,
+        )
+    ]
+    if arguments.vararg is not None:
+        names.append(arguments.vararg.arg)
+    if arguments.kwarg is not None:
+        names.append(arguments.kwarg.arg)
+    return frozenset(names)
 
 
 def check_range_len_reindex(path: Path, source: str) -> Iterator[Violation]:
