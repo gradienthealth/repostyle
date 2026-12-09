@@ -71,7 +71,7 @@ _WORD_PATTERNS = {
 }
 
 
-def check_filename_extension(path: Path, _source: str) -> Iterator[Violation]:
+def check_filename_extension(path: Path) -> Iterator[Violation]:
     """Flags a file extension the configured mapping prefers replaced.
 
     The mapping is a disallowed-extension-to-preferred-extension table read
@@ -95,7 +95,7 @@ def check_filename_extension(path: Path, _source: str) -> Iterator[Violation]:
     )
 
 
-def check_filename_casing(path: Path, _source: str) -> Iterator[Violation]:
+def check_filename_casing(path: Path) -> Iterator[Violation]:
     """Flags a filename stem whose segments don't match the configured case.
 
     The casing (`"kebab"` or `"snake"`) is read from `filename-case`,

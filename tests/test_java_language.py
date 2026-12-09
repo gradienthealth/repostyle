@@ -139,7 +139,7 @@ class TestJavaLayout:
         assert not JAVA.is_test_file(Path(path))
 
     def test_ClassNamedFile_IsExemptFromFilenameCasing(self) -> None:
-        assert list(check_filename_casing(_PATH, "")) == []
+        assert list(check_filename_casing(_PATH)) == []
 
 
 class TestJavaOptIn:

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from pathlib import Path
 
 from repostyle.languages import JavaDeclaration, java_declarations
 from repostyle.rules._violation import (
@@ -25,7 +24,7 @@ from repostyle.rules.naming_abbreviations import (
 from repostyle.rules.naming_special import DISCOURAGED_CLASS_SUFFIXES
 
 
-def check_java_acronym_as_word(_path: Path, source: str) -> Iterator[Violation]:
+def check_java_acronym_as_word(source: str) -> Iterator[Violation]:
     """A Java name writes an acronym as a word: `DicomScp`, not `DICOMScp`.
 
     Google Java style converts a name to camel case word by word, so an acronym
@@ -50,7 +49,7 @@ def check_java_acronym_as_word(_path: Path, source: str) -> Iterator[Violation]:
             )
 
 
-def check_java_banned_abbreviation(_path: Path, source: str) -> Iterator[Violation]:
+def check_java_banned_abbreviation(source: str) -> Iterator[Violation]:
     """Flags a declared Java name that drops letters from a known word.
 
     The vocabulary is RS010's (`cfg`, `ctx`, `req`, `resp`, `conn`, ...). A
@@ -70,9 +69,7 @@ def check_java_banned_abbreviation(_path: Path, source: str) -> Iterator[Violati
                 )
 
 
-def check_java_discouraged_class_suffix(
-    _path: Path, source: str
-) -> Iterator[Violation]:
+def check_java_discouraged_class_suffix(source: str) -> Iterator[Violation]:
     """Flags a Java type named for a vague agent role.
 
     `Manager`, `Helper`, `Util`, and `Utils` name what a type loosely does

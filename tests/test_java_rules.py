@@ -144,7 +144,7 @@ class TestJavaAcronymAsWord:
         ids=["leading_run", "run_before_word", "trailing_run", "parameter"],
     )
     def test_CapitalizedAcronym_IsFlagged(self, source: str) -> None:
-        assert _rules(check_java_acronym_as_word(_PATH, source)) == [RS_ACRONYM_CASING]
+        assert _rules(check_java_acronym_as_word(source)) == [RS_ACRONYM_CASING]
 
     @pytest.mark.parametrize(
         "source",
@@ -158,23 +158,23 @@ class TestJavaAcronymAsWord:
         ids=["camel_acronym", "constant", "one_letter_word", "override", "it_suffix"],
     )
     def test_ConventionalName_IsAccepted(self, source: str) -> None:
-        assert list(check_java_acronym_as_word(_PATH, source)) == []
+        assert list(check_java_acronym_as_word(source)) == []
 
     def test_Finding_NamesTheWordForm(self) -> None:
-        (violation,) = check_java_acronym_as_word(_PATH, "class DICOMScp {}")
+        (violation,) = check_java_acronym_as_word("class DICOMScp {}")
         assert "'Dicom'" in violation.message
 
 
 class TestJavaNamingVocabulary:
     def test_AbbreviatedParameter_IsFlagged(self) -> None:
         source = "class Widget { void send(Request req) {} }"
-        assert _rules(check_java_banned_abbreviation(_PATH, source)) == [
+        assert _rules(check_java_banned_abbreviation(source)) == [
             RS_BANNED_ABBREVIATION
         ]
 
     def test_ManagerType_IsFlagged(self) -> None:
         source = "interface ConnectionManager {}"
-        assert _rules(check_java_discouraged_class_suffix(_PATH, source)) == [
+        assert _rules(check_java_discouraged_class_suffix(source)) == [
             RS_DISCOURAGED_CLASS_SUFFIX
         ]
 
@@ -191,9 +191,7 @@ class TestJavaContracts:
     def test_NumericDurationConstant_IsFlagged(
         self, declaration: str, factory: str
     ) -> None:
-        (violation,) = check_java_duration_constant(
-            _PATH, f"class Widget {{ {declaration} }}"
-        )
+        (violation,) = check_java_duration_constant(f"class Widget {{ {declaration} }}")
         assert violation.rule == RS_DURATION_AS_TIMEDELTA
         assert factory in violation.message
 
@@ -208,11 +206,11 @@ class TestJavaContracts:
     )
     def test_NonDurationConstant_IsAccepted(self, declaration: str) -> None:
         source = f"class Widget {{ {declaration} }}"
-        assert list(check_java_duration_constant(_PATH, source)) == []
+        assert list(check_java_duration_constant(source)) == []
 
     def test_SixParameterMethod_IsFlagged(self) -> None:
         source = "class W { void f(int a, int b, int c, int d, int e, int f) {} }"
-        assert _rules(check_java_too_many_parameters(_PATH, source)) == [
+        assert _rules(check_java_too_many_parameters(source)) == [
             RS_TOO_MANY_POSITIONAL_ARGS
         ]
 
@@ -220,7 +218,7 @@ class TestJavaContracts:
         source = (
             "class W { @Override void f(int a, int b, int c, int d, int e, int f) {} }"
         )
-        assert list(check_java_too_many_parameters(_PATH, source)) == []
+        assert list(check_java_too_many_parameters(source)) == []
 
     def test_ParameterLeadingTheSummary_IsFlagged(self) -> None:
         source = (
@@ -229,7 +227,7 @@ class TestJavaContracts:
             "  static void execute(Request request, Consumer<Row> sink) {}\n"
             "}\n"
         )
-        assert _rules(check_java_param_described_in_prose(_PATH, source)) == [
+        assert _rules(check_java_param_described_in_prose(source)) == [
             RS_ARG_DESCRIBED_IN_PROSE
         ]
 
@@ -246,7 +244,7 @@ class TestJavaContracts:
             "  static void execute(Consumer<Row> sink) {}\n"
             "}\n"
         )
-        assert list(check_java_param_described_in_prose(_PATH, source)) == []
+        assert list(check_java_param_described_in_prose(source)) == []
 
     def test_DocumentedRecordMissingATag_FlagsTheComponent(self) -> None:
         source = (
@@ -257,14 +255,14 @@ class TestJavaContracts:
             " */\n"
             "record Span(int start, int end) {}\n"
         )
-        violations = list(check_record_component_tags(_PATH, source))
+        violations = list(check_record_component_tags(source))
         assert [(v.rule, v.line, v.col) for v in violations] == [
             (RS_RECORD_COMPONENT_UNDOCUMENTED, 6, 28)
         ]
 
     def test_UndocumentedRecord_IsLeftToOtherRules(self) -> None:
         source = "record Span(int start, int end) {}\n"
-        assert list(check_record_component_tags(_PATH, source)) == []
+        assert list(check_record_component_tags(source)) == []
 
 
 class TestJavaRuleDispatch:

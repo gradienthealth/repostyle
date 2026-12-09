@@ -6,6 +6,7 @@ from repostyle.rules import (
     RS_FILENAME_CONVENTION,
     check_filename_casing,
     check_filename_extension,
+    run_rule,
 )
 from repostyle.rules.filenames import DEFAULT_EXEMPT_FILENAMES
 
@@ -15,18 +16,18 @@ _SOURCE = "irrelevant: true\n"
 class TestCheckFilenameExtension:
     def test_DefaultMappedExtension_FlagsViolation(self, tmp_path: Path) -> None:
         target = _target(tmp_path, "config.yml")
-        violations = list(check_filename_extension(target, _SOURCE))
+        violations = list(check_filename_extension(target))
         assert len(violations) == 1
         assert violations[0].rule == RS_FILENAME_CONVENTION
 
     def test_AlreadyPreferredExtension_NoViolation(self, tmp_path: Path) -> None:
         target = _target(tmp_path, "config.yaml")
-        assert list(check_filename_extension(target, _SOURCE)) == []
+        assert list(check_filename_extension(target)) == []
 
     def test_ConfiguredMapping_FlagsConfiguredExtension(self, tmp_path: Path) -> None:
         table = '[tool.repostyle.filename-extensions]\n".txt" = ".md"\n'
         target = _target(tmp_path, "notes.txt", table=table)
-        violations = list(check_filename_extension(target, _SOURCE))
+        violations = list(check_filename_extension(target))
         assert len(violations) == 1
         assert violations[0].rule == RS_FILENAME_CONVENTION
 
@@ -35,17 +36,17 @@ class TestCheckFilenameExtension:
     ) -> None:
         table = '[tool.repostyle.filename-extensions]\n".txt" = ".md"\n'
         target = _target(tmp_path, "config.yml", table=table)
-        assert list(check_filename_extension(target, _SOURCE)) == []
+        assert list(check_filename_extension(target)) == []
 
     def test_EmptyConfiguredMapping_DisablesCheck(self, tmp_path: Path) -> None:
         table = "[tool.repostyle.filename-extensions]\n"
         target = _target(tmp_path, "config.yml", table=table)
-        assert list(check_filename_extension(target, _SOURCE)) == []
+        assert list(check_filename_extension(target)) == []
 
     def test_NonDictConfiguredMapping_DisablesCheck(self, tmp_path: Path) -> None:
         table = "[tool.repostyle]\nfilename-extensions = []\n"
         target = _target(tmp_path, "config.yml", table=table)
-        assert list(check_filename_extension(target, _SOURCE)) == []
+        assert list(check_filename_extension(target)) == []
 
     @pytest.mark.parametrize(
         "ignore_value",
@@ -55,24 +56,24 @@ class TestCheckFilenameExtension:
     def test_IgnoredGlob_NoViolation(self, tmp_path: Path, ignore_value: str) -> None:
         table = f"[tool.repostyle]\nfilename-ignore = {ignore_value}\n"
         target = _target(tmp_path, "config.yml", table=table)
-        assert list(check_filename_extension(target, _SOURCE)) == []
+        assert list(check_filename_extension(target)) == []
 
     def test_IgnoredGlobDoesNotMatch_StillFlagsViolation(self, tmp_path: Path) -> None:
         table = '[tool.repostyle]\nfilename-ignore = ["other.yml"]\n'
         target = _target(tmp_path, "config.yml", table=table)
-        violations = list(check_filename_extension(target, _SOURCE))
+        violations = list(check_filename_extension(target))
         assert len(violations) == 1
         assert violations[0].rule == RS_FILENAME_CONVENTION
 
     def test_PythonFile_NoViolation(self, tmp_path: Path) -> None:
         table = '[tool.repostyle.filename-extensions]\n".py" = ".pyx"\n'
         target = _target(tmp_path, "config.py", table=table)
-        assert list(check_filename_extension(target, "x = 1\n")) == []
+        assert list(check_filename_extension(target)) == []
 
     def test_DefaultExemptName_NoViolation(self, tmp_path: Path) -> None:
         table = '[tool.repostyle.filename-extensions]\n".md" = ".markdown"\n'
         target = _target(tmp_path, "README.md", table=table)
-        assert list(check_filename_extension(target, _SOURCE)) == []
+        assert list(check_filename_extension(target)) == []
 
 
 class TestCheckFilenameCasing:
@@ -83,7 +84,7 @@ class TestCheckFilenameCasing:
     )
     def test_NonKebabName_FlagsViolation(self, tmp_path: Path, name: str) -> None:
         target = _target(tmp_path, name)
-        violations = list(check_filename_casing(target, _SOURCE))
+        violations = list(check_filename_casing(target))
         assert len(violations) == 1
         assert violations[0].rule == RS_FILENAME_CONVENTION
 
@@ -94,7 +95,7 @@ class TestCheckFilenameCasing:
     )
     def test_KebabName_NoViolation(self, tmp_path: Path, name: str) -> None:
         target = _target(tmp_path, name)
-        assert list(check_filename_casing(target, _SOURCE)) == []
+        assert list(check_filename_casing(target)) == []
 
     @pytest.mark.parametrize(
         "case_value", ["snake", "SNAKE"], ids=["lowercase", "uppercase"]
@@ -104,7 +105,7 @@ class TestCheckFilenameCasing:
     ) -> None:
         table = f'[tool.repostyle]\nfilename-case = "{case_value}"\n'
         target = _target(tmp_path, "my-config.yaml", table=table)
-        violations = list(check_filename_casing(target, _SOURCE))
+        violations = list(check_filename_casing(target))
         assert len(violations) == 1
         assert violations[0].rule == RS_FILENAME_CONVENTION
 
@@ -113,26 +114,34 @@ class TestCheckFilenameCasing:
     ) -> None:
         table = '[tool.repostyle]\nfilename-case = "snake"\n'
         target = _target(tmp_path, "my_config.yaml", table=table)
-        assert list(check_filename_casing(target, _SOURCE)) == []
+        assert list(check_filename_casing(target)) == []
 
     def test_ConfiguredNone_DisablesCheck(self, tmp_path: Path) -> None:
         table = '[tool.repostyle]\nfilename-case = "none"\n'
         target = _target(tmp_path, "MyConfig.yaml", table=table)
-        assert list(check_filename_casing(target, _SOURCE)) == []
+        assert list(check_filename_casing(target)) == []
 
     def test_IgnoredGlob_NoViolation(self, tmp_path: Path) -> None:
         table = '[tool.repostyle]\nfilename-ignore = ["Makefile"]\n'
         target = _target(tmp_path, "Makefile", table=table)
-        assert list(check_filename_casing(target, _SOURCE)) == []
+        assert list(check_filename_casing(target)) == []
 
     def test_PythonFile_NoViolation(self, tmp_path: Path) -> None:
         target = _target(tmp_path, "MyConfig.py")
-        assert list(check_filename_casing(target, "x = 1\n")) == []
+        assert list(check_filename_casing(target)) == []
 
     @pytest.mark.parametrize("name", sorted(DEFAULT_EXEMPT_FILENAMES))
     def test_DefaultExemptName_NoViolation(self, tmp_path: Path, name: str) -> None:
         target = _target(tmp_path, name)
-        assert list(check_filename_casing(target, _SOURCE)) == []
+        assert list(check_filename_casing(target)) == []
+
+    def test_RunRule_DispatchesBothFilenameChecks(self, tmp_path: Path) -> None:
+        target = _target(tmp_path, "my_config.yml")
+        violations = list(run_rule(RS_FILENAME_CONVENTION, target, ""))
+        assert [v.rule for v in violations] == [
+            RS_FILENAME_CONVENTION,
+            RS_FILENAME_CONVENTION,
+        ]
 
 
 def _target(tmp_path: Path, name: str, table: str = "") -> Path:

@@ -56,7 +56,7 @@ class TestJavadocDash:
 class TestJavadocTagPunctuation:
     def test_PhraseWithPeriod_IsFlagged(self) -> None:
         source = _javadoc("Runs.", "", "@param limit the most rows to read.")
-        violations = list(check_javadoc_tag_punctuation(_PATH, source))
+        violations = list(check_javadoc_tag_punctuation(source))
         assert [v.rule for v in violations] == [RS_TERMINAL_PUNCTUATION]
         assert "drop the trailing period" in violations[0].message
 
@@ -64,7 +64,7 @@ class TestJavadocTagPunctuation:
         source = _javadoc(
             "Runs.", "", "@param limit the most rows to read", "@return the rows read"
         )
-        assert list(check_javadoc_tag_punctuation(_PATH, source)) == []
+        assert list(check_javadoc_tag_punctuation(source)) == []
 
     def test_SentenceBesideAPhrase_AsksThePhraseForAPeriod(self) -> None:
         source = _javadoc(
@@ -73,7 +73,7 @@ class TestJavadocTagPunctuation:
             "@param limit the most rows to read. Zero reads none.",
             "@return the rows read",
         )
-        violations = list(check_javadoc_tag_punctuation(_PATH, source))
+        violations = list(check_javadoc_tag_punctuation(source))
         assert [(v.rule, v.line) for v in violations] == [(RS_TERMINAL_PUNCTUATION, 6)]
         assert "ends with a period" in violations[0].message
 
@@ -116,7 +116,7 @@ class TestJavadocTagPunctuation:
 class TestJavadocTagCasing:
     def test_CapitalizedArticle_IsFlagged(self) -> None:
         source = _javadoc("Runs.", "", "@return The rows read")
-        violations = list(check_javadoc_tag_casing(_PATH, source))
+        violations = list(check_javadoc_tag_casing(source))
         assert [v.rule for v in violations] == [RS_LOWERCASE_ENTRY_DESCRIPTION]
 
     @pytest.mark.parametrize(
@@ -126,7 +126,7 @@ class TestJavadocTagCasing:
     )
     def test_ConventionalOpening_IsAccepted(self, tag: str) -> None:
         source = _javadoc("Runs.", "", tag)
-        assert list(check_javadoc_tag_casing(_PATH, source)) == []
+        assert list(check_javadoc_tag_casing(source)) == []
 
 
 class TestJavaAssertionLibrary:
@@ -180,7 +180,7 @@ class TestAssertionLibrarySetting:
 class TestJavaReviewSignals:
     def test_DeeplyBranchedMethod_IsOverTheComplexityLimit(self) -> None:
         source = f"class W {{\n  void f() {{ {_SIX_NESTED_IFS} }}\n}}\n"
-        violations = list(check_java_cognitive_complexity(_PATH, source))
+        violations = list(check_java_cognitive_complexity(source))
         assert [v.rule for v in violations] == [RS_COGNITIVE_COMPLEXITY]
 
     @pytest.mark.parametrize(
@@ -196,7 +196,7 @@ class TestJavaReviewSignals:
     )
     def test_NonBranchingBlock_AddsNoNesting(self, body: str, score: int) -> None:
         source = f"class W {{\n  void f() {{ {body} }}\n}}\n"
-        (violation,) = check_java_cognitive_complexity(_PATH, source)
+        (violation,) = check_java_cognitive_complexity(source)
         assert f"cognitive complexity {score};" in violation.message
 
     def test_UndocumentedManyParameterTrivialMethod_IsQuiet(self) -> None:

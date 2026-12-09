@@ -267,13 +267,7 @@ def resolve_enabled_rules(config: Mapping[str, object] | None) -> frozenset[str]
     known = frozenset(ALL_RULE_IDS)
     select_set = _rule_id_set(config, "select")
     ignore_set = _rule_id_set(config, "ignore")
-    unknown = (select_set | ignore_set) - known
-    if unknown:
-        message = (
-            f"unknown repostyle rule id(s): {', '.join(sorted(unknown))}. "
-            f"Known ids: {', '.join(sorted(known))}."
-        )
-        raise ValueError(message)
+    _check_known_rule_ids(select_set | ignore_set, known)
     selected = select_set if select_set else known
     return selected - ignore_set
 
@@ -292,14 +286,23 @@ def resolve_promoted_rules(config: Mapping[str, object] | None) -> frozenset[str
     """
     known = frozenset(ALL_RULE_IDS)
     promoted = _rule_id_set(config, "error") if config else frozenset()
-    unknown = promoted - known
+    _check_known_rule_ids(promoted, known)
+    return known if config and config.get("warnings-as-errors") is True else promoted
+
+
+def _check_known_rule_ids(rule_ids: frozenset[str], known: frozenset[str]) -> None:
+    """Rejects any configured rule id absent from `known`.
+
+    Raises:
+        ValueError: When `rule_ids` names an unknown rule id.
+    """
+    unknown = rule_ids - known
     if unknown:
         message = (
             f"unknown repostyle rule id(s): {', '.join(sorted(unknown))}. "
             f"Known ids: {', '.join(sorted(known))}."
         )
         raise ValueError(message)
-    return known if config and config.get("warnings-as-errors") is True else promoted
 
 
 def _rule_id_set(config: Mapping[str, object], key: str) -> frozenset[str]:

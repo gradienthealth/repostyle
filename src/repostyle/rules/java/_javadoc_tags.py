@@ -28,7 +28,7 @@ from repostyle.rules._violation import (
 )
 
 
-def check_javadoc_tag_punctuation(_path: Path, source: str) -> Iterator[Violation]:
+def check_javadoc_tag_punctuation(source: str) -> Iterator[Violation]:
     """A Javadoc block-tag description is punctuated as its comment's tags are.
 
     A description is a phrase without a period. Once any `@param`, `@return`,
@@ -81,7 +81,7 @@ def fix_javadoc_tag_punctuation(
     return _join_source_lines(source, source_lines) if changed else source
 
 
-def check_javadoc_tag_casing(_path: Path, source: str) -> Iterator[Violation]:
+def check_javadoc_tag_casing(source: str) -> Iterator[Violation]:
     """A Javadoc block-tag description opens in lowercase.
 
     The description is a phrase completing its tag (`@return the count`), so it

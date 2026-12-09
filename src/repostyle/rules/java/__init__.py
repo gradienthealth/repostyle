@@ -6,6 +6,7 @@ casing. The checks here read Java syntax, so the registry hands them only Java
 files and they carry no suffix guard of their own.
 """
 
+from repostyle.rules._checks import RuleTable, SourceRule
 from repostyle.rules._violation import (
     RS_ACRONYM_CASING,
     RS_ARG_DESCRIBED_IN_PROSE,
@@ -57,23 +58,23 @@ from repostyle.rules.java._testing import (
     check_java_test_naming,
 )
 
-RULES = {
-    RS_ACRONYM_CASING: (check_java_acronym_as_word,),
-    RS_BANNED_ABBREVIATION: (check_java_banned_abbreviation,),
-    RS_DISCOURAGED_CLASS_SUFFIX: (check_java_discouraged_class_suffix,),
-    RS_DURATION_AS_TIMEDELTA: (check_java_duration_constant,),
-    RS_TOO_MANY_POSITIONAL_ARGS: (check_java_too_many_parameters,),
-    RS_ARG_DESCRIBED_IN_PROSE: (check_java_param_described_in_prose,),
-    RS_RECORD_COMPONENT_UNDOCUMENTED: (check_record_component_tags,),
+RULES: RuleTable = {
+    RS_ACRONYM_CASING: (SourceRule(check_java_acronym_as_word),),
+    RS_BANNED_ABBREVIATION: (SourceRule(check_java_banned_abbreviation),),
+    RS_DISCOURAGED_CLASS_SUFFIX: (SourceRule(check_java_discouraged_class_suffix),),
+    RS_DURATION_AS_TIMEDELTA: (SourceRule(check_java_duration_constant),),
+    RS_TOO_MANY_POSITIONAL_ARGS: (SourceRule(check_java_too_many_parameters),),
+    RS_ARG_DESCRIBED_IN_PROSE: (SourceRule(check_java_param_described_in_prose),),
+    RS_RECORD_COMPONENT_UNDOCUMENTED: (SourceRule(check_record_component_tags),),
     RS_TEST_NAMING: (check_java_test_naming,),
-    RS_NO_MOCK_PATCH: (check_java_no_mock_library,),
+    RS_NO_MOCK_PATCH: (SourceRule(check_java_no_mock_library),),
     RS_CONDITIONAL_TEST_LOGIC: (check_java_conditional_test_logic,),
     RS_SLEEPY_TEST: (check_java_sleepy_test,),
     RS_EMPTY_CATCH_REASON: (check_empty_catch_reason,),
-    RS_COGNITIVE_COMPLEXITY: (check_java_cognitive_complexity,),
+    RS_COGNITIVE_COMPLEXITY: (SourceRule(check_java_cognitive_complexity),),
     RS_DOC_VALUE_SIGNAL: (check_java_doc_value_signal,),
-    RS_TERMINAL_PUNCTUATION: (check_javadoc_tag_punctuation,),
-    RS_LOWERCASE_ENTRY_DESCRIPTION: (check_javadoc_tag_casing,),
+    RS_TERMINAL_PUNCTUATION: (SourceRule(check_javadoc_tag_punctuation),),
+    RS_LOWERCASE_ENTRY_DESCRIPTION: (SourceRule(check_javadoc_tag_casing),),
     RS_ASSERTION_LIBRARY: (check_java_assertion_library,),
 }
 
