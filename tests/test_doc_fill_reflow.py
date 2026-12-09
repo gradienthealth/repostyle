@@ -85,6 +85,50 @@ class TestReflowDocFill:
         source = "# aaa\n# bbb\nx = 1\n"
         assert fix_doc_fill(_PY, source) == "# aaa bbb\nx = 1\n"
 
+    @pytest.mark.parametrize(
+        "source",
+        [
+            pytest.param(
+                "# License\n# coding: latin-1\n", id="pep263-coding-on-line-2"
+            ),
+            pytest.param(
+                "# coding: latin-1\n# License\n", id="pep263-coding-on-line-1"
+            ),
+            pytest.param(
+                "#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n# License\n",
+                id="shebang-and-pep263-coding",
+            ),
+            pytest.param(
+                "# License\n# vim: set fileencoding=utf-8 :\n",
+                id="pep263-vim-encoding-on-line-2",
+            ),
+            pytest.param("# Note\n# type: ignore\n# Next\n", id="type-pragma"),
+            pytest.param("# Note\n# noqa: E501\n# Next\n", id="noqa-pragma"),
+            pytest.param("# Note\n# pragma: no cover\n# Next\n", id="pragma-directive"),
+            pytest.param("# Note\n# fmt: off\n# Next\n", id="fmt-pragma"),
+            pytest.param("# Note\n# isort: skip_file\n# Next\n", id="isort-pragma"),
+            pytest.param("# Note\n# pyright: strict\n# Next\n", id="pyright-pragma"),
+            pytest.param("# Note\n# mypy: ignore-errors\n# Next\n", id="mypy-pragma"),
+            pytest.param("# Note\n# ruff: noqa: E501\n# Next\n", id="ruff-pragma"),
+            pytest.param(
+                "# pyright: reportUnknownMemberType=false, "
+                "reportUnknownVariableType=false, reportUnknownArgumentType=false\n",
+                id="overlong-pragma-not-wrapped",
+            ),
+        ],
+    )
+    def test_DirectiveComment_ActsAsBoundaryInCheckAndFix(self, source: str) -> None:
+        assert list(check_doc_fill(_PY, source)) == []
+        assert fix_doc_fill(_PY, source) == source
+
+    def test_CodingLikeProseAfterLineTwo_StillReflows(self) -> None:
+        source = "# Line one\n# Line two\n\n# See\n# coding: utf-8 notes\n"
+        assert list(check_doc_fill(_PY, source)) != []
+        assert (
+            fix_doc_fill(_PY, source)
+            == "# Line one Line two\n\n# See coding: utf-8 notes\n"
+        )
+
     def test_FlagLikeProseLine_IsFilledNotTreatedAsVerbatim(self) -> None:
         source = '"""Summary.\n\naaa\n--fix bbb\n"""\n'
         assert fix_doc_fill(_PY, source) == '"""Summary.\n\naaa --fix bbb\n"""\n'

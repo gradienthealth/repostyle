@@ -40,9 +40,9 @@ _has_decorator = _ast_helpers.has_decorator
 TEST_CLASS_PATTERN: Final = re.compile(r"^Test([A-Z_]|$)")
 
 _DIRECTIVE_COMMENT_PATTERN = re.compile(
-    r"^[ \t]*(!|type:|style:|noqa|nosec|pragma|pylint:|mypy:|ruff:|isort:|fmt:"
-    r"|codespell:|noinspection\b|CHECKSTYLE:|@formatter:|spotless:|NOPMD\b"
-    r"|NOSONAR\b)",
+    r"^[ \t]*(!|type:|style:|noqa\b|nosec\b|pragma\b|pylint:|mypy:|pyright:"
+    r"|ruff:|isort:|fmt:|codespell:|noinspection\b|CHECKSTYLE:|@formatter:"
+    r"|spotless:|NOPMD\b|NOSONAR\b)",
 )
 
 _CODING_DECLARATION_PATTERN = re.compile(r"coding[:=]\s*[-\w.]+")
