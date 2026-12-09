@@ -647,3 +647,11 @@ rationale = "An `UPPER_CASE` module-level binding signals a constant to readers,
 examples = [{ bad = "DEFAULT_TIMEOUT = 30\nPORTS: tuple[int, ...] = (80, 443)", good = "from typing import Final\n\nDEFAULT_TIMEOUT: Final = 30\nPORTS: Final[tuple[int, ...]] = (80, 443)", note = "`repostyle --fix` adds `Final` or wraps an existing annotation in `Final[...]` and ensures a runtime import." }]
 signals = []
 reference = []
+
+[RS082]
+name = "deleted-parameter"
+summary = "Remove unused parameters or prefix them with `_` instead of discarding them with a leading `del`."
+rationale = "Ruff `ARG` and pylint `W0613` both treat `del param` as a use, so a leading `del` silences unused-argument checks instead of fixing the dead parameter. Delete the parameter from the signature when the function owns its callers; when a protocol, base class, or framework fixes the signature, rename the parameter with a leading underscore, which ruff `ARG` exempts. The rule reports each bare name from the function's own parameter list (positional-only, positional-or-keyword, keyword-only, `*args`, `**kwargs`, and `self`/`cls`) deleted by a leading `del` statement (including multi-target `del a, b` and consecutive leading `del` statements) after an optional docstring, in sync and async functions, methods, nested functions, and test files. Attribute and subscript deletions (`del self.x`, `del d[k]`), non-parameter names, and `del` statements that follow another statement in the body are ignored."
+examples = [{ bad = "def _is_unclaimed(path: Path) -> bool:\n    del path\n    return False", good = "def _is_unclaimed(_path: Path) -> bool:\n    return False", note = "Drop the parameter altogether when no caller requires it; keep the leading underscore only when an external contract fixes the signature." }]
+signals = []
+reference = []
