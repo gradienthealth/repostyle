@@ -67,15 +67,31 @@ _BannedImportRule = tuple[str, frozenset[str]]
 
 @lru_cache(maxsize=128)
 def _banned_imports(pyproject: Path) -> tuple[_BannedImportRule, ...]:
-    """Reads the `banned-imports` glob-to-sources table from `pyproject`."""
+    """Reads the `banned-imports` glob-to-sources table from `pyproject`.
+
+    Raises:
+        ValueError: When `banned-imports` is not a table or any glob maps to
+            something other than a list of strings.
+    """
     table = repostyle_table(pyproject).get("banned-imports")
-    if not is_str_mapping(table):
+    if table is None:
         return ()
-    return tuple(
-        (glob, frozenset(sources))
-        for glob, sources in table.items()
-        if is_str_sequence(sources)
-    )
+    if not is_str_mapping(table):
+        message = (
+            f"invalid `banned-imports` value {table!r}: expected a table "
+            + "mapping path globs to arrays of module names"
+        )
+        raise ValueError(message)
+    rules: list[_BannedImportRule] = []
+    for glob, sources in table.items():
+        if not is_str_sequence(sources):
+            message = (
+                f"invalid `banned-imports` entry for {glob!r}: "
+                + "expected an array of module name strings"
+            )
+            raise ValueError(message)
+        rules.append((glob, frozenset(sources)))
+    return tuple(rules)
 
 
 def _imported_sources(node: ast.AST, banned: Set[str]) -> Iterator[str]:

@@ -21,7 +21,7 @@ def is_str_mapping(value: object) -> TypeGuard[Mapping[str, object]]:
     return _is_mapping(value) and all(isinstance(key, str) for key in value)
 
 
-def is_str_list(value: object) -> TypeGuard[list[str]]:
+def is_str_list(value: object) -> TypeGuard[Sequence[str]]:
     """Reports whether `value` is a list of strings."""
     return is_object_list(value) and all(isinstance(item, str) for item in value)
 
@@ -31,7 +31,7 @@ def is_str_sequence(value: object) -> TypeGuard[Sequence[str]]:
     return is_object_sequence(value) and all(isinstance(item, str) for item in value)
 
 
-def is_object_list(value: object) -> TypeGuard[list[object]]:
+def is_object_list(value: object) -> TypeGuard[Sequence[object]]:
     """Reports whether `value` is a list."""
     return isinstance(value, list)
 

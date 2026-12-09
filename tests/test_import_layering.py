@@ -103,6 +103,23 @@ class TestCheckBannedImportByPath:
         )
         assert list(check_banned_import_by_path(target, source)) == []
 
+    @pytest.mark.parametrize(
+        ("table", "match"),
+        [
+            ('[tool.repostyle.banned-imports]\n"*.py" = ["os", 42]\n', r"\*\.py"),
+            ('[tool.repostyle.banned-imports]\n"src/**" = "os"\n', r"src/\*\*"),
+            ('[tool.repostyle]\nbanned-imports = ["os"]\n', "banned-imports"),
+        ],
+        ids=["non_string_entry", "bare_string_entry", "non_table_setting"],
+    )
+    def test_MalformedBannedImports_RaisesValueError(
+        self, tmp_path: Path, table: str, match: str
+    ) -> None:
+        source = "import os\n"
+        target = _target(tmp_path, "src/pkg/m.py", source, table=table)
+        with pytest.raises(ValueError, match=match):
+            _ = list(check_banned_import_by_path(target, source))
+
 
 def _ban(source: str) -> str:
     return f'[tool.repostyle.banned-imports]\n"src/**" = ["{source}"]\n'

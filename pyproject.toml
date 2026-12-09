@@ -51,7 +51,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 repostyle = [
-    "rules/__init__.pyi",
+    "py.typed",
     "rules/catalog.toml",
     "rules/imperative-verbs.toml",
 ]
@@ -70,6 +70,9 @@ quote-style = "double"
 # cards to stdout/stderr is its whole job, so it is exempt from T20's
 # print-in-production ban (which ruff-base selects for consuming repos).
 "src/repostyle/cli.py" = ["T201"]
+# rules/__init__.py stays under RS066 by star-importing focused `_exports_*.py`
+# modules whose symbols are explicitly re-exported with same-name aliases.
+"src/repostyle/rules/__init__.py" = ["F403"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

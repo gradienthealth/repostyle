@@ -174,6 +174,35 @@ class TestCheckCommentTagFormat:
         # the tokenizer error is swallowed upstream, so the file yields nothing
         assert list(check_comment_tag_format(target, source)) == []
 
+    @pytest.mark.parametrize(
+        ("table", "setting"),
+        [
+            ('[tool.repostyle]\ncomment-tags = "TODO"\n', "comment-tags"),
+            ('[tool.repostyle]\ncomment-tags = ["TODO", 42]\n', "comment-tags"),
+            (
+                "[tool.repostyle]\ncomment-ticket-pattern = 123\n",
+                "comment-ticket-pattern",
+            ),
+            (
+                '[tool.repostyle]\ncomment-ticket-pattern = ["PROC-1"]\n',
+                "comment-ticket-pattern",
+            ),
+        ],
+        ids=[
+            "bare_string_tags",
+            "non_string_tag_entry",
+            "int_ticket_pattern",
+            "list_ticket_pattern",
+        ],
+    )
+    def test_MalformedCommentConfig_RaisesValueError(
+        self, tmp_path: Path, table: str, setting: str
+    ) -> None:
+        source = "# TODO(PROC-1): fix the thing\n"
+        target = _target(tmp_path, source, table=table)
+        with pytest.raises(ValueError, match=setting):
+            _ = list(check_comment_tag_format(target, source))
+
 
 class TestCheckTagCommentContinuationIndent:
     @pytest.mark.parametrize(

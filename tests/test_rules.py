@@ -1,4 +1,3 @@
-import ast
 import sys
 from pathlib import Path
 
@@ -452,19 +451,13 @@ class TestCheckTestNaming:
 
 
 class TestRulesPublicExports:
-    def test_StubReexports_MatchRuntimeAll(self) -> None:
-        assert rules_pkg.__file__ is not None
-        stub_path = Path(rules_pkg.__file__).with_suffix(".pyi")
-        tree = ast.parse(stub_path.read_text(encoding="utf-8"))
-        stub_exports = {
-            alias.asname or alias.name
-            for stmt in tree.body
-            if isinstance(stmt, ast.ImportFrom)
-            for alias in stmt.names
-        }
-        assert len(rules_pkg.__all__) == len(set(rules_pkg.__all__))
-        assert stub_exports == set(rules_pkg.__all__)
-        missing = [name for name in rules_pkg.__all__ if not hasattr(rules_pkg, name)]
+    def test_PublicAll_ResolvesEveryExportedSymbol(self) -> None:
+        exported = rules_pkg.__all__
+        assert len(exported) == 224
+        assert len(exported) == len(set(exported))
+        public_attrs = {name for name in vars(rules_pkg) if not name.startswith("_")}
+        assert set(exported) <= public_attrs
+        missing = [name for name in exported if getattr(rules_pkg, name, None) is None]
         assert missing == []
 
 

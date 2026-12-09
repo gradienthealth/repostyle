@@ -26,7 +26,7 @@ A rule's check-function docstring under `src/repostyle/rules/` defines its contr
 | Rule ids and `Violation` | `rules/_violation.py` |
 | Dispatch and severity | `rules/_registry.py` |
 | Explanation cards | `rules/_catalog.py` |
-| Public rule imports | `rules/__init__.py` |
+| Public rule imports | `rules/__init__.py` and `rules/_exports_*.py` |
 | Configuration and file dispatch | `runner.py` |
 | CLI behavior | `cli.py` |
 | Baselines | `baseline.py` |
@@ -61,7 +61,7 @@ Read the existing check's docstring before changing behavior. A new rule needs e
 1. Define the `RSnnn` id in `_violation.py`.
 1. Implement the check in the subject module.
 1. Register its checker and severity in `_registry.py`.
-1. Re-export the public surface from `rules/__init__.py`.
+1. Re-export the public surface with explicit same-name aliases in the matching `rules/_exports_*.py` module (`_exports_core.py`, `_exports_ids_a_to_m.py`, `_exports_ids_n_to_z.py`, `_exports_prose_checks.py`, `_exports_code_checks.py`, or `_exports_fixes.py`); `rules/__init__.py` star-imports them and derives `__all__` from them.
 1. Add its explanation metadata to `_catalog.py`.
 1. Add focused behavior tests and update `docs/rules.md`.
 
