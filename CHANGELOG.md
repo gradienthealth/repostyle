@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.44.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.43.0...repostyle-v0.44.0) (2026-12-09)
+
+
+### Features
+
+* **PROC-4590:** flag public functions and frozen dataclasses that expose mutable containers ([#210](https://github.com/gradienthealth/repostyle/issues/210)) ([29cba00](https://github.com/gradienthealth/repostyle/commit/29cba00770e9b131924b8f5a5128c3adbf3608ca))
+
+
+### Bug Fixes
+
+* **PROC-4581:** flag every RS079 record tuple, whatever consumes it ([#208](https://github.com/gradienthealth/repostyle/issues/208)) ([c01ec4f](https://github.com/gradienthealth/repostyle/commit/c01ec4f06ac627c3cc334c74ff4a417a736151d2))
+
 ## [0.43.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.42.2...repostyle-v0.43.0) (2026-12-09)
 
 
