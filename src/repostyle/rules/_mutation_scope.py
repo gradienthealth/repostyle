@@ -61,7 +61,22 @@ class ScopeBindings:
     mutable_collections: frozenset[str]
     """Subset of `names` annotated or bound as a builtin mutable collection."""
     barriers: frozenset[str] = frozenset()
-    """Names declared `global` or rebound via `nonlocal` blocking lookup."""
+    """Names declared `global` or `nonlocal` that block outer lookup."""
+
+
+def class_barriers(node: ast.ClassDef) -> frozenset[str]:
+    """Returns names declared `global` or `nonlocal` directly in `node`."""
+    barriers: set[str] = set()
+    pending: list[ast.AST] = list(node.body)
+    while pending:
+        current = pending.pop()
+        if isinstance(current, _NESTED_SCOPE_NODES):
+            continue
+        if isinstance(current, ast.Global | ast.Nonlocal):
+            barriers.update(current.names)
+        else:
+            pending.extend(ast.iter_child_nodes(current))
+    return frozenset(barriers)
 
 
 def function_scope(function: FunctionNode) -> ScopeBindings:
@@ -82,8 +97,7 @@ def function_scope(function: FunctionNode) -> ScopeBindings:
         if name not in shadowed
     )
     mutable = (params.mutable_collections | mutable_locals | kwarg) & names
-    barriers = body.declared_global | (body.declared_nonlocal & body.rebound)
-    return ScopeBindings(names=names, mutable_collections=mutable, barriers=barriers)
+    return ScopeBindings(names=names, mutable_collections=mutable, barriers=non_local)
 
 
 def parameter_bindings(function: FunctionNode) -> FunctionParams:
@@ -175,7 +189,7 @@ def _class_def_children(node: ast.ClassDef, shadowed: frozenset[str]) -> list[Ow
 
 
 def _class_local_names(node: ast.ClassDef) -> frozenset[str]:
-    """Returns names bound directly in a class body, outside method bodies."""
+    """Returns names bound or declared `global`/`nonlocal` in a class body."""
     names: set[str] = set()
     pending: list[ast.AST] = list(node.body)
     while pending:
@@ -183,6 +197,9 @@ def _class_local_names(node: ast.ClassDef) -> frozenset[str]:
         if isinstance(current, _NESTED_SCOPE_NODES):
             if isinstance(current, (*_FUNCTION_NODES, ast.ClassDef)):
                 names.add(current.name)
+            continue
+        if isinstance(current, ast.Global | ast.Nonlocal):
+            names.update(current.names)
             continue
         names.update(_statement_rebindings(current))
         if not isinstance(current, _COMP_NODES):

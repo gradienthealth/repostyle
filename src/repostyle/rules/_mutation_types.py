@@ -47,6 +47,7 @@ _MUTABLE_LITERALS = (
 _MUTABLE_MODULES = frozenset(
     {"abc", "builtins", "collections", "typing", "typing_extensions"}
 )
+_PARSE_ERRORS = (SyntaxError, ValueError, UnicodeError, RecursionError, MemoryError)
 _UNION_WRAPPERS = frozenset({"Optional", "Union"})
 
 
@@ -154,10 +155,10 @@ def _is_mutable_value(value: ast.expr) -> bool:
 
 
 def _parse_annotation_string(text: str) -> ast.expr | None:
-    """Parses a stringified annotation, returning `None` on error or depth."""
+    """Parses a stringified annotation, returning `None` on failure."""
     try:
         return ast.parse(text, mode="eval").body
-    except (SyntaxError, RecursionError):
+    except _PARSE_ERRORS:
         return None
 
 

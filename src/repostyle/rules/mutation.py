@@ -21,6 +21,7 @@ from repostyle.rules._mutation_scope import (
     FunctionParams,
     ScopeBindings,
     body_bindings,
+    class_barriers,
     function_scope,
     iter_own_nodes,
     parameter_bindings,
@@ -105,7 +106,22 @@ def _walk_nested_functions(
                 _WalkFrame(child, child_scopes) for child in reversed(node.body)
             )
         elif isinstance(node, ast.ClassDef):
-            pending.extend(_WalkFrame(child, scopes) for child in reversed(node.body))
+            barriers = class_barriers(node)
+            class_scopes = (
+                (
+                    *scopes,
+                    ScopeBindings(
+                        names=frozenset(),
+                        mutable_collections=frozenset(),
+                        barriers=barriers,
+                    ),
+                )
+                if barriers
+                else scopes
+            )
+            pending.extend(
+                _WalkFrame(child, class_scopes) for child in reversed(node.body)
+            )
         else:
             children = list(ast.iter_child_nodes(node))
             pending.extend(_WalkFrame(child, scopes) for child in reversed(children))

@@ -1,9 +1,10 @@
-"""First-party record field index and annotation resolver for RS079.
+"""Conservative first-party record field index for RS079.
 
-Builds on `PackageIndex` without re-parsing files: resolves inherited dataclass
-field lists in MRO order (applying subclass `ClassVar`/`InitVar` removals and
-skipping subclasses with unresolvable bases), refuses any class name bound more
-than once in a module, and resolves parameter, local, and iterable annotations.
+Builds on `PackageIndex` without re-parsing files. Resolves plain single- or
+multi-level dataclass inheritance with no field overrides, skipping any class
+whose hierarchy has duplicate/overridden field names, string field annotations,
+`ClassVar`/`InitVar` mentions, unresolvable bases, or aliased typing or
+dataclasses imports in its defining file.
 """
 
 from __future__ import annotations
@@ -16,7 +17,6 @@ from repostyle.rules._class_index import PackageIndex, _is_dataclass
 from repostyle.rules._record_annotations import (
     classify_field_annotation,
     dotted_parts,
-    iterable_element_expr,
     simple_name,
     unwrap_optional,
 )
@@ -44,16 +44,6 @@ class RecordInfo:
     """Complete ordered field list, including inherited dataclass fields."""
 
 
-@dataclass(frozen=True)
-class TypeBinding:
-    """Static type evidence for one variable in scope."""
-
-    record: RecordInfo | None = None
-    """The resolved record class when the variable directly holds one."""
-    element_record: RecordInfo | None = None
-    """The resolved record class when the variable is an iterable of one."""
-
-
 @dataclass
 class RecordIndex:
     """Resolves record classes and type annotations across a package."""
@@ -78,21 +68,9 @@ class RecordIndex:
 
     def resolve_annotation(
         self, annotation: ast.expr | None, path: Path
-    ) -> TypeBinding:
-        """Resolves a type annotation to direct or iterable record evidence."""
-        unwrapped = unwrap_optional(annotation)
-        if unwrapped is None:
-            return TypeBinding()
-        record = self.resolve_type_expr(unwrapped, path)
-        if record is not None:
-            return TypeBinding(record=record)
-        element = iterable_element_expr(unwrapped)
-        if element is None:
-            return TypeBinding()
-        elem_record = self.resolve_type_expr(unwrap_optional(element), path)
-        if elem_record is not None:
-            return TypeBinding(element_record=elem_record)
-        return TypeBinding()
+    ) -> RecordInfo | None:
+        """Resolves a parameter or local annotation directly to a record."""
+        return self.resolve_type_expr(unwrap_optional(annotation), path)
 
     def resolve_constructor(self, call: ast.Call, path: Path) -> RecordInfo | None:
         """Resolves a constructor call expression to a record class."""
@@ -108,22 +86,28 @@ class RecordIndex:
     def _compute_fields(
         self, raw: _RawClass, visiting: frozenset[_ClassKey]
     ) -> tuple[str, ...] | None:
-        """Computes complete field order for a dataclass or `NamedTuple`."""
+        """Computes complete field order, skipping overrides or unsafe defs."""
+        imported = self._imports.get(raw.path)
+        if imported is not None and imported.has_aliased_typing_import:
+            return None
         node = raw.node
         if _is_named_tuple(node):
             is_valid = all(_is_named_tuple_base(base) for base in node.bases)
-            return _merge_body_fields((), node) if is_valid else None
+            return _own_fields(node) if is_valid else None
         if not _is_dataclass(node):
             return None
         inherited = self._inherited_dataclass_fields(raw, visiting)
         if inherited is None:
             return None
-        return _merge_body_fields(inherited, node)
+        own = _own_fields(node)
+        if own is None:
+            return None
+        return _merge_disjoint(inherited, own)
 
     def _inherited_dataclass_fields(
         self, raw: _RawClass, visiting: frozenset[_ClassKey]
     ) -> tuple[str, ...] | None:
-        """Collects dataclass base fields in reverse-base order, or `None`."""
+        """Collects dataclass base fields with no overrides, or `None`."""
         collected: tuple[str, ...] = ()
         for base in reversed(raw.node.bases):
             if _is_ignored_base(base):
@@ -134,10 +118,10 @@ class RecordIndex:
             base_fields = self._resolve_fields(base_raw, visiting)
             if base_fields is None:
                 return None
-            removed = _body_removals(base_raw.node)
-            if removed is None:
+            merged = _merge_disjoint(collected, base_fields)
+            if merged is None:
                 return None
-            collected = _apply_base_fields(collected, base_fields, removed)
+            collected = merged
         return collected
 
     def _resolve_attribute(self, node: ast.Attribute, path: Path) -> _RawClass | None:
@@ -146,11 +130,7 @@ class RecordIndex:
         if imported is None:
             return None
         prefix = dotted_parts(node.value)
-        if (
-            not prefix
-            or prefix[0] in imported.ambiguous_modules
-            or prefix[0] not in imported.modules
-        ):
+        if not prefix or prefix[0] not in imported.modules:
             return None
         mod_parts = imported.modules[prefix[0]] + prefix[1:]
         return _pick_candidate(self._by_name.get(node.attr, ()), mod_parts)
@@ -169,14 +149,14 @@ class RecordIndex:
         return fields
 
     def _resolve_name(self, name: str, path: Path) -> _RawClass | None:
-        """Resolves a bare class name if unambiguously bound in `path`."""
+        """Resolves a bare class name if uniquely bound at module level."""
         imported = self._imports.get(path)
-        if imported is not None and name in imported.ambiguous_symbols:
+        if imported is None or name not in imported.unique_names:
             return None
         local = self._by_path.get(path, {}).get(name)
         if local is not None:
             return local
-        if imported is None or name not in imported.symbols:
+        if name not in imported.symbols:
             return None
         original, mod_parts = imported.symbols[name]
         return _pick_candidate(self._by_name.get(original, ()), mod_parts)
@@ -222,34 +202,6 @@ class _RawClass:
     node: ast.ClassDef
 
 
-def _apply_base_fields(
-    existing: tuple[str, ...],
-    base_fields: tuple[str, ...],
-    removed: frozenset[str],
-) -> tuple[str, ...]:
-    """Applies one base's fields and `ClassVar`/`InitVar` removals."""
-    kept = [name for name in existing if name not in removed]
-    seen = set(kept)
-    for name in base_fields:
-        if name not in seen:
-            kept.append(name)
-            seen.add(name)
-    return tuple(kept)
-
-
-def _body_removals(node: ast.ClassDef) -> frozenset[str] | None:
-    """Returns fields overridden as `ClassVar` or `InitVar`, or `None`."""
-    removed: set[str] = set()
-    for member in node.body:
-        if isinstance(member, ast.AnnAssign) and isinstance(member.target, ast.Name):
-            kind = classify_field_annotation(member.annotation)
-            if kind == "unsure":
-                return None
-            if kind == "remove":
-                removed.add(member.target.id)
-    return frozenset(removed)
-
-
 def _is_ignored_base(base: ast.expr) -> bool:
     """Reports whether `base` is `object` or `Generic[...]`."""
     target = base.value if isinstance(base, ast.Subscript) else base
@@ -268,31 +220,41 @@ def _is_named_tuple_base(base: ast.expr) -> bool:
     return name == "NamedTuple" or name in _IGNORED_BASES
 
 
-def _merge_body_fields(
-    inherited: tuple[str, ...], node: ast.ClassDef
+def _merge_disjoint(
+    existing: tuple[str, ...], additions: tuple[str, ...]
 ) -> tuple[str, ...] | None:
-    """Merges fields and `ClassVar`/`InitVar` removals from `node`."""
-    ordered = list(inherited)
-    for member in node.body:
-        if not (
-            isinstance(member, ast.AnnAssign) and isinstance(member.target, ast.Name)
-        ):
-            continue
-        kind = classify_field_annotation(member.annotation)
-        if kind == "unsure":
-            return None
-        name = member.target.id
-        if kind == "remove":
-            ordered = [field_name for field_name in ordered if field_name != name]
-        elif kind == "field" and name not in ordered:
-            ordered.append(name)
-    return tuple(ordered)
+    """Concatenates two field tuples, or returns `None` on any duplicate."""
+    if set(existing) & set(additions):
+        return None
+    return existing + additions
 
 
 def _module_parts(relative: str) -> ModuleParts:
     """Splits a config-relative module path into package/module name parts."""
     parts = Path(relative).with_suffix("").parts
     return parts[:-1] if parts and parts[-1] == "__init__" else parts
+
+
+def _own_fields(node: ast.ClassDef) -> tuple[str, ...] | None:
+    """Returns a class body's fields, or `None` if unsafe or duplicate."""
+    fields: list[str] = []
+    seen: set[str] = set()
+    for member in node.body:
+        if not (
+            isinstance(member, ast.AnnAssign) and isinstance(member.target, ast.Name)
+        ):
+            continue
+        kind = classify_field_annotation(member.annotation)
+        if kind == "skip":
+            return None
+        if kind == "kw_only":
+            continue
+        name = member.target.id
+        if name in seen:
+            return None
+        fields.append(name)
+        seen.add(name)
+    return tuple(fields)
 
 
 def _pick_candidate(

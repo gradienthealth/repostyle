@@ -224,9 +224,14 @@ def _is_keyword_only(node: ast.ClassDef) -> bool:
     )
 
 
+_PARSE_ERRORS = (SyntaxError, ValueError, UnicodeError, RecursionError, MemoryError)
+
+
 def _annotation_names(note: ast.expr) -> Iterator[str]:
     """Yields each simple name an annotation mentions, quoted ones included."""
-    for node in ast.walk(note):
+    pending: list[ast.AST] = [note]
+    while pending:
+        node = pending.pop()
         if isinstance(node, ast.Name):
             yield node.id
         elif isinstance(node, ast.Attribute):
@@ -234,6 +239,8 @@ def _annotation_names(note: ast.expr) -> Iterator[str]:
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
             try:
                 parsed = ast.parse(node.value, mode="eval")
-            except SyntaxError:
+            except _PARSE_ERRORS:
                 continue
-            yield from _annotation_names(parsed.body)
+            pending.append(parsed.body)
+        else:
+            pending.extend(ast.iter_child_nodes(node))

@@ -224,6 +224,49 @@ class TestArgumentMutationScopes:
                 "    return Local\n",
                 id="nested-class-attribute-shadows-outer-param",
             ),
+            pytest.param(
+                "data = [1]\n"
+                "def outer(data: list[int]):\n"
+                "    class Local:\n"
+                "        global data\n"
+                "        def method(self, first=data.pop()):\n"
+                "            return first\n"
+                "    return Local\n",
+                id="nested-class-global-blocks-method-default",
+            ),
+            pytest.param(
+                "data = [1]\n"
+                "def outer(data: list[int]):\n"
+                "    class Local:\n"
+                "        global data\n"
+                "        @deco(data.pop())\n"
+                "        def method(self):\n"
+                "            return 1\n"
+                "    return Local\n",
+                id="nested-class-global-blocks-method-decorator",
+            ),
+            pytest.param(
+                "data = [1]\n"
+                "def outer(data: list[int]):\n"
+                "    class Local:\n"
+                "        global data\n"
+                "        def method(self):\n"
+                "            data.append(1)\n"
+                "    return Local\n",
+                id="nested-class-global-blocks-method-body",
+            ),
+            pytest.param(
+                "def grandparent(data: list[int]):\n"
+                "    def outer():\n"
+                "        class Local:\n"
+                "            nonlocal data\n"
+                "            def method(self, first=data.pop()):\n"
+                "                data.append(1)\n"
+                "                return first\n"
+                "        return Local\n"
+                "    return outer\n",
+                id="nested-class-nonlocal-blocks-lookup",
+            ),
         ],
     )
     def test_ScopeBarriersAndShadowing_AreNotFlagged(self, source: str) -> None:
@@ -238,5 +281,10 @@ class TestArgumentMutationScopes:
     def test_DeepUnionAnnotation_DoesNotHitRecursionLimit(self) -> None:
         deep_union = " | ".join(["int"] * 1200)
         source = f"def accept(x: {deep_union}) -> None:\n    pass\n"
+
+        assert list(check_argument_mutation(Path("pkg/mod.py"), source)) == []
+
+    def test_SurrogateStringAnnotation_DoesNotCrash(self) -> None:
+        source = 'def accept(x: "\\ud800") -> None:\n    x.append(1)\n'
 
         assert list(check_argument_mutation(Path("pkg/mod.py"), source)) == []

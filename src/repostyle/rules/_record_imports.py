@@ -1,15 +1,20 @@
-"""Module import and file-wide class-name ambiguity scanner for RS079.
+"""File-wide binding counts and module-level import facts for RS079.
 
-Scans every `ClassDef`, `Import`, and `ImportFrom` across all scopes of one
-module so any class or module name bound to more than one target anywhere in
-the file is marked ambiguous and given no receiver-type evidence.
+Counts every binding of every name across an entire module so only names bound
+exactly once in the file -- by a module-level `class` statement or a
+module-level import -- can resolve to a record class. Also detects aliased
+imports from `typing`, `typing_extensions`, or `dataclasses`.
 """
 
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass, field
+from collections import Counter
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
+
+_ALIASED_TYPING_MODULES = frozenset({"dataclasses", "typing", "typing_extensions"})
 
 ModuleParts = tuple[str, ...]
 SymbolTarget = tuple[str, ModuleParts]
@@ -17,79 +22,166 @@ SymbolTarget = tuple[str, ModuleParts]
 
 @dataclass(frozen=True)
 class ModuleImports:
-    """First-party imports and file-wide ambiguity sets for one module."""
+    """Module-level record-class imports and file-wide binding counts."""
 
     symbols: dict[str, SymbolTarget]
-    """Unambiguous first-party symbol imports keyed by bound alias."""
+    """Single-binding module-level first-party `from ... import` symbols."""
     modules: dict[str, ModuleParts]
-    """Unambiguous first-party module imports keyed by bound alias."""
-    ambiguous_symbols: frozenset[str]
-    """Symbol names bound to more than one target anywhere in the file."""
-    ambiguous_modules: frozenset[str]
-    """Module aliases bound to more than one target anywhere in the file."""
+    """Single-binding module-level first-party module aliases."""
+    unique_names: frozenset[str]
+    """Names bound at most once across the entire file."""
+    has_aliased_typing_import: bool
+    """Whether the file aliases any import from typing or dataclasses."""
 
 
 def collect_imports(
     tree: ast.Module, relative: str, first_party_names: frozenset[str]
 ) -> ModuleImports:
-    """Collects first-party imports and ambiguity sets across `tree`."""
-    return _ImportScanner(relative, first_party_names).scan(tree)
+    """Collects single-binding module-level imports and typing-alias flags."""
+    counts = count_bindings(tree.body)
+    unique = frozenset(name for name, count in counts.items() if count == 1)
+    symbols: dict[str, SymbolTarget] = {}
+    modules: dict[str, ModuleParts] = {}
+    for stmt in _module_level_statements(tree):
+        if isinstance(stmt, ast.ImportFrom):
+            from_symbols, from_modules = _from_import_bindings(
+                stmt, relative, first_party_names, unique
+            )
+            symbols.update(from_symbols)
+            modules.update(from_modules)
+        elif isinstance(stmt, ast.Import):
+            modules.update(_plain_import_bindings(stmt, first_party_names, unique))
+    return ModuleImports(
+        symbols=symbols,
+        modules=modules,
+        unique_names=unique,
+        has_aliased_typing_import=_has_aliased_typing_import(tree),
+    )
 
 
-@dataclass
-class _ImportScanner:
-    """Collects all symbol/module bindings in a file to detect ambiguity."""
+def count_bindings(nodes: Iterable[ast.AST]) -> Counter[str]:
+    """Counts every binding or scope declaration of every name in `nodes`."""
+    counts: Counter[str] = Counter()
+    pending: list[ast.AST] = list(nodes)
+    while pending:
+        node = pending.pop()
+        for name in _direct_bindings(node):
+            counts[name] += 1
+        pending.extend(ast.iter_child_nodes(node))
+    return counts
 
-    relative: str
-    first_party_names: frozenset[str]
-    symbols: dict[str, SymbolTarget] = field(default_factory=dict)
-    modules: dict[str, ModuleParts] = field(default_factory=dict)
-    symbol_targets: dict[str, set[SymbolTarget]] = field(default_factory=dict)
-    module_targets: dict[str, set[ModuleParts]] = field(default_factory=dict)
 
-    def scan(self, tree: ast.Module) -> ModuleImports:
-        """Walks `tree` and returns first-party imports plus ambiguity sets."""
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ClassDef):
-                loc = (str(node.lineno), str(node.col_offset))
-                self.symbol_targets.setdefault(node.name, set()).add(("__class__", loc))
-            elif isinstance(node, ast.ImportFrom):
-                self._scan_from(node)
-            elif isinstance(node, ast.Import):
-                self._scan_import(node)
-        ambiguous_symbols = frozenset(
-            name for name, targets in self.symbol_targets.items() if len(targets) > 1
-        )
-        ambiguous_modules = frozenset(
-            name for name, targets in self.module_targets.items() if len(targets) > 1
-        )
-        return ModuleImports(
-            self.symbols, self.modules, ambiguous_symbols, ambiguous_modules
-        )
+def _direct_bindings(node: ast.AST) -> Iterator[str]:
+    """Yields names bound or declared `global`/`nonlocal` at `node`."""
+    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store | ast.Del):
+        yield node.id
+    elif isinstance(node, ast.arg):
+        yield node.arg
+    elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+        yield node.name
+    elif isinstance(node, ast.Global | ast.Nonlocal):
+        yield from node.names
+    else:
+        yield from _other_direct_bindings(node)
 
-    def _scan_from(self, node: ast.ImportFrom) -> None:
-        """Records every alias of an `ImportFrom` statement."""
-        mod_parts = _resolved_from_parts(node, self.relative)
+
+def _from_import_bindings(
+    stmt: ast.ImportFrom,
+    relative: str,
+    first_party_names: frozenset[str],
+    unique: frozenset[str],
+) -> tuple[dict[str, SymbolTarget], dict[str, ModuleParts]]:
+    """Returns single-binding first-party entries from an `ImportFrom`."""
+    mod_parts = _resolved_from_parts(stmt, relative)
+    symbols: dict[str, SymbolTarget] = {}
+    modules: dict[str, ModuleParts] = {}
+    for alias in stmt.names:
+        if alias.name == "*":
+            continue
+        bound = alias.asname or alias.name
+        if bound not in unique or bound not in first_party_names:
+            continue
+        symbols[bound] = (alias.name, mod_parts)
+        modules[bound] = (*mod_parts, alias.name)
+    return symbols, modules
+
+
+def _has_aliased_typing_import(tree: ast.Module) -> bool:
+    """Reports whether `tree` aliases any typing or dataclasses import."""
+    pending: list[ast.AST] = list(tree.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, ast.ImportFrom):
+            root = (node.module or "").split(".")[0]
+            if root in _ALIASED_TYPING_MODULES and any(
+                alias.asname is not None for alias in node.names
+            ):
+                return True
+        elif isinstance(node, ast.Import):
+            if any(
+                alias.asname is not None
+                and alias.name.split(".")[0] in _ALIASED_TYPING_MODULES
+                for alias in node.names
+            ):
+                return True
+        else:
+            pending.extend(ast.iter_child_nodes(node))
+    return False
+
+
+def _module_level_statements(tree: ast.Module) -> Iterator[ast.stmt]:
+    """Yields top-level statements and `if TYPE_CHECKING:` statements."""
+    for stmt in tree.body:
+        if isinstance(stmt, ast.If) and _is_type_checking_guard(stmt):
+            yield from stmt.body
+        else:
+            yield stmt
+
+
+def _is_type_checking_guard(node: ast.If) -> bool:
+    """Reports whether `node` is an `if TYPE_CHECKING:` guard."""
+    test = node.test
+    if isinstance(test, ast.Name):
+        return test.id == "TYPE_CHECKING"
+    return isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING"
+
+
+def _other_direct_bindings(node: ast.AST) -> Iterator[str]:
+    """Yields names bound by imports, handlers, or match patterns."""
+    if isinstance(node, ast.Import | ast.ImportFrom):
+        yield from _import_alias_names(node)
+    elif (isinstance(node, ast.ExceptHandler) and node.name is not None) or (
+        isinstance(node, ast.MatchAs | ast.MatchStar) and node.name is not None
+    ):
+        yield node.name
+    elif isinstance(node, ast.MatchMapping) and node.rest is not None:
+        yield node.rest
+
+
+def _import_alias_names(node: ast.Import | ast.ImportFrom) -> Iterator[str]:
+    """Yields the local names bound by an `import` or `from ... import`."""
+    if isinstance(node, ast.Import):
         for alias in node.names:
-            bound = alias.asname or alias.name
-            target = (alias.name, mod_parts)
-            mod_target = (*mod_parts, alias.name)
-            self.symbol_targets.setdefault(bound, set()).add(target)
-            self.module_targets.setdefault(bound, set()).add(mod_target)
-            if bound in self.first_party_names:
-                self.symbols[bound] = target
-                self.modules[bound] = mod_target
+            yield (alias.asname or alias.name).split(".")[0]
+        return
+    for alias in node.names:
+        if alias.name != "*":
+            yield alias.asname or alias.name
 
-    def _scan_import(self, node: ast.Import) -> None:
-        """Records every alias of an `Import` statement."""
-        for alias in node.names:
-            parts = tuple(alias.name.split("."))
-            bound = alias.asname or parts[0]
-            target = parts if alias.asname else (parts[0],)
-            self.symbol_targets.setdefault(bound, set()).add(("__module__", target))
-            self.module_targets.setdefault(bound, set()).add(target)
-            if bound in self.first_party_names:
-                self.modules[bound] = target
+
+def _plain_import_bindings(
+    stmt: ast.Import,
+    first_party_names: frozenset[str],
+    unique: frozenset[str],
+) -> dict[str, ModuleParts]:
+    """Returns single-binding first-party entries from an `Import`."""
+    modules: dict[str, ModuleParts] = {}
+    for alias in stmt.names:
+        parts = tuple(alias.name.split("."))
+        bound = alias.asname or parts[0]
+        if bound in unique and bound in first_party_names:
+            modules[bound] = parts if alias.asname else (parts[0],)
+    return modules
 
 
 def _resolved_from_parts(node: ast.ImportFrom, relative: str) -> ModuleParts:

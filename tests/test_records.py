@@ -81,29 +81,6 @@ class TestCheckRecordUnpackedToTuple:
                 5,
                 id="local-constructor-call",
             ),
-            pytest.param(
-                "from collections.abc import Sequence\n"
-                "from pkg.models import ScannerKey\n\n"
-                "def keys_of(scanners: Sequence[ScannerKey]):\n"
-                "    out = []\n"
-                "    for scanner in scanners:\n"
-                "        out.append((scanner.manufacturer, scanner.model, "
-                "scanner.serial_number))\n"
-                "    return out\n",
-                7,
-                id="for-target-over-sequence",
-            ),
-            pytest.param(
-                "from pkg.models import ScannerKey\n\n"
-                "def keys_of(scanners: tuple[ScannerKey, ...]):\n"
-                "    return [\n"
-                "        (scanner.manufacturer, scanner.model, "
-                "scanner.serial_number)\n"
-                "        for scanner in scanners\n"
-                "    ]\n",
-                5,
-                id="comprehension-target-over-tuple-iterable",
-            ),
         ],
     )
     def test_VerifiedDataclassReceiver_IsFlagged(
@@ -146,18 +123,15 @@ class TestCheckRecordUnpackedToTuple:
         assert "'Pair'" in message
         assert "pass or compare 'pair' itself" in message
 
-    def test_ClassVarInitVarAndKwOnly_ExcludedFromRecordFields(
+    def test_KwOnlyMarker_ExcludedFromRecordFields(
         self, write_package: _WritePackage
     ) -> None:
         files = write_package(
             {
                 "models.py": (
-                    "from dataclasses import KW_ONLY, InitVar, dataclass\n"
-                    "from typing import ClassVar\n\n"
+                    "from dataclasses import KW_ONLY, dataclass\n\n"
                     "@dataclass(frozen=True)\n"
                     "class Building:\n"
-                    "    version: ClassVar[int] = 1\n"
-                    "    raw: InitVar[str] = ''\n"
                     "    _: KW_ONLY\n"
                     "    institution: str\n"
                     "    building_id: str\n\n"
@@ -170,7 +144,7 @@ class TestCheckRecordUnpackedToTuple:
         findings = list(check_record_unpacked_to_tuple(files))
 
         assert [(p.name, v.rule, v.line) for p, v in findings] == [
-            ("models.py", RS_RECORD_UNPACKED_TO_TUPLE, 13)
+            ("models.py", RS_RECORD_UNPACKED_TO_TUPLE, 10)
         ]
 
     @pytest.mark.parametrize(
