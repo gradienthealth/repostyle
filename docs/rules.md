@@ -107,6 +107,8 @@ These rules inspect docstrings and comments. Comment checks also cover TOML, YAM
 | RS080 | warning | Use read-only container types for public returns and frozen dataclass fields. |
 | RS081 | warning | Annotate public module-level constants with `Final`. |
 
+Run the repository's formatter and import sorter after `repostyle --fix` for RS081: adding `: Final` can push a line past the wrap width, and an inserted `from typing import Final` is left for the sorter to place.
+
 ## Values and files
 
 | Rule | Default | Check |

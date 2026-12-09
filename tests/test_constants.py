@@ -23,21 +23,19 @@ class TestCheckFinalConstantFlags:
             pytest.param(
                 "EXCEPTIONS = (ValueError, TypeError)\n", id="tuple-of-classes"
             ),
-            pytest.param(
-                "import re\nFLAGS = re.IGNORECASE | re.MULTILINE\n",
-                id="regex-flags-bitor",
-            ),
             pytest.param("MASK = 1 | 2\n", id="int-bitor"),
             pytest.param(
                 "ALL_IDS = frozenset(A) | frozenset(B)\n", id="frozenset-bitor"
             ),
-            pytest.param("FIRST = ITEMS[0]\n", id="constant-int-index"),
+            pytest.param("TOTAL = 60 * 60\n", id="arithmetic-on-literals"),
             pytest.param("SLICE = ITEMS[1:3]\n", id="slice-expression"),
-            pytest.param('import os\nHOST = os.environ["HOST"]\n', id="environ-lookup"),
-            pytest.param("MODE = Severity.WARNING\n", id="enum-member-attr"),
             pytest.param(
-                "_DEFAULT = 3\nLIMIT = _DEFAULT\n", id="private-constant-alias"
+                '_DATA = {"a": 1}\nVAL = _DATA["a"]\n', id="subscript-of-local-literal"
             ),
+            pytest.param(
+                "MODE: Severity = Severity.WARNING\n", id="annotated-enum-member"
+            ),
+            pytest.param("_DEFAULT = 3\nLIMIT = _DEFAULT\n", id="local-literal-alias"),
             pytest.param(
                 "from custom import Final\nLIMIT: Final = 3\n",
                 id="non-typing-final-import",
@@ -261,6 +259,14 @@ class TestCheckFinalConstantExemptions:
                 "        global LIMIT\n        LIMIT = 0\n",
                 id="global-write-in-method",
             ),
+            pytest.param(
+                "DEFAULT_BUFFER_SIZE = 1\nfrom io import *\n",
+                id="wildcard-import-top-level",
+            ),
+            pytest.param(
+                "if cond:\n    from io import *\nDEFAULT_BUFFER_SIZE = 1\n",
+                id="wildcard-import-conditional",
+            ),
         ],
     )
     def test_MultipleBindings_NoViolation(self, source: str) -> None:
@@ -297,6 +303,21 @@ class TestCheckFinalConstantExemptions:
             ),
             pytest.param("ALIAS = MyModel\n", id="ambiguous-capwords-name"),
             pytest.param("ALIAS = pkg.MyModel\n", id="ambiguous-capwords-attr"),
+            pytest.param("from uuid import UUID\nID = UUID\n", id="imported-uuid-type"),
+            pytest.param(
+                "from datetime import date\nDATE = date\n", id="imported-date-type"
+            ),
+            pytest.param(
+                "import datetime\nDATE = datetime.date\n", id="dotted-date-type"
+            ),
+            pytest.param(
+                "_T = make_type()\nALIAS = _T\n", id="non-literal-module-binding"
+            ),
+            pytest.param(
+                "import re\nFLAGS = re.IGNORECASE | re.MULTILINE\n",
+                id="ambiguous-attr-bitor",
+            ),
+            pytest.param("MODE = Severity.WARNING\n", id="bare-attribute-value"),
             pytest.param("RAW = int\n", id="builtin-type-alias"),
             pytest.param(
                 "_Inner = dict[str, int]\nOUTER = _Inner | None\n",

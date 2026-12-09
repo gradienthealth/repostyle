@@ -9,8 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from repostyle._shared import _parse_python
-from repostyle.rules._constant_import_merge import TextEdit
-from repostyle.rules._constant_imports import plan_final_import
+from repostyle.rules._constant_imports import TextEdit, plan_final_import
 from repostyle.rules._constant_tokens import (
     SourceTokens,
     build_source_tokens,

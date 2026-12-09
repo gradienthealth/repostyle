@@ -14,6 +14,15 @@ _ScopeNode = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
 _CompNode = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
 
 
+def has_wildcard_import(tree: ast.Module) -> bool:
+    """Reports whether `tree` has any `from ... import *` in module scope."""
+    return any(
+        isinstance(node, ast.ImportFrom)
+        and any(alias.name == "*" for alias in node.names)
+        for node in module_scope_nodes(tree)
+    )
+
+
 def module_binding_counts(tree: ast.Module) -> Mapping[str, int]:
     """Counts module-scope bindings, including `global` writes in functions."""
     counts: Counter[str] = Counter()
@@ -131,12 +140,11 @@ def non_import_bindings(node: ast.AST) -> Iterator[str]:
     """Yields names bound at `node` by non-import statements or expressions."""
     if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store | ast.Del):
         yield node.id
-    elif (
-        isinstance(node, _SCOPE_NODES)
-        or (isinstance(node, ast.ExceptHandler) and node.name is not None)
-        or (isinstance(node, ast.MatchAs | ast.MatchStar) and node.name is not None)
+    elif isinstance(
+        node, (*_SCOPE_NODES, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)
     ):
-        yield node.name
+        if node.name is not None:
+            yield node.name
     elif isinstance(node, ast.MatchMapping) and node.rest is not None:
         yield node.rest
 

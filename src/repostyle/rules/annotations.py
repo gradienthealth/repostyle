@@ -13,11 +13,10 @@ and left alone.
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 
-from repostyle._shared import _parse_python, _walk_tree
-from repostyle.rules._final_bindings import collect_typing_bindings, unwrap_outer_final
+from repostyle._shared import _parse_python
 from repostyle.rules._violation import RS_DEEPLY_NESTED_TYPE, Violation
 
 # Two levels of subscripting (`Iterator[tuple[Path, str]]`, `dict[str,
@@ -38,13 +37,23 @@ _TYPE_ALIAS_MARKER = "TypeAlias"
 # skipped where the running interpreter has no such node.
 _TYPE_ALIAS_NODE = getattr(ast, "TypeAlias", None)
 
+_TYPING_MODULES = frozenset({"typing", "typing_extensions"})
+_FINAL_KIND = "final"
+_TYPING_MOD_KIND = "typing_mod"
+_OTHER_KIND = "other"
+_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+_ScopeEnv = Mapping[str, str]
+_ScopedAnnotation = tuple[ast.expr, _ScopeEnv]
+
 
 def check_deeply_nested_type(path: Path, source: str) -> Iterator[Violation]:
     """Flags a type annotation that nests subscripted generics too deeply.
 
     Every `ast.Subscript` layer counts one level of depth except an outer
     `Final[...]` qualifier, which marks binding constancy rather than adding a
-    generic layer. An annotation nesting subscripts past the limit of two --
+    generic layer and is resolved in the annotation's enclosing scope. An
+    annotation nesting subscripts past the limit of two --
     `list[tuple[int, list[str]]]`, `dict[str, tuple[Callable[..., None],
     ...]]` -- is reported at its opening node as a warning. The check covers a
     parameter annotation, a return annotation, a variable annotation, and a
@@ -55,9 +64,8 @@ def check_deeply_nested_type(path: Path, source: str) -> Iterator[Violation]:
     tree = _parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
-    bindings = collect_typing_bindings(tree)
-    for annotation in _annotation_roots(tree):
-        depth = _subscript_depth(unwrap_outer_final(annotation, bindings))
+    for annotation, env in _scoped_annotation_roots(tree):
+        depth = _subscript_depth(_unwrap_outer_final(annotation, env))
         if depth > _TYPE_NESTING_LIMIT:
             yield Violation(
                 annotation.lineno,
@@ -69,25 +77,53 @@ def check_deeply_nested_type(path: Path, source: str) -> Iterator[Violation]:
             )
 
 
-def _annotation_roots(tree: ast.AST) -> Iterator[ast.expr]:
-    """Yields the top-level type expression of each annotated position."""
-    for node in _walk_tree(tree):
-        yield from _node_annotation_roots(node)
+def _scoped_annotation_roots(tree: ast.Module) -> Iterator[_ScopedAnnotation]:
+    """Yields each `(annotation, scope_env)` pair across `tree`."""
+    module_env = _scope_final_env(tree.body)
+    yield from _walk_scope(tree.body, module_env)
 
 
-def _node_annotation_roots(node: ast.AST) -> Iterator[ast.expr]:
-    """Yields the type expressions a single node annotates, if any."""
-    if isinstance(node, ast.arg) and node.annotation is not None:
-        yield node.annotation
-    elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-        if node.returns is not None:
-            yield node.returns
-    elif isinstance(node, ast.AnnAssign):
-        root = _alias_value_or_annotation(node)
-        if root is not None:
-            yield root
-    elif _TYPE_ALIAS_NODE is not None and isinstance(node, _TYPE_ALIAS_NODE):
-        yield node.value
+def _walk_scope(
+    statements: Sequence[ast.stmt],
+    env: _ScopeEnv,
+    *,
+    method_outer_env: _ScopeEnv | None = None,
+) -> Iterator[_ScopedAnnotation]:
+    """Yields annotations inside one lexical scope with its resolved `env`."""
+    pending: list[ast.AST] = list(reversed(statements))
+    while pending:
+        node = pending.pop()
+        if isinstance(node, _SCOPE_NODES):
+            yield from _walk_nested_scope(node, env, method_outer_env)
+        elif (root := _direct_annotation_root(node)) is not None:
+            yield root, env
+        else:
+            pending.extend(reversed(list(ast.iter_child_nodes(node))))
+
+
+def _walk_nested_scope(
+    node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef,
+    env: _ScopeEnv,
+    method_outer_env: _ScopeEnv | None,
+) -> Iterator[_ScopedAnnotation]:
+    """Yields annotations for a nested `def` or `class` and its body."""
+    if isinstance(node, ast.ClassDef):
+        class_env = {**env, **_scope_final_env(node.body)}
+        yield from _walk_scope(node.body, class_env, method_outer_env=env)
+        return
+    yield from _function_signature_annotations(node, env)
+    outer = env if method_outer_env is None else method_outer_env
+    body_env = {**outer, **_scope_final_env(node.body, _param_names(node.args))}
+    yield from _walk_scope(node.body, body_env)
+
+
+def _direct_annotation_root(node: ast.AST) -> ast.expr | None:
+    """Returns the type expression attached directly to a statement, if any."""
+    if isinstance(node, ast.AnnAssign):
+        return _alias_value_or_annotation(node)
+    if _TYPE_ALIAS_NODE is not None and isinstance(node, _TYPE_ALIAS_NODE):
+        return node.value
+    return None
 
 
 def _alias_value_or_annotation(node: ast.AnnAssign) -> ast.expr | None:
@@ -102,11 +138,108 @@ def _alias_value_or_annotation(node: ast.AnnAssign) -> ast.expr | None:
     return node.annotation
 
 
+def _function_signature_annotations(
+    node: ast.FunctionDef | ast.AsyncFunctionDef, env: _ScopeEnv
+) -> Iterator[_ScopedAnnotation]:
+    """Yields parameter and return annotations of `node` in enclosing `env`."""
+    for arg in _all_args(node.args):
+        if arg.annotation is not None:
+            yield arg.annotation, env
+    if node.returns is not None:
+        yield node.returns, env
+
+
 def _is_type_alias_marker(node: ast.expr) -> bool:
     """Reports whether an annotation is a plain/dotted `TypeAlias` marker."""
     if isinstance(node, ast.Name):
         return node.id == _TYPE_ALIAS_MARKER
     return isinstance(node, ast.Attribute) and node.attr == _TYPE_ALIAS_MARKER
+
+
+def _param_names(args: ast.arguments) -> list[str]:
+    """Returns all parameter names bound by a function's signature."""
+    return [arg.arg for arg in _all_args(args)]
+
+
+def _all_args(args: ast.arguments) -> list[ast.arg]:
+    """Returns every `ast.arg` node in a function signature."""
+    result = [*args.posonlyargs, *args.args, *args.kwonlyargs]
+    if args.vararg is not None:
+        result.append(args.vararg)
+    if args.kwarg is not None:
+        result.append(args.kwarg)
+    return result
+
+
+def _scope_final_env(
+    statements: Sequence[ast.stmt], extra_other: Iterable[str] = ()
+) -> dict[str, str]:
+    """Classifies names bound directly in one scope for `Final` resolution."""
+    finals: set[str] = set()
+    typing_mods: set[str] = set()
+    other: set[str] = set(extra_other)
+    pending: list[ast.AST] = list(statements)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, ast.Import):
+            mods, non_typing = _classify_scope_import(node)
+            typing_mods.update(mods)
+            other.update(non_typing)
+        elif isinstance(node, ast.ImportFrom):
+            imported_finals, non_typing = _classify_scope_import_from(node)
+            finals.update(imported_finals)
+            other.update(non_typing)
+        elif isinstance(node, _SCOPE_NODES):
+            other.add(node.name)
+        else:
+            other.update(_scope_non_import_bindings(node))
+            pending.extend(ast.iter_child_nodes(node))
+    env: dict[str, str] = dict.fromkeys(finals, _FINAL_KIND)
+    env.update(dict.fromkeys(typing_mods, _TYPING_MOD_KIND))
+    env.update(dict.fromkeys(other | finals & typing_mods, _OTHER_KIND))
+    return env
+
+
+def _classify_scope_import(node: ast.Import) -> tuple[set[str], set[str]]:
+    """Splits `import` aliases into `(typing_modules, other_names)`."""
+    typing_mods: set[str] = set()
+    other: set[str] = set()
+    for alias in node.names:
+        bound = (alias.asname or alias.name).split(".")[0]
+        target = alias.name if alias.asname else alias.name.split(".")[0]
+        if target in _TYPING_MODULES:
+            typing_mods.add(bound)
+        else:
+            other.add(bound)
+    return typing_mods, other
+
+
+def _classify_scope_import_from(node: ast.ImportFrom) -> tuple[set[str], set[str]]:
+    """Splits `from ... import` aliases into `(final_names, other_names)`."""
+    finals: set[str] = set()
+    other: set[str] = set()
+    is_typing = node.level == 0 and node.module in _TYPING_MODULES
+    for alias in node.names:
+        if alias.name == "*":
+            continue
+        bound = alias.asname or alias.name
+        if is_typing and alias.name == "Final":
+            finals.add(bound)
+        else:
+            other.add(bound)
+    return finals, other
+
+
+def _scope_non_import_bindings(node: ast.AST) -> Iterator[str]:
+    """Yields non-import names bound at `node` within a single scope."""
+    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store | ast.Del):
+        yield node.id
+    elif (isinstance(node, ast.ExceptHandler) and node.name is not None) or (
+        isinstance(node, ast.MatchAs | ast.MatchStar) and node.name is not None
+    ):
+        yield node.name
+    elif isinstance(node, ast.MatchMapping) and node.rest is not None:
+        yield node.rest
 
 
 def _subscript_depth(node: ast.AST) -> int:
@@ -118,3 +251,22 @@ def _subscript_depth(node: ast.AST) -> int:
     if isinstance(node, ast.Subscript):
         return deepest_child + 1
     return deepest_child
+
+
+def _unwrap_outer_final(annotation: ast.expr, env: Mapping[str, str]) -> ast.expr:
+    """Strips one outer `Final[...]` wrapper resolved in `env`."""
+    if not isinstance(annotation, ast.Subscript):
+        return annotation
+    target = annotation.value
+    if isinstance(target, ast.Name):
+        kind = env.get(target.id)
+        if kind == _FINAL_KIND or (kind is None and target.id == "Final"):
+            return annotation.slice
+    if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+        kind = env.get(target.value.id)
+        if target.attr == "Final" and (
+            kind == _TYPING_MOD_KIND
+            or (kind is None and target.value.id in _TYPING_MODULES)
+        ):
+            return annotation.slice
+    return annotation

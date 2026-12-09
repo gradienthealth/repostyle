@@ -38,10 +38,12 @@ class SourceTokens:
 def build_source_tokens(source: str) -> SourceTokens | None:
     """Tokenizes `source` and indexes line starts and type-comment lines."""
     try:
-        tokens = tuple(tokenize.generate_tokens(io.StringIO(source).readline))
+        tokens = tuple(
+            tokenize.generate_tokens(io.StringIO(source, newline="").readline)
+        )
     except (tokenize.TokenError, IndentationError):
         return None
-    lines = tuple(source.splitlines(keepends=True))
+    lines = physical_lines(source)
     starts = [0]
     for line in lines:
         starts.append(starts[-1] + len(line))
@@ -91,6 +93,15 @@ def next_significant(
         if tokens[index].type not in _SKIP_TOKEN_TYPES:
             return index
     return None
+
+
+def physical_lines(source: str) -> tuple[str, ...]:
+    """Splits `source` on Python's physical line endings.
+
+    Matches `ast` and `tokenize` line numbering without splitting on Unicode
+    separators such as U+2028, U+2029, or form feeds inside string literals.
+    """
+    return tuple(io.StringIO(source, newline="").readlines())
 
 
 def token_offset(pos: tuple[int, int], line_starts: Sequence[int]) -> int:

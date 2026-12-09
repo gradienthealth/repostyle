@@ -1,18 +1,13 @@
-"""Runtime `Final` import reuse and insertion for RS081 autofix."""
+"""Runtime `Final` import reuse, simple merging, and insertion for RS081."""
 
 from __future__ import annotations
 
 import ast
 import re
-import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from repostyle.rules._constant_import_merge import (
-    TextEdit,
-    isort_name_key,
-    merge_into_typing_import,
-)
+from repostyle.rules._constant_tokens import physical_lines
 from repostyle.rules._final_bindings import TypingBindings
 
 _TYPING_MODULES = frozenset({"typing", "typing_extensions"})
@@ -29,6 +24,18 @@ class ImportPlan:
     """Optional import merge or insertion edit."""
 
 
+@dataclass(frozen=True)
+class TextEdit:
+    """One character-span replacement in a source string."""
+
+    start: int
+    """Inclusive start character offset."""
+    end: int
+    """Exclusive end character offset."""
+    replacement: str
+    """Replacement text."""
+
+
 def plan_final_import(
     tree: ast.Module,
     source: str,
@@ -37,21 +44,17 @@ def plan_final_import(
     earliest_line: int,
 ) -> ImportPlan | None:
     """Returns a runtime-safe `Final` spelling and import edit, or `None`."""
-    direct = _reusable_direct_final(tree, bindings, earliest_line)
-    if direct is not None:
-        return ImportPlan(final_ref=direct, edit=None)
-    qualified = _reusable_qualified_typing(tree, bindings, earliest_line)
-    if qualified is not None:
-        return ImportPlan(final_ref=qualified, edit=None)
+    reused = _reusable_runtime_final(tree, bindings, earliest_line)
+    if reused is not None:
+        return ImportPlan(final_ref=reused, edit=None)
     if "Final" in bindings.non_typing_bound or (
         "Final" in bindings.bound_names and "Final" not in bindings.final_names
     ):
         return None
-    merge = merge_into_typing_import(tree, source, line_starts, earliest_line)
-    if merge is not None:
-        return ImportPlan(final_ref="Final", edit=merge)
-    insert = _insert_typing_import(tree, source, line_starts, earliest_line)
-    return ImportPlan(final_ref="Final", edit=insert)
+    edit = _merge_into_typing_import(
+        tree, source, line_starts, earliest_line
+    ) or _insert_typing_import(tree, source, line_starts, earliest_line)
+    return None if edit is None else ImportPlan(final_ref="Final", edit=edit)
 
 
 def _insert_typing_import(
@@ -59,85 +62,13 @@ def _insert_typing_import(
     source: str,
     line_starts: Sequence[int],
     earliest_line: int,
-) -> TextEdit:
+) -> TextEdit | None:
     """Inserts `from typing import Final` after docstring and `__future__`."""
+    header_end_line = _header_end_line(tree)
+    if header_end_line >= earliest_line:
+        return None
     newline = "\r\n" if "\r\n" in source else "\n"
-    header_end_line, stdlib_imports = _header_import_layout(tree, earliest_line)
-    if stdlib_imports:
-        return _insert_in_stdlib_block(stdlib_imports, line_starts, newline)
-    return _insert_standalone_import(source, line_starts, header_end_line, newline)
-
-
-def _header_import_layout(
-    tree: ast.Module, earliest_line: int
-) -> tuple[int, list[ast.Import | ast.ImportFrom]]:
-    """Returns docstring/`__future__` end line and leading stdlib imports."""
-    body = tree.body
-    position = 0
-    header_end_line = 0
-    if (
-        body
-        and isinstance(body[0], ast.Expr)
-        and isinstance(body[0].value, ast.Constant)
-        and isinstance(body[0].value.value, str)
-    ):
-        header_end_line = body[0].end_lineno or body[0].lineno
-        position = 1
-    while position < len(body):
-        stmt = body[position]
-        if (
-            isinstance(stmt, ast.ImportFrom)
-            and stmt.level == 0
-            and stmt.module == "__future__"
-        ):
-            header_end_line = stmt.end_lineno or stmt.lineno
-            position += 1
-        else:
-            break
-    stdlib_imports: list[ast.Import | ast.ImportFrom] = []
-    while position < len(body):
-        stmt = body[position]
-        end_line = stmt.end_lineno or stmt.lineno
-        if end_line >= earliest_line or not isinstance(
-            stmt, ast.Import | ast.ImportFrom
-        ):
-            break
-        if _is_stdlib_import(stmt):
-            stdlib_imports.append(stmt)
-        position += 1
-    return header_end_line, stdlib_imports
-
-
-def _insert_in_stdlib_block(
-    stdlib_imports: Sequence[ast.Import | ast.ImportFrom],
-    line_starts: Sequence[int],
-    newline: str,
-) -> TextEdit:
-    """Places `from typing import Final` in isort order in stdlib imports."""
-    insert_position = 0
-    for index, stmt in enumerate(stdlib_imports):
-        if _stdlib_import_sorts_before_final(stmt):
-            insert_position = index + 1
-        else:
-            break
-    line_text = f"from typing import Final{newline}"
-    if insert_position > 0:
-        prev = stdlib_imports[insert_position - 1]
-        offset = line_starts[prev.end_lineno or prev.lineno]
-        return TextEdit(start=offset, end=offset, replacement=line_text)
-    first = stdlib_imports[0]
-    offset = line_starts[first.lineno - 1]
-    return TextEdit(start=offset, end=offset, replacement=line_text)
-
-
-def _insert_standalone_import(
-    source: str,
-    line_starts: Sequence[int],
-    header_end_line: int,
-    newline: str,
-) -> TextEdit:
-    """Inserts `from typing import Final` outside any stdlib import block."""
-    lines = source.splitlines(keepends=True)
+    lines = physical_lines(source)
     if header_end_line == 0:
         header_end_line = _shebang_or_coding_end(lines)
     if header_end_line == 0:
@@ -146,7 +77,11 @@ def _insert_standalone_import(
         )
     offset = line_starts[header_end_line]
     next_is_blank = header_end_line < len(lines) and not lines[header_end_line].strip()
-    prefix = "" if _is_preamble_comment_only(lines, header_end_line) else newline
+    prefix = (
+        ""
+        if all(line.lstrip().startswith("#") for line in lines[:header_end_line])
+        else newline
+    )
     suffix = newline if next_is_blank else f"{newline}{newline}"
     return TextEdit(
         start=offset,
@@ -155,46 +90,153 @@ def _insert_standalone_import(
     )
 
 
-def _is_preamble_comment_only(lines: Sequence[str], end_line: int) -> bool:
-    """Reports whether lines `1..end_line` are only `#!` / coding comments."""
-    return all(line.lstrip().startswith("#") for line in lines[:end_line])
+def _header_end_line(tree: ast.Module) -> int:
+    """Returns the 1-based end line of module docstring and `__future__`."""
+    body = tree.body
+    position = 0
+    end_line = 0
+    if (
+        body
+        and isinstance(body[0], ast.Expr)
+        and isinstance(body[0].value, ast.Constant)
+        and isinstance(body[0].value.value, str)
+    ):
+        end_line = body[0].end_lineno or body[0].lineno
+        position = 1
+    while position < len(body):
+        stmt = body[position]
+        if (
+            isinstance(stmt, ast.ImportFrom)
+            and stmt.level == 0
+            and stmt.module == "__future__"
+        ):
+            end_line = stmt.end_lineno or stmt.lineno
+            position += 1
+        else:
+            break
+    return end_line
 
 
-def _is_stdlib_import(stmt: ast.Import | ast.ImportFrom) -> bool:
-    """Reports whether a top-level import targets the standard library."""
-    if isinstance(stmt, ast.Import):
-        return all(
-            alias.name.split(".")[0] in sys.stdlib_module_names for alias in stmt.names
-        )
-    if stmt.level != 0 or not stmt.module or stmt.module == "__future__":
-        return False
-    return stmt.module.split(".")[0] in sys.stdlib_module_names
+def _merge_into_typing_import(
+    tree: ast.Module,
+    source: str,
+    line_starts: Sequence[int],
+    earliest_line: int,
+) -> TextEdit | None:
+    """Merges `Final` into an unambiguous runtime `from typing import ...`."""
+    for stmt in tree.body:
+        if (stmt.end_lineno or stmt.lineno) >= earliest_line:
+            break
+        if (
+            not isinstance(stmt, ast.ImportFrom)
+            or stmt.col_offset != 0
+            or stmt.level != 0
+            or stmt.module != "typing"
+            or any(alias.name == "*" for alias in stmt.names)
+            or not any(alias.asname is None for alias in stmt.names)
+        ):
+            continue
+        edit = _rewrite_typing_import(stmt, source, line_starts)
+        if edit is not None:
+            return edit
+    return None
 
 
-def _reusable_direct_final(
+def _rewrite_typing_import(
+    stmt: ast.ImportFrom, source: str, line_starts: Sequence[int]
+) -> TextEdit | None:
+    """Rewrites an unambiguous single-line or one-per-line `from typing`."""
+    start = line_starts[stmt.lineno - 1]
+    end_line = stmt.end_lineno or stmt.lineno
+    end = line_starts[end_line]
+    raw = source[start:end]
+    newline = "\r\n" if "\r\n" in source else "\n"
+    if stmt.lineno == end_line:
+        return _rewrite_single_line_import(stmt, raw, start, end, newline)
+    return _rewrite_multiline_import(stmt, raw, start, end, newline)
+
+
+def _rewrite_multiline_import(
+    stmt: ast.ImportFrom, raw: str, start: int, end: int, newline: str
+) -> TextEdit | None:
+    """Merges `Final` into a one-name-per-line parenthesized typing import."""
+    lines = physical_lines(raw)
+    if len(lines) < 3 or "\\" in raw:
+        return None
+    first_code, _ = _split_trailing_comment(lines[0].rstrip("\r\n"))
+    close_code, _ = _split_trailing_comment(lines[-1].rstrip("\r\n"))
+    if not first_code.rstrip().endswith("(") or close_code.strip() != ")":
+        return None
+    item_lines = lines[1:-1]
+    if len(item_lines) != len(stmt.names) or any(
+        "#" in item or ";" in item for item in item_lines
+    ):
+        return None
+    first_item = item_lines[0]
+    indent = first_item[: len(first_item) - len(first_item.lstrip(" \t"))] or "    "
+    entries = _merged_import_entries(stmt.names)
+    rebuilt = [
+        lines[0],
+        *(f"{indent}{entry},{newline}" for entry in entries),
+        lines[-1],
+    ]
+    return TextEdit(start=start, end=end, replacement="".join(rebuilt))
+
+
+def _rewrite_single_line_import(
+    stmt: ast.ImportFrom, raw: str, start: int, end: int, newline: str
+) -> TextEdit | None:
+    """Merges `Final` into a single-line `from typing import ...` statement."""
+    line = raw.rstrip("\r\n")
+    code, comment = _split_trailing_comment(line)
+    if ";" in code or "\\" in code:
+        return None
+    ending = newline if raw.endswith(("\n", "\r\n", "\r")) else ""
+    entries = _merged_import_entries(stmt.names)
+    single = f"from typing import {', '.join(entries)}{comment}"
+    return TextEdit(start=start, end=end, replacement=single + ending)
+
+
+def _merged_import_entries(aliases: Sequence[ast.alias]) -> list[str]:
+    """Inserts `Final` into `aliases` in ruff/isort `order-by-type` order."""
+    formatted = [
+        f"{alias.name} as {alias.asname}" if alias.asname else alias.name
+        for alias in aliases
+    ]
+    target_key = _isort_name_key("Final")
+    position = next(
+        (
+            index
+            for index, alias in enumerate(aliases)
+            if _isort_name_key(alias.name) > target_key
+        ),
+        len(formatted),
+    )
+    formatted.insert(position, "Final")
+    return formatted
+
+
+def _isort_name_key(name: str) -> tuple[int, str, str]:
+    """Returns ruff/isort `order-by-type` key for an imported name."""
+    group = 0 if name.isupper() else (1 if name[:1].isupper() else 2)
+    return (group, name.lower(), name)
+
+
+def _reusable_runtime_final(
     tree: ast.Module, bindings: TypingBindings, earliest_line: int
 ) -> str | None:
-    """Finds an unshadowed runtime `Final` import above `earliest_line`."""
+    """Finds an unshadowed runtime `Final` or `typing` import before fixes."""
     candidates: list[tuple[int, str]] = []
     for stmt in tree.body:
         if (stmt.end_lineno or stmt.lineno) >= earliest_line:
             break
-        candidates.extend(_direct_final_from_stmt(stmt, bindings))
-    if not candidates:
-        return None
-    candidates.sort(key=lambda item: item[0])
-    return candidates[0][1]
-
-
-def _direct_final_from_stmt(
-    stmt: ast.stmt, bindings: TypingBindings
-) -> list[tuple[int, str]]:
-    """Extracts `(priority, bound_name)` pairs for a runtime `Final` import."""
-    if isinstance(stmt, ast.ImportFrom):
-        return _direct_final_from_import(stmt, bindings)
-    if isinstance(stmt, ast.Try):
-        return _direct_final_from_try(stmt, bindings)
-    return []
+        if isinstance(stmt, ast.ImportFrom):
+            candidates.extend(_direct_final_from_import(stmt, bindings))
+        elif isinstance(stmt, ast.Try):
+            candidates.extend(_direct_final_from_try(stmt, bindings))
+        elif isinstance(stmt, ast.Import):
+            candidates.extend(_qualified_typing_from_import(stmt, bindings))
+    return min(candidates, key=lambda item: item[0])[1] if candidates else None
 
 
 def _direct_final_from_try(
@@ -203,24 +245,20 @@ def _direct_final_from_try(
     """Recognizes `try: from typing import Final except ...` fallbacks."""
     if not stmt.handlers or stmt.orelse:
         return []
-    try_names = {
+    common = _try_branch_finals(stmt.body, bindings)
+    for handler in stmt.handlers:
+        common &= _try_branch_finals(handler.body, bindings)
+    return [(1 if name == "Final" else 3, name) for name in sorted(common)]
+
+
+def _try_branch_finals(body: Sequence[ast.stmt], bindings: TypingBindings) -> set[str]:
+    """Collects verified `Final` names imported directly inside a `try` arm."""
+    return {
         bound
-        for node in stmt.body
+        for node in body
         if isinstance(node, ast.ImportFrom)
         for _, bound in _direct_final_from_import(node, bindings)
     }
-    if not try_names:
-        return []
-    common = set(try_names)
-    for handler in stmt.handlers:
-        handler_names = {
-            bound
-            for node in handler.body
-            if isinstance(node, ast.ImportFrom)
-            for _, bound in _direct_final_from_import(node, bindings)
-        }
-        common &= handler_names
-    return [(1 if name == "Final" else 3, name) for name in sorted(common)]
 
 
 def _direct_final_from_import(
@@ -229,71 +267,43 @@ def _direct_final_from_import(
     """Extracts runtime `Final` bindings from one `from typing* import`."""
     if stmt.level != 0 or stmt.module not in _TYPING_MODULES:
         return []
-    found: list[tuple[int, str]] = []
-    for alias in stmt.names:
-        if alias.name != "Final":
-            continue
-        bound = alias.asname or "Final"
-        if bound not in bindings.final_names:
-            continue
-        priority = (0 if stmt.module == "typing" else 2) + (
-            0 if alias.asname is None else 1
+    return [
+        (
+            (0 if stmt.module == "typing" else 2) + (0 if alias.asname is None else 1),
+            alias.asname or "Final",
         )
-        found.append((priority, bound))
-    return found
-
-
-def _reusable_qualified_typing(
-    tree: ast.Module, bindings: TypingBindings, earliest_line: int
-) -> str | None:
-    """Finds an unshadowed runtime `import typing*` above `earliest_line`."""
-    candidates: list[tuple[int, str]] = []
-    for stmt in tree.body:
-        if (stmt.end_lineno or stmt.lineno) >= earliest_line:
-            break
-        if isinstance(stmt, ast.Import):
-            candidates.extend(_qualified_typing_from_import(stmt, bindings))
-    if not candidates:
-        return None
-    candidates.sort(key=lambda item: item[0])
-    return candidates[0][1]
+        for alias in stmt.names
+        if alias.name == "Final" and (alias.asname or "Final") in bindings.final_names
+    ]
 
 
 def _qualified_typing_from_import(
     stmt: ast.Import, bindings: TypingBindings
 ) -> list[tuple[int, str]]:
     """Extracts `(priority, dotted_final)` pairs from one `import`."""
-    found: list[tuple[int, str]] = []
-    for alias in stmt.names:
-        if alias.name not in _TYPING_MODULES:
-            continue
-        bound = alias.asname or alias.name
-        if bound not in bindings.typing_modules:
-            continue
-        priority = (0 if alias.name == "typing" else 2) + (
-            0 if alias.asname is None else 1
+    return [
+        (
+            (4 if alias.name == "typing" else 6) + (0 if alias.asname is None else 1),
+            f"{alias.asname or alias.name}.Final",
         )
-        found.append((priority, f"{bound}.Final"))
-    return found
+        for alias in stmt.names
+        if alias.name in _TYPING_MODULES
+        and (alias.asname or alias.name) in bindings.typing_modules
+    ]
 
 
 def _shebang_or_coding_end(lines: Sequence[str]) -> int:
     """Returns the 1-based end line of leading `#!` / coding lines, or 0."""
-    end = 0
-    if lines and lines[0].startswith("#!"):
-        end = 1
+    end = 1 if lines and lines[0].startswith("#!") else 0
     if end < len(lines) and end < 2 and _CODING_COMMENT.match(lines[end]):
         end += 1
     return end
 
 
-def _stdlib_import_sorts_before_final(stmt: ast.Import | ast.ImportFrom) -> bool:
-    """Reports whether `stmt` precedes `from typing import Final` in isort."""
-    if isinstance(stmt, ast.Import):
-        return True
-    module = (stmt.module or "").lower()
-    if module != "typing":
-        return module < "typing"
-    if not stmt.names:
-        return True
-    return isort_name_key(stmt.names[0].name) < isort_name_key("Final")
+def _split_trailing_comment(line: str) -> tuple[str, str]:
+    """Splits `line` into `(code, whitespace_and_comment)`."""
+    if "#" not in line:
+        return line, ""
+    code, comment = line.split("#", 1)
+    stripped = code.rstrip()
+    return stripped, f"{code[len(stripped) :]}#{comment}"

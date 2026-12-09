@@ -44,6 +44,28 @@ class TestCheckDeeplyNestedType:
                 "DEEP: F[dict[str, tuple[int, list[str]]]] = {}\n",
                 id="aliased-final-wrapping-too-deep-type",
             ),
+            pytest.param(
+                "from typing import Final\n"
+                "def f() -> None:\n"
+                "    class Final:\n        pass\n"
+                "    value: Final[list[list[int]]] = []\n",
+                id="locally-shadowed-final-class",
+            ),
+            pytest.param(
+                "from typing import Final as F\n"
+                "def f(F: object) -> None:\n"
+                "    value: F[list[list[int]]] = []\n",
+                id="parameter-shadowed-final-alias",
+            ),
+            pytest.param(
+                "from typing import Final\n"
+                "class C:\n"
+                "    Final = Custom\n"
+                "    x: Final[list[list[int]]] = []\n"
+                "    def m(self) -> None:\n"
+                "        y: Final[list[list[int]]] = []\n",
+                id="class-shadowed-final-still-unwraps-in-method",
+            ),
         ],
     )
     def test_NestedAnnotation_FlagsViolation(self, source: str) -> None:
@@ -115,6 +137,25 @@ class TestCheckDeeplyNestedType:
             pytest.param(
                 "PACKAGE_RULES: Final[dict[str, tuple[int, ...]]] = {}\n",
                 id="unimported-final-two-levels",
+            ),
+            pytest.param(
+                "def f() -> None:\n"
+                "    from typing import Final as F\n"
+                "    value: F[list[list[int]]] = []\n",
+                id="local-final-alias-inside-function",
+            ),
+            pytest.param(
+                "def f() -> None:\n"
+                "    import typing as t\n"
+                "    value: t.Final[list[list[int]]] = []\n",
+                id="local-qualified-typing-inside-function",
+            ),
+            pytest.param(
+                "def outer() -> None:\n"
+                "    from typing import Final as F\n"
+                "    def inner() -> None:\n"
+                "        value: F[list[list[int]]] = []\n",
+                id="nested-function-inherits-enclosing-final-alias",
             ),
         ],
     )

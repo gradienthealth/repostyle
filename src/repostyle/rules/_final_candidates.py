@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from repostyle.rules._final_bindings import (
@@ -13,11 +14,13 @@ from repostyle.rules._final_bindings import (
     is_type_alias_annotation,
     is_typing_factory_call,
 )
-from repostyle.rules._final_scopes import module_binding_counts
-from repostyle.rules._final_types import is_possible_type_expression
+from repostyle.rules._final_scopes import has_wildcard_import, module_binding_counts
+from repostyle.rules._final_types import (
+    is_clearly_non_type_value,
+    is_literal_expression,
+)
 
 _PUBLIC_CONSTANT_PATTERN = re.compile(r"^[A-Z][A-Z0-9_]*$")
-_TYPE_ALIAS_NODE = getattr(ast, "TypeAlias", None)
 
 
 @dataclass(frozen=True)
@@ -32,71 +35,45 @@ class ConstantCandidate:
 
 def find_constant_candidates(tree: ast.Module) -> tuple[ConstantCandidate, ...]:
     """Returns eligible public module-level constants missing `Final`."""
+    if has_wildcard_import(tree):
+        return ()
     bindings = collect_typing_bindings(tree)
     counts = module_binding_counts(tree)
-    local_types, local_values = _seed_local_kinds(tree, bindings)
+    local_literals: set[str] = set()
     candidates: list[ConstantCandidate] = []
     for stmt in tree.body:
         extracted = _single_name_assignment(stmt)
         if extracted is None:
             continue
         assign_stmt, name, annotation, value = extracted
-        if _is_type_declaration(
-            annotation,
-            value,
-            bindings,
-            local_types=local_types,
-            local_values=local_values,
+        if counts[name] == 1 and is_literal_expression(value, local_literals):
+            local_literals.add(name)
+        if _is_eligible_constant(
+            name, annotation, value, bindings, counts, local_literals=local_literals
         ):
-            local_types.add(name)
-            continue
-        local_values.add(name)
-        if _PUBLIC_CONSTANT_PATTERN.match(name) is None or counts[name] != 1:
-            continue
-        if annotation is not None and is_final_annotation(annotation, bindings):
-            continue
-        candidates.append(ConstantCandidate(name=name, stmt=assign_stmt))
+            candidates.append(ConstantCandidate(name=name, stmt=assign_stmt))
     return tuple(candidates)
 
 
-def _is_type_declaration(
+def _is_eligible_constant(
+    name: str,
     annotation: ast.expr | None,
     value: ast.expr,
     bindings: TypingBindings,
+    counts: Mapping[str, int],
     *,
-    local_types: set[str],
-    local_values: set[str],
+    local_literals: set[str],
 ) -> bool:
-    """Reports whether an assignment declares a type alias or factory."""
-    if annotation is not None and is_type_alias_annotation(annotation, bindings):
-        return True
+    """Reports whether a single-name assignment needs a `Final` annotation."""
+    if _PUBLIC_CONSTANT_PATTERN.match(name) is None or counts[name] != 1:
+        return False
     if is_typing_factory_call(value, bindings):
-        return True
-    return annotation is None and is_possible_type_expression(
-        value, bindings, local_types, local_values, is_top=True
+        return False
+    if annotation is None:
+        return is_clearly_non_type_value(value, local_literals)
+    return not is_type_alias_annotation(annotation, bindings) and not (
+        is_final_annotation(annotation, bindings)
     )
-
-
-def _seed_local_kinds(
-    tree: ast.Module, bindings: TypingBindings
-) -> tuple[set[str], set[str]]:
-    """Pre-seeds module-level classes, functions, and explicit type aliases."""
-    local_types: set[str] = set()
-    local_values: set[str] = set()
-    for stmt in tree.body:
-        if isinstance(stmt, ast.ClassDef):
-            local_types.add(stmt.name)
-        elif isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef):
-            local_values.add(stmt.name)
-        elif _TYPE_ALIAS_NODE is not None and isinstance(stmt, _TYPE_ALIAS_NODE):
-            local_types.add(stmt.name.id)
-        elif (
-            isinstance(stmt, ast.AnnAssign)
-            and isinstance(stmt.target, ast.Name)
-            and is_type_alias_annotation(stmt.annotation, bindings)
-        ):
-            local_types.add(stmt.target.id)
-    return local_types, local_values
 
 
 def _single_name_assignment(

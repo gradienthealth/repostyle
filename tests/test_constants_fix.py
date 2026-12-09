@@ -78,15 +78,34 @@ class TestFixFinalConstantRewrites:
             ),
             pytest.param(
                 "from typing import Any as MyAny\n\nLIMIT = 3\n",
-                "from typing import Any as MyAny\nfrom typing import Final\n\n"
+                "from typing import Final\n\nfrom typing import Any as MyAny\n\n"
                 "LIMIT: Final = 3\n",
                 id="does-not-merge-into-alias-only-typing-import",
             ),
             pytest.param(
+                "from typing import (\n    Any,\n    Optional)\n\nLIMIT = 3\n",
+                "from typing import Final\n\n"
+                "from typing import (\n    Any,\n    Optional)\n\n"
+                "LIMIT: Final = 3\n",
+                id="ambiguous-multiline-closing-paren-inserts-separate-import",
+            ),
+            pytest.param(
                 "import re\nfrom pathlib import Path\n\nfrom pkg import x\n\nLIMIT = 3\n",
-                "import re\nfrom pathlib import Path\nfrom typing import Final\n\n"
-                "from pkg import x\n\nLIMIT: Final = 3\n",
-                id="inserts-into-stdlib-block-in-isort-order",
+                "from typing import Final\n\n"
+                "import re\nfrom pathlib import Path\n\nfrom pkg import x\n\n"
+                "LIMIT: Final = 3\n",
+                id="inserts-separate-import-leaving-sort-to-formatter",
+            ),
+            pytest.param(
+                's = """x\u2028hello there"""\nCOUNT = 1\n',
+                "from typing import Final\n\n"
+                's = """x\u2028hello there"""\nCOUNT: Final = 1\n',
+                id="unicode-line-separator-in-string-preserves-offsets",
+            ),
+            pytest.param(
+                's = "a\x0cb\u2029c\x85d"\nCOUNT = 1\n',
+                'from typing import Final\n\ns = "a\x0cb\u2029c\x85d"\nCOUNT: Final = 1\n',
+                id="form-feed-and-nel-in-string-preserve-offsets",
             ),
             pytest.param(
                 "from typing import TYPE_CHECKING\n\n"
@@ -135,6 +154,13 @@ class TestFixFinalConstantWithheld:
             ),
             pytest.param(
                 "Final = object\nLIMIT = 3\n", id="shadowed-final-without-typing"
+            ),
+            pytest.param(
+                '"""doc"""; COUNT = 1\n', id="docstring-shares-line-with-constant"
+            ),
+            pytest.param(
+                "from __future__ import annotations; COUNT = 1\n",
+                id="future-import-shares-line-with-constant",
             ),
         ],
     )

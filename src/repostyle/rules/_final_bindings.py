@@ -1,4 +1,4 @@
-"""Verified typing import resolution for RS081 and RS040.
+"""Verified typing import resolution for RS081.
 
 Collects verified `typing` / `typing_extensions` imports and recognizes
 `Final`, `TypeAlias`, and typing factory calls.
@@ -7,7 +7,6 @@ Collects verified `typing` / `typing_extensions` imports and recognizes
 from __future__ import annotations
 
 import ast
-from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from repostyle._ast_helpers import parse_annotation_string
@@ -29,25 +28,6 @@ _TYPING_FACTORIES = frozenset(
         "TypedDict",
     }
 )
-_STDLIB_TYPE_MODULES = frozenset(
-    {"typing", "typing_extensions", "collections.abc", "types"}
-)
-_STDLIB_TRACKED_MODULES = frozenset(
-    {
-        "ast",
-        "collections",
-        "collections.abc",
-        "contextlib",
-        "datetime",
-        "os",
-        "re",
-        "types",
-        "typing",
-        "typing_extensions",
-        "weakref",
-    }
-)
-_NON_TYPE_TYPING_NAMES = frozenset({"TYPE_CHECKING"})
 _MAX_QUOTE_UNWRAP = 4
 
 _SymbolTarget = tuple[str, str]
@@ -63,12 +43,10 @@ class TypingBindings:
     """Names bound solely to `TypeAlias` in `typing` or `typing_extensions`."""
     typing_modules: frozenset[str]
     """Names bound solely to the `typing` or `typing_extensions` module."""
+    collections_modules: frozenset[str]
+    """Names bound solely to the `collections` module."""
     factory_names: frozenset[str]
     """Names bound solely to a typing factory constructor."""
-    stdlib_type_names: frozenset[str]
-    """Names imported from stdlib typing modules."""
-    stdlib_modules: Mapping[str, str]
-    """Module aliases bound to tracked stdlib modules."""
     non_typing_bound: frozenset[str]
     """Names with at least one non-typing binding in module scope."""
     bound_names: frozenset[str]
@@ -87,6 +65,19 @@ def collect_typing_bindings(tree: ast.Module) -> TypingBindings:
             acc.non_typing.update(non_import_bindings(node))
     acc.non_typing.update(nested_global_write_counts(tree.body))
     return acc.freeze()
+
+
+def is_final_annotation(annotation: ast.expr, bindings: TypingBindings) -> bool:
+    """Reports whether `annotation` denotes `Final` or `Final[T]`."""
+    unwrapped = _unwrap_string_annotation(annotation)
+    if unwrapped is None:
+        return False
+    target = unwrapped.value if isinstance(unwrapped, ast.Subscript) else unwrapped
+    if isinstance(target, ast.Name):
+        return target.id in bindings.final_names
+    if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+        return target.attr == "Final" and target.value.id in bindings.typing_modules
+    return False
 
 
 def is_type_alias_annotation(annotation: ast.expr, bindings: TypingBindings) -> bool:
@@ -124,46 +115,7 @@ def is_typing_factory_call(value: ast.expr, bindings: TypingBindings) -> bool:
         ):
             return True
         return (
-            func.attr == "namedtuple"
-            and bindings.stdlib_modules.get(func.value.id) == "collections"
-        )
-    return False
-
-
-def unwrap_outer_final(annotation: ast.expr, bindings: TypingBindings) -> ast.expr:
-    """Strips one outer `Final[...]` subscript wrapper when present."""
-    if isinstance(annotation, ast.Subscript) and is_final_annotation(
-        annotation, bindings, is_unimported_allowed=True
-    ):
-        return annotation.slice
-    return annotation
-
-
-def is_final_annotation(
-    annotation: ast.expr,
-    bindings: TypingBindings,
-    *,
-    is_unimported_allowed: bool = False,
-) -> bool:
-    """Reports whether `annotation` denotes `Final` or `Final[T]`."""
-    unwrapped = _unwrap_string_annotation(annotation)
-    if unwrapped is None:
-        return False
-    target = unwrapped.value if isinstance(unwrapped, ast.Subscript) else unwrapped
-    if isinstance(target, ast.Name):
-        return target.id in bindings.final_names or (
-            is_unimported_allowed
-            and target.id == "Final"
-            and target.id not in bindings.bound_names
-        )
-    if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
-        return target.attr == "Final" and (
-            target.value.id in bindings.typing_modules
-            or (
-                is_unimported_allowed
-                and target.value.id in _TYPING_MODULES
-                and target.value.id not in bindings.bound_names
-            )
+            func.attr == "namedtuple" and func.value.id in bindings.collections_modules
         )
     return False
 
@@ -174,43 +126,29 @@ class _BindingAccumulator:
 
     typing_symbols: dict[str, set[_SymbolTarget]] = field(default_factory=dict)
     typing_modules: dict[str, set[str]] = field(default_factory=dict)
-    stdlib_type_names: set[str] = field(default_factory=set)
-    stdlib_modules: dict[str, str] = field(default_factory=dict)
+    collections_modules: set[str] = field(default_factory=set)
     non_typing: set[str] = field(default_factory=set)
-    has_typing_star: bool = False
 
     def freeze(self) -> TypingBindings:
         """Builds an immutable `TypingBindings` snapshot."""
         bound = (
             set(self.non_typing) | set(self.typing_symbols) | set(self.typing_modules)
         )
-        final_names = self._exclusive_names(frozenset({"Final"}))
-        if self.has_typing_star and "Final" not in bound:
-            final_names |= frozenset({"Final"})
-        type_alias_names = self._exclusive_names(frozenset({"TypeAlias"}))
-        if self.has_typing_star and "TypeAlias" not in bound:
-            type_alias_names |= frozenset({"TypeAlias"})
-        factory_names = self._exclusive_names(
-            _TYPING_FACTORIES | frozenset({"namedtuple"})
-        )
         verified_typing = frozenset(
             name
             for name in self.typing_modules
             if name not in self.non_typing and name not in self.typing_symbols
         )
-        verified_stdlib = {
-            name: mod
-            for name, mod in self.stdlib_modules.items()
-            if name not in self.typing_symbols
-            and (name not in self.non_typing or mod not in _TYPING_MODULES)
-        }
         return TypingBindings(
-            final_names=final_names,
-            type_alias_names=type_alias_names,
+            final_names=self._exclusive_names(frozenset({"Final"})),
+            type_alias_names=self._exclusive_names(frozenset({"TypeAlias"})),
             typing_modules=verified_typing,
-            factory_names=factory_names,
-            stdlib_type_names=frozenset(self.stdlib_type_names - self.non_typing),
-            stdlib_modules=verified_stdlib,
+            collections_modules=frozenset(
+                self.collections_modules - set(self.typing_symbols)
+            ),
+            factory_names=self._exclusive_names(
+                _TYPING_FACTORIES | frozenset({"namedtuple"})
+            ),
             non_typing_bound=frozenset(self.non_typing),
             bound_names=frozenset(bound),
         )
@@ -224,14 +162,24 @@ class _BindingAccumulator:
                 self.typing_modules.setdefault(bound, set()).add(target)
             else:
                 self.non_typing.add(bound)
-            if target in _STDLIB_TRACKED_MODULES:
-                self.stdlib_modules[bound] = target
+            if target == "collections":
+                self.collections_modules.add(bound)
 
     def record_import_from(self, node: ast.ImportFrom) -> None:
         """Records symbol bindings from a `from ... import` statement."""
         module = node.module if node.level == 0 else None
         for alias in node.names:
-            self._record_from_alias(module, alias)
+            if alias.name == "*":
+                continue
+            bound = alias.asname or alias.name
+            if module in _TYPING_MODULES:
+                self.typing_symbols.setdefault(bound, set()).add((module, alias.name))
+            elif module == "collections" and alias.name == "namedtuple":
+                self.typing_symbols.setdefault(bound, set()).add(
+                    ("collections", "namedtuple")
+                )
+            else:
+                self.non_typing.add(bound)
 
     def _exclusive_names(self, originals: frozenset[str]) -> frozenset[str]:
         """Returns names bound solely to one of `originals` in typing."""
@@ -243,25 +191,6 @@ class _BindingAccumulator:
             and targets
             and all(orig in originals for _, orig in targets)
         )
-
-    def _record_from_alias(self, module: str | None, alias: ast.alias) -> None:
-        """Records one alias from an absolute or relative `ImportFrom`."""
-        if alias.name == "*":
-            self.has_typing_star = self.has_typing_star or module in _TYPING_MODULES
-            return
-        bound = alias.asname or alias.name
-        if module in _TYPING_MODULES:
-            self.typing_symbols.setdefault(bound, set()).add((module, alias.name))
-        elif module == "collections" and alias.name == "namedtuple":
-            self.typing_symbols.setdefault(bound, set()).add(
-                ("collections", "namedtuple")
-            )
-        else:
-            self.non_typing.add(bound)
-        if module in _STDLIB_TYPE_MODULES and alias.name not in _NON_TYPE_TYPING_NAMES:
-            self.stdlib_type_names.add(bound)
-        if module == "collections" and alias.name == "abc":
-            self.stdlib_modules[bound] = "collections.abc"
 
 
 def _unwrap_string_annotation(node: ast.expr) -> ast.expr | None:
