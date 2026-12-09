@@ -1,5 +1,8 @@
 from pathlib import Path
 
+import pytest
+
+from repostyle.cli import main
 from repostyle.runner import (
     expand_paths,
     repo_root,
@@ -36,3 +39,45 @@ class TestRepostyleToml:
         nested.mkdir()
         assert repo_root([nested]) == tmp_path
         assert resolve_baseline_path([nested]) == tmp_path / "style-baseline.json"
+
+
+class TestMalformedRuleSettingsCli:
+    @pytest.mark.parametrize(
+        ("config", "expected"),
+        [
+            ('[tool.repostyle.banned-imports]\n"*.py" = ["os", 42]\n', "*.py"),
+            ('[tool.repostyle]\ncomment-tags = "TODO"\n', "comment-tags"),
+            (
+                "[tool.repostyle]\ncomment-ticket-pattern = 123\n",
+                "comment-ticket-pattern",
+            ),
+            (
+                '[tool.repostyle]\ncomment-ticket-pattern = "["\n',
+                "comment-ticket-pattern",
+            ),
+        ],
+        ids=[
+            "banned_imports_non_string",
+            "comment_tags_bare_string",
+            "comment_ticket_pattern_non_string",
+            "comment_ticket_pattern_invalid_regex",
+        ],
+    )
+    def test_MalformedRuleSetting_ExitsTwoWithSingleDiagnostic(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        config: str,
+        expected: str,
+    ) -> None:
+        _ = (tmp_path / "pyproject.toml").write_text(config, encoding="utf-8")
+        target = tmp_path / "x.py"
+        _ = target.write_text("# TODO(PROC-1): fix\nimport os\n", encoding="utf-8")
+        exit_code = main([str(target)])
+        captured = capsys.readouterr()
+        lines = captured.err.splitlines()
+        assert exit_code == 2
+        assert captured.out == ""
+        assert len(lines) == 1
+        assert lines[0].startswith("repostyle: ")
+        assert expected in lines[0]

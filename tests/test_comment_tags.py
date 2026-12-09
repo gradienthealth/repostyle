@@ -187,12 +187,22 @@ class TestCheckCommentTagFormat:
                 '[tool.repostyle]\ncomment-ticket-pattern = ["PROC-1"]\n',
                 "comment-ticket-pattern",
             ),
+            (
+                '[tool.repostyle]\ncomment-ticket-pattern = "["\n',
+                "comment-ticket-pattern",
+            ),
+            (
+                '[tool.repostyle]\ncomment-ticket-pattern = "a)b"\n',
+                "comment-ticket-pattern",
+            ),
         ],
         ids=[
             "bare_string_tags",
             "non_string_tag_entry",
             "int_ticket_pattern",
             "list_ticket_pattern",
+            "unclosed_bracket_regex",
+            "unbalanced_paren_regex",
         ],
     )
     def test_MalformedCommentConfig_RaisesValueError(

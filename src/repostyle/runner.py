@@ -7,6 +7,7 @@ from collections.abc import Set as AbstractSet
 from pathlib import Path
 from typing import NamedTuple
 
+from repostyle._config_values import validate_rule_settings
 from repostyle._discovery import (
     LINTABLE_SUFFIXES,
     package_files,
@@ -119,6 +120,7 @@ def resolve_rules_for_paths(paths: Iterable[Path]) -> _ResolvedRules:
     _check_baseline_setting(config)
     _check_languages_setting(config)
     _check_assertion_library_setting(config)
+    validate_rule_settings(config)
     return _ResolvedRules(resolve_enabled_rules(config), resolve_promoted_rules(config))
 
 

@@ -8,10 +8,10 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Final
 
+from repostyle._config_values import comment_tags, comment_ticket_pattern
 from repostyle._shared import (
     comment_text,
     find_config_file,
-    is_str_sequence,
     repostyle_table,
     standalone_comment_blocks,
 )
@@ -167,32 +167,9 @@ def _comment_tag_config(pyproject: Path) -> tuple[tuple[str, ...], str]:
 
     Returns the configured allowed tag tuple and ticket-pattern regex, each
     falling back to its default when the table omits it.
-
-    Raises:
-        ValueError: When `comment-tags` is not an array of strings or
-            `comment-ticket-pattern` is not a string.
     """
     table = repostyle_table(pyproject)
-    if "comment-tags" in table:
-        raw_tags = table["comment-tags"]
-        if not is_str_sequence(raw_tags):
-            message = (
-                f"invalid `comment-tags` value {raw_tags!r}: "
-                + "expected an array of tag strings"
-            )
-            raise ValueError(message)
-        tags = tuple(raw_tags)
-    else:
-        tags = DEFAULT_TAGS
-    if "comment-ticket-pattern" in table:
-        raw_pattern = table["comment-ticket-pattern"]
-        if not isinstance(raw_pattern, str):
-            message = (
-                f"invalid `comment-ticket-pattern` value {raw_pattern!r}: "
-                + "expected a regex string"
-            )
-            raise ValueError(message)
-        pattern = raw_pattern
-    else:
-        pattern = DEFAULT_TICKET_PATTERN
-    return tags, pattern
+    return (
+        comment_tags(table, DEFAULT_TAGS),
+        comment_ticket_pattern(table, DEFAULT_TICKET_PATTERN),
+    )
