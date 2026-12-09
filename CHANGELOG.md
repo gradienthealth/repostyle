@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.47.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.46.0...repostyle-v0.47.0) (2026-12-09)
+
+
+### Features
+
+* **PROC-4605:** report parameters discarded with a leading del ([#215](https://github.com/gradienthealth/repostyle/issues/215)) ([636eaf9](https://github.com/gradienthealth/repostyle/commit/636eaf96f6d2a6f9bbdca5426f9d6fa383418673))
+
 ## [0.46.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.45.0...repostyle-v0.46.0) (2026-12-09)
 
 
