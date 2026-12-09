@@ -73,6 +73,7 @@ jobs:
 
       - name: Copy the style sources into ${{ matrix.repo }}
         run: |
+          mkdir -p target/docs
           cp source/docs/judgment-conventions.md target/docs/judgment-conventions.md
           cp source/docs/gcp-naming.md target/docs/gcp-naming.md
           cp source/ruff-base.toml target/ruff-base.toml
