@@ -11,6 +11,8 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator
 
+from repostyle._ast_helpers import parse_annotation_string
+
 _MUTABLE_CONSTRUCTOR_NAMES = frozenset(
     {
         "Counter",
@@ -47,7 +49,6 @@ _MUTABLE_LITERALS = (
 _MUTABLE_MODULES = frozenset(
     {"abc", "builtins", "collections", "typing", "typing_extensions"}
 )
-_PARSE_ERRORS = (SyntaxError, ValueError, UnicodeError, RecursionError, MemoryError)
 _UNION_WRAPPERS = frozenset({"Optional", "Union"})
 
 
@@ -81,7 +82,7 @@ def is_mutable_annotation(annotation: ast.expr | None) -> bool:
 def _annotation_step(node: ast.expr) -> tuple[bool, tuple[ast.expr, ...]]:
     """Checks one annotation node, returning `(is_mutable, unwrapped)`."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        parsed = _parse_annotation_string(node.value)
+        parsed = parse_annotation_string(node.value)
         return False, () if parsed is None else (parsed,)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
         return False, (node.right, node.left)
@@ -152,14 +153,6 @@ def _is_mutable_value(value: ast.expr) -> bool:
         ):
             return True
     return False
-
-
-def _parse_annotation_string(text: str) -> ast.expr | None:
-    """Parses a stringified annotation, returning `None` on failure."""
-    try:
-        return ast.parse(text, mode="eval").body
-    except _PARSE_ERRORS:
-        return None
 
 
 def _root_name(node: ast.Attribute) -> str | None:

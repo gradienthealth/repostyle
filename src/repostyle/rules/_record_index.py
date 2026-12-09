@@ -1,10 +1,10 @@
 """Conservative first-party record field index for RS079.
 
 Builds on `PackageIndex` without re-parsing files. Resolves plain single- or
-multi-level dataclass inheritance with no field overrides, skipping any class
-whose hierarchy has duplicate/overridden field names, string field annotations,
-`ClassVar`/`InitVar` mentions, unresolvable bases, or aliased typing or
-dataclasses imports in its defining file.
+multi-level dataclass inheritance iteratively (up to depth 32) with no field
+overrides, skipping any class whose hierarchy has duplicate fields, unsafe
+annotations, unverified decorators or bases, metaclasses, nested or non-simple
+`AnnAssign` statements, star imports, or aliased typing/dataclasses imports.
 """
 
 from __future__ import annotations
@@ -13,11 +13,14 @@ import ast
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from repostyle.rules._class_index import PackageIndex, _is_dataclass
+from repostyle.rules._class_index import PackageIndex
 from repostyle.rules._record_annotations import (
-    classify_field_annotation,
     dotted_parts,
-    simple_name,
+    extract_own_fields,
+    has_disallowed_keywords,
+    is_ignored_base,
+    is_verified_dataclass,
+    is_verified_named_tuple,
     unwrap_optional,
 )
 from repostyle.rules._record_imports import (
@@ -26,7 +29,7 @@ from repostyle.rules._record_imports import (
     collect_imports,
 )
 
-_IGNORED_BASES = frozenset({"Generic", "object"})
+_MAX_INHERITANCE_DEPTH = 32
 _MIN_RECORD_FIELDS = 2
 
 _ClassKey = tuple[Path, str]
@@ -60,7 +63,7 @@ class RecordIndex:
         """Resolves inherited record fields for every class in the index."""
         for path_classes in self._by_path.values():
             for raw in path_classes.values():
-                fields = self._resolve_fields(raw, frozenset())
+                fields = self._resolve_fields(raw)
                 if fields is not None and len(fields) >= _MIN_RECORD_FIELDS:
                     self._records[(raw.path, raw.node.name)] = RecordInfo(
                         raw.path, raw.node.name, fields
@@ -83,46 +86,41 @@ class RecordIndex:
             return None
         return self._records.get((raw.path, raw.node.name))
 
-    def _compute_fields(
-        self, raw: _RawClass, visiting: frozenset[_ClassKey]
+    def _finish_dataclass(
+        self, bases: tuple[_RawClass, ...], own: tuple[str, ...]
     ) -> tuple[str, ...] | None:
-        """Computes complete field order, skipping overrides or unsafe defs."""
-        imported = self._imports.get(raw.path)
-        if imported is not None and imported.has_aliased_typing_import:
-            return None
-        node = raw.node
-        if _is_named_tuple(node):
-            is_valid = all(_is_named_tuple_base(base) for base in node.bases)
-            return _own_fields(node) if is_valid else None
-        if not _is_dataclass(node):
-            return None
-        inherited = self._inherited_dataclass_fields(raw, visiting)
-        if inherited is None:
-            return None
-        own = _own_fields(node)
-        if own is None:
-            return None
-        return _merge_disjoint(inherited, own)
-
-    def _inherited_dataclass_fields(
-        self, raw: _RawClass, visiting: frozenset[_ClassKey]
-    ) -> tuple[str, ...] | None:
-        """Collects dataclass base fields with no overrides, or `None`."""
+        """Merges resolved base fields with `own`, or `None` on overlap."""
         collected: tuple[str, ...] = ()
-        for base in reversed(raw.node.bases):
-            if _is_ignored_base(base):
-                continue
-            base_raw = self._resolve_raw_class(base, raw.path)
-            if base_raw is None or not _is_dataclass(base_raw.node):
-                return None
-            base_fields = self._resolve_fields(base_raw, visiting)
+        for base in bases:
+            base_fields = self._field_cache.get((base.path, base.node.name))
             if base_fields is None:
                 return None
             merged = _merge_disjoint(collected, base_fields)
             if merged is None:
                 return None
             collected = merged
-        return collected
+        return _merge_disjoint(collected, own)
+
+    def _prepare_class(
+        self, raw: _RawClass
+    ) -> tuple[tuple[str, ...], tuple[_RawClass, ...]] | None:
+        """Validates `raw` and returns own fields plus resolved bases."""
+        imported = self._imports.get(raw.path)
+        if imported is None or imported.has_aliased_typing_import:
+            return None
+        node = raw.node
+        if has_disallowed_keywords(node):
+            return None
+        if is_verified_named_tuple(node, imported):
+            own = extract_own_fields(node, imported.assigned_names)
+            return None if own is None else (own, ())
+        if not is_verified_dataclass(node, imported):
+            return None
+        own = extract_own_fields(node, imported.assigned_names)
+        if own is None:
+            return None
+        bases = self._resolve_dataclass_bases(raw, imported)
+        return None if bases is None else (own, bases)
 
     def _resolve_attribute(self, node: ast.Attribute, path: Path) -> _RawClass | None:
         """Resolves a module-qualified class reference such as `mod.Record`."""
@@ -135,18 +133,61 @@ class RecordIndex:
         mod_parts = imported.modules[prefix[0]] + prefix[1:]
         return _pick_candidate(self._by_name.get(node.attr, ()), mod_parts)
 
-    def _resolve_fields(
-        self, raw: _RawClass, visiting: frozenset[_ClassKey]
-    ) -> tuple[str, ...] | None:
-        """Resolves one class's full ordered record fields, or `None`."""
-        key = (raw.path, raw.node.name)
-        if key in self._field_cache:
-            return self._field_cache[key]
-        if key in visiting:
-            return None
-        fields = self._compute_fields(raw, visiting | {key})
-        self._field_cache[key] = fields
-        return fields
+    def _resolve_dataclass_bases(
+        self, raw: _RawClass, imported: ModuleImports
+    ) -> tuple[_RawClass, ...] | None:
+        """Resolves non-ignored dataclass bases in inheritance order."""
+        resolved: list[_RawClass] = []
+        for base in reversed(raw.node.bases):
+            if is_ignored_base(base, imported):
+                continue
+            base_raw = self._resolve_raw_class(base, raw.path)
+            if base_raw is None:
+                return None
+            base_imported = self._imports.get(base_raw.path)
+            if base_imported is None or not is_verified_dataclass(
+                base_raw.node, base_imported
+            ):
+                return None
+            resolved.append(base_raw)
+        return tuple(resolved)
+
+    def _resolve_fields(self, start: _RawClass) -> tuple[str, ...] | None:
+        """Resolves ordered fields for `start` iteratively up to depth 32."""
+        start_key = (start.path, start.node.name)
+        if start_key in self._field_cache:
+            return self._field_cache[start_key]
+        active: set[_ClassKey] = set()
+        pending: list[_ResolveFrame] = [_ResolveFrame(start, 0, None, None)]
+        while pending:
+            frame = pending.pop()
+            key = (frame.raw.path, frame.raw.node.name)
+            if frame.own_fields is not None:
+                active.discard(key)
+                self._field_cache[key] = self._finish_dataclass(
+                    frame.bases or (), frame.own_fields
+                )
+                continue
+            if (
+                key in self._field_cache
+                or key in active
+                or frame.depth > _MAX_INHERITANCE_DEPTH
+            ):
+                continue
+            prepared = self._prepare_class(frame.raw)
+            if prepared is None:
+                self._field_cache[key] = None
+                continue
+            own, bases = prepared
+            if not bases:
+                self._field_cache[key] = own
+                continue
+            active.add(key)
+            pending.append(_ResolveFrame(frame.raw, frame.depth, own, bases))
+            pending.extend(
+                _ResolveFrame(base, frame.depth + 1, None, None) for base in bases
+            )
+        return self._field_cache.get(start_key)
 
     def _resolve_name(self, name: str, path: Path) -> _RawClass | None:
         """Resolves a bare class name if uniquely bound at module level."""
@@ -180,13 +221,18 @@ def build_record_index(index: PackageIndex) -> RecordIndex:
     imports: dict[Path, ModuleImports] = {}
     for path, tree, relative in index.sources:
         mod_parts = _module_parts(relative)
-        imports[path] = collect_imports(tree, relative, index.first_party_names[path])
+        mod_imports = collect_imports(tree, relative, index.first_party_names[path])
+        imports[path] = mod_imports
         path_classes: dict[str, _RawClass] = {}
-        for node in tree.body:
-            if isinstance(node, ast.ClassDef):
-                raw = _RawClass(path, mod_parts, node)
-                path_classes[node.name] = raw
-                by_name.setdefault(node.name, []).append(raw)
+        if not mod_imports.has_star_import:
+            for node in tree.body:
+                if (
+                    isinstance(node, ast.ClassDef)
+                    and node.name in mod_imports.unique_names
+                ):
+                    raw = _RawClass(path, mod_parts, node)
+                    path_classes[node.name] = raw
+                    by_name.setdefault(node.name, []).append(raw)
         by_path[path] = path_classes
     record_index = RecordIndex(index.sources, by_path, by_name, imports, {})
     record_index.populate_records()
@@ -202,22 +248,14 @@ class _RawClass:
     node: ast.ClassDef
 
 
-def _is_ignored_base(base: ast.expr) -> bool:
-    """Reports whether `base` is `object` or `Generic[...]`."""
-    target = base.value if isinstance(base, ast.Subscript) else base
-    return simple_name(target) in _IGNORED_BASES
+@dataclass(frozen=True)
+class _ResolveFrame:
+    """One work item on the iterative inheritance-resolution stack."""
 
-
-def _is_named_tuple(node: ast.ClassDef) -> bool:
-    """Reports whether a class lists `NamedTuple` among its bases."""
-    return any(simple_name(base) == "NamedTuple" for base in node.bases)
-
-
-def _is_named_tuple_base(base: ast.expr) -> bool:
-    """Reports whether `base` is `NamedTuple`, `Generic[...]`, or `object`."""
-    target = base.value if isinstance(base, ast.Subscript) else base
-    name = simple_name(target)
-    return name == "NamedTuple" or name in _IGNORED_BASES
+    raw: _RawClass
+    depth: int
+    own_fields: tuple[str, ...] | None
+    bases: tuple[_RawClass, ...] | None
 
 
 def _merge_disjoint(
@@ -235,34 +273,10 @@ def _module_parts(relative: str) -> ModuleParts:
     return parts[:-1] if parts and parts[-1] == "__init__" else parts
 
 
-def _own_fields(node: ast.ClassDef) -> tuple[str, ...] | None:
-    """Returns a class body's fields, or `None` if unsafe or duplicate."""
-    fields: list[str] = []
-    seen: set[str] = set()
-    for member in node.body:
-        if not (
-            isinstance(member, ast.AnnAssign) and isinstance(member.target, ast.Name)
-        ):
-            continue
-        kind = classify_field_annotation(member.annotation)
-        if kind == "skip":
-            return None
-        if kind == "kw_only":
-            continue
-        name = member.target.id
-        if name in seen:
-            return None
-        fields.append(name)
-        seen.add(name)
-    return tuple(fields)
-
-
 def _pick_candidate(
     candidates: tuple[_RawClass, ...] | list[_RawClass], mod_parts: ModuleParts
 ) -> _RawClass | None:
-    """Picks a single matching class from `candidates` using `mod_parts`."""
-    if len(candidates) == 1:
-        return candidates[0]
+    """Picks the single candidate whose module path matches `mod_parts`."""
     if not candidates or not mod_parts:
         return None
     matched = [

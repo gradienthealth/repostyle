@@ -10,6 +10,8 @@ import ast
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
+from repostyle._ast_helpers import parse_annotation_string
+
 _EXCEPTION_SUFFIXES = ("Error", "Exception", "Warning")
 
 
@@ -117,8 +119,5 @@ def _is_public_member(name: str) -> bool:
 
 def _string_annotation_refs(text: str) -> set[str]:
     """Returns the names a string annotation mentions, if it parses."""
-    try:
-        parsed = ast.parse(text, mode="eval")
-    except SyntaxError:
-        return set()
-    return _annotation_refs([parsed.body])
+    parsed = parse_annotation_string(text)
+    return set() if parsed is None else _annotation_refs([parsed])

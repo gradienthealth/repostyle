@@ -15,6 +15,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from repostyle._ast_helpers import parse_annotation_string
 from repostyle._shared import (
     _is_test_file,
     _parse_python,
@@ -224,9 +225,6 @@ def _is_keyword_only(node: ast.ClassDef) -> bool:
     )
 
 
-_PARSE_ERRORS = (SyntaxError, ValueError, UnicodeError, RecursionError, MemoryError)
-
-
 def _annotation_names(note: ast.expr) -> Iterator[str]:
     """Yields each simple name an annotation mentions, quoted ones included."""
     pending: list[ast.AST] = [note]
@@ -237,10 +235,8 @@ def _annotation_names(note: ast.expr) -> Iterator[str]:
         elif isinstance(node, ast.Attribute):
             yield node.attr
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-            try:
-                parsed = ast.parse(node.value, mode="eval")
-            except _PARSE_ERRORS:
-                continue
-            pending.append(parsed.body)
+            parsed = parse_annotation_string(node.value)
+            if parsed is not None:
+                pending.append(parsed)
         else:
             pending.extend(ast.iter_child_nodes(node))

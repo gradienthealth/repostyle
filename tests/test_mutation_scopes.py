@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from repostyle.rules import RS_ARGUMENT_MUTATION, check_argument_mutation
+from repostyle.runner import lint_package, resolve_enabled_rules
 
 
 class TestArgumentMutationScopes:
@@ -267,6 +268,44 @@ class TestArgumentMutationScopes:
                 "    return outer\n",
                 id="nested-class-nonlocal-blocks-lookup",
             ),
+            pytest.param(
+                "def outer(items: list[int]):\n"
+                "    def reset():\n"
+                "        nonlocal items\n"
+                "        items = []\n"
+                "    reset()\n"
+                "    items.append(1)\n",
+                id="nested-nonlocal-rebinds-outer-parameter",
+            ),
+            pytest.param(
+                "def outer(setattr):\n"
+                "    def inner(obj):\n"
+                "        setattr(obj, 'flag', True)\n"
+                "    return inner\n",
+                id="enclosing-binding-shadows-setattr",
+            ),
+            pytest.param(
+                "def outer(data: list[int]):\n"
+                "    class Local:\n"
+                "        def first(self, x=(data := [])):\n"
+                "            return x\n"
+                "        @deco(data.pop())\n"
+                "        def second(self):\n"
+                "            return 1\n"
+                "    return Local\n",
+                id="method-default-walrus-counts-as-class-local",
+            ),
+            pytest.param(
+                "def outer(data: list[int]):\n"
+                "    class Local:\n"
+                "        @deco(data := [])\n"
+                "        def first(self):\n"
+                "            return 1\n"
+                "        def second(self, x=data.pop()):\n"
+                "            return x\n"
+                "    return Local\n",
+                id="method-decorator-walrus-counts-as-class-local",
+            ),
         ],
     )
     def test_ScopeBarriersAndShadowing_AreNotFlagged(self, source: str) -> None:
@@ -288,3 +327,15 @@ class TestArgumentMutationScopes:
         source = 'def accept(x: "\\ud800") -> None:\n    x.append(1)\n'
 
         assert list(check_argument_mutation(Path("pkg/mod.py"), source)) == []
+
+    def test_SurrogateStringAnnotation_FullPackageLintDoesNotCrash(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
+        mod = tmp_path / "src" / "pkg" / "surrogate.py"
+        mod.parent.mkdir(parents=True)
+        mod.write_text(
+            'def accept(x: "\\ud800") -> None:\n    pass\n', encoding="utf-8"
+        )
+
+        lint_package([mod], resolve_enabled_rules(None))

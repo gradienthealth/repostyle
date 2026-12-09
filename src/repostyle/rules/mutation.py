@@ -24,6 +24,7 @@ from repostyle.rules._mutation_scope import (
     class_barriers,
     function_scope,
     iter_own_nodes,
+    module_bound_names,
     parameter_bindings,
     unpack_target,
 )
@@ -87,11 +88,13 @@ def check_argument_mutation(path: Path, source: str) -> Iterator[Violation]:
     tree = _parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
-    yield from _walk_nested_functions(tree.body, ())
+    yield from _walk_nested_functions(tree.body, (), module_bound_names(tree))
 
 
 def _walk_nested_functions(
-    nodes: Iterable[ast.AST], enclosing: tuple[ScopeBindings, ...]
+    nodes: Iterable[ast.AST],
+    enclosing: tuple[ScopeBindings, ...],
+    module_bound: frozenset[str],
 ) -> Iterator[Violation]:
     """Checks each function in `nodes` using an explicit stack."""
     pending: list[_WalkFrame] = [
@@ -100,7 +103,7 @@ def _walk_nested_functions(
     while pending:
         node, scopes = pending.pop()
         if isinstance(node, _FUNCTION_NODES):
-            yield from _check_function(node, scopes)
+            yield from _check_function(node, scopes, module_bound)
             child_scopes = (*scopes, function_scope(node))
             pending.extend(
                 _WalkFrame(child, child_scopes) for child in reversed(node.body)
@@ -128,13 +131,19 @@ def _walk_nested_functions(
 
 
 def _check_function(
-    function: FunctionNode, enclosing: tuple[ScopeBindings, ...]
+    function: FunctionNode,
+    enclosing: tuple[ScopeBindings, ...],
+    module_bound: frozenset[str],
 ) -> Iterator[Violation]:
     """Yields RS078 violations for mutations inside the body of `function`."""
     params = parameter_bindings(function)
     body = body_bindings(function)
+    bound_attr_mutators = _bound_attr_mutators(params, body, enclosing, module_bound)
     for node, shadowed in iter_own_nodes(function.body, frozenset()):
-        for site, name, operation, is_method_call in _node_mutations(node):
+        attr_mutators = _ATTR_MUTATORS - (bound_attr_mutators | shadowed)
+        for site, name, operation, is_method_call in _node_mutations(
+            node, attr_mutators
+        ):
             if name in shadowed or name in RECEIVER_NAMES:
                 continue
             kind = _target_kind(
@@ -155,10 +164,25 @@ def _check_function(
             )
 
 
-def _node_mutations(node: ast.AST) -> Iterator[tuple[ast.expr, str, str, bool]]:
+def _bound_attr_mutators(
+    params: FunctionParams,
+    body: BodyBindings,
+    enclosing: tuple[ScopeBindings, ...],
+    module_bound: frozenset[str],
+) -> frozenset[str]:
+    """Returns `setattr`/`delattr` names bound in any enclosing scope."""
+    bound = (module_bound | params.all_names | body.rebound) & _ATTR_MUTATORS
+    for scope in enclosing:
+        bound = bound | (scope.names & _ATTR_MUTATORS)
+    return bound
+
+
+def _node_mutations(
+    node: ast.AST, attr_mutators: frozenset[str]
+) -> Iterator[tuple[ast.expr, str, str, bool]]:
     """Yields `(site, name, op, is_method_call)` for mutations at `node`."""
     if isinstance(node, ast.Call):
-        yield from _call_mutations(node)
+        yield from _call_mutations(node, attr_mutators)
         return
     is_delete = isinstance(node, ast.Delete)
     for target in _mutation_targets(node):
@@ -167,7 +191,9 @@ def _node_mutations(node: ast.AST) -> Iterator[tuple[ast.expr, str, str, bool]]:
             yield mutation
 
 
-def _call_mutations(call: ast.Call) -> Iterator[tuple[ast.expr, str, str, bool]]:
+def _call_mutations(
+    call: ast.Call, attr_mutators: frozenset[str]
+) -> Iterator[tuple[ast.expr, str, str, bool]]:
     """Yields mutations expressed as a method call or `setattr`/`delattr`."""
     func = call.func
     if (
@@ -176,7 +202,7 @@ def _call_mutations(call: ast.Call) -> Iterator[tuple[ast.expr, str, str, bool]]
         and isinstance(func.value, ast.Name)
     ):
         yield call, func.value.id, f"'{func.value.id}.{func.attr}()'", True
-    elif isinstance(func, ast.Name) and func.id in _ATTR_MUTATORS and call.args:
+    elif isinstance(func, ast.Name) and func.id in attr_mutators and call.args:
         base = _base_name(call.args[0])
         if base is not None:
             yield call, base, f"'{func.id}()'", False
@@ -189,7 +215,7 @@ def _mutation_targets(node: ast.AST) -> Iterator[ast.expr]:
         raw = node.targets
     elif isinstance(node, ast.AnnAssign):
         raw = (node.target,) if node.value is not None else ()
-    elif isinstance(node, ast.AugAssign | ast.For | ast.AsyncFor | ast.comprehension):
+    elif isinstance(node, ast.AugAssign | ast.For | ast.AsyncFor):
         raw = (node.target,)
     elif isinstance(node, ast.With | ast.AsyncWith):
         raw = tuple(
@@ -247,12 +273,12 @@ def _target_mutation(
 ) -> tuple[ast.expr, str, str, bool] | None:
     """Returns the mutation record for a subscript or attribute target."""
     if isinstance(target, ast.Subscript):
-        base = _base_name(target)
+        base = _base_name(target.value)
         if base is not None:
             op = "subscript deletion" if is_delete else "subscript assignment"
             return target, base, op, False
     elif isinstance(target, ast.Attribute):
-        base = _base_name(target)
+        base = _base_name(target.value)
         if base is not None:
             op = "attribute deletion" if is_delete else "attribute assignment"
             return target, base, op, False
@@ -260,8 +286,10 @@ def _target_mutation(
 
 
 def _base_name(node: ast.expr) -> str | None:
-    """Returns the root `Name` beneath a subscript or attribute chain."""
+    """Returns the root `Name` beneath non-slice subscripts or attributes."""
     current: ast.expr = node
     while isinstance(current, ast.Subscript | ast.Attribute):
+        if isinstance(current, ast.Subscript) and isinstance(current.slice, ast.Slice):
+            return None
         current = current.value
     return current.id if isinstance(current, ast.Name) else None

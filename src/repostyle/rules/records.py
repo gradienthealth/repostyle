@@ -20,6 +20,7 @@ from repostyle.rules._violation import RS_RECORD_UNPACKED_TO_TUPLE, Violation
 _EXCLUDED_BASES = frozenset({"self", "cls", "mcs"})
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 _MIN_TUPLE_ELEMENTS = 2
+_NARROWING_CALLS = frozenset({"isinstance", "type"})
 _STOP_NODES = (
     ast.FunctionDef,
     ast.AsyncFunctionDef,
@@ -77,8 +78,12 @@ def _function_evidence(
     function: _FunctionNode, path: Path, record_index: RecordIndex
 ) -> dict[str, RecordInfo]:
     """Collects receiver evidence for names bound once in `function`."""
-    counts = count_bindings((function.args, *function.body))
-    unique = frozenset(name for name, count in counts.items() if count == 1)
+    type_params = getattr(function, "type_params", ())
+    counts = count_bindings((*type_params, function.args, *function.body))
+    narrowed = _narrowed_names(function.body)
+    unique = frozenset(
+        name for name, count in counts.items() if count == 1 and name not in narrowed
+    )
     evidence: dict[str, RecordInfo] = {}
     args = function.args
     for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs):
@@ -142,6 +147,35 @@ def _local_evidence(
         record = record_index.resolve_constructor(node.value, path)
         return None if record is None else (node.targets[0].id, record)
     return None
+
+
+def _narrowed_names(statements: Sequence[ast.stmt]) -> frozenset[str]:
+    """Collects names in `isinstance`, `type`, or `match` subjects."""
+    names: set[str] = set()
+    pending: list[ast.AST] = list(statements)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, ast.Match):
+            names.update(_expr_names(node.subject))
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in _NARROWING_CALLS
+            and node.args
+        ):
+            names.update(_expr_names(node.args[0]))
+        pending.extend(ast.iter_child_nodes(node))
+    return frozenset(names)
+
+
+def _expr_names(expr: ast.expr) -> Iterator[str]:
+    """Yields every bare `Name` identifier appearing inside `expr`."""
+    pending: list[ast.AST] = [expr]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, ast.Name):
+            yield node.id
+        pending.extend(ast.iter_child_nodes(node))
 
 
 def _tuple_violation(

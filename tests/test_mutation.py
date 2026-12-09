@@ -189,22 +189,16 @@ class TestCheckArgumentMutation:
                 id="dunder-ior",
             ),
             pytest.param(
-                "def fill(obj, values):\n    return [0 for obj[0] in values]\n",
-                2,
-                "mutates parameter 'obj' via subscript assignment",
-                id="comprehension-subscript-target",
-            ),
-            pytest.param(
-                "def fill(obj, values):\n    return [0 for obj.attr in values]\n",
-                2,
-                "mutates parameter 'obj' via attribute assignment",
-                id="comprehension-attribute-target",
-            ),
-            pytest.param(
                 "def fill(obj, values):\n    for obj[0] in values:\n        pass\n",
                 2,
                 "mutates parameter 'obj' via subscript assignment",
                 id="for-loop-subscript-target",
+            ),
+            pytest.param(
+                "def replace_slice(items):\n    items[:] = [1, 2]\n",
+                2,
+                "mutates parameter 'items' via subscript assignment",
+                id="slice-assignment-mutates-receiver",
             ),
             pytest.param(
                 "def tag(obj):\n    obj.attr: int = 1\n",
@@ -283,6 +277,52 @@ class TestCheckArgumentMutation:
             pytest.param(
                 "def annotate_only(obj):\n    obj.attr: int\n    obj[0]: str\n",
                 id="annassign-without-value-is-not-store",
+            ),
+            pytest.param(
+                "def grow(items: list[int]) -> list[int]:\n"
+                "    items += [1]\n"
+                "    items.append(2)\n"
+                "    return items\n",
+                id="bare-augassign-counts-as-rebinding",
+            ),
+            pytest.param(
+                "def copy_write(items: list[list[int]]) -> None:\n"
+                "    items[:][0] = 0\n"
+                "    items[:].attr = 1\n"
+                "    setattr(items[:], 'attr', 1)\n",
+                id="slice-stops-root-name-tracing",
+            ),
+            pytest.param(
+                "def configure(obj, setattr):\n    setattr(obj, 'flag', True)\n",
+                id="local-param-shadows-setattr",
+            ),
+            pytest.param(
+                "def configure(obj):\n"
+                "    delattr = custom_del\n"
+                "    delattr(obj, 'flag')\n",
+                id="local-binding-shadows-delattr",
+            ),
+            pytest.param(
+                "def setattr(obj, key, value):\n    return (obj, key, value)\n"
+                "def configure(obj):\n    setattr(obj, 'flag', True)\n",
+                id="module-def-shadows-setattr",
+            ),
+            pytest.param(
+                "def fill(x: list[int], pairs):\n    return [0 for x, x[0] in pairs]\n",
+                id="comprehension-target-binds-and-writes-same-name",
+            ),
+            pytest.param(
+                "def fill(obj, values):\n"
+                "    return [0 for obj[0] in values], [0 for obj.attr in values]\n",
+                id="comprehension-non-plain-target-skipped",
+            ),
+            pytest.param(
+                "def fill(x, pairs):\n    for x, x[0] in pairs:\n        pass\n",
+                id="for-target-binds-and-writes-same-name",
+            ),
+            pytest.param(
+                "def inspect(__class__):\n    __class__.tag = 1\n",
+                id="dunder-class-parameter-exempt",
             ),
         ],
     )

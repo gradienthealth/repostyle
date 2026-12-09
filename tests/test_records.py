@@ -123,9 +123,7 @@ class TestCheckRecordUnpackedToTuple:
         assert "'Pair'" in message
         assert "pass or compare 'pair' itself" in message
 
-    def test_KwOnlyMarker_ExcludedFromRecordFields(
-        self, write_package: _WritePackage
-    ) -> None:
+    def test_KwOnlyMarker_SkipsRecordClass(self, write_package: _WritePackage) -> None:
         files = write_package(
             {
                 "models.py": (
@@ -141,11 +139,7 @@ class TestCheckRecordUnpackedToTuple:
             }
         )
 
-        findings = list(check_record_unpacked_to_tuple(files))
-
-        assert [(p.name, v.rule, v.line) for p, v in findings] == [
-            ("models.py", RS_RECORD_UNPACKED_TO_TUPLE, 10)
-        ]
+        assert list(check_record_unpacked_to_tuple(files)) == []
 
     @pytest.mark.parametrize(
         "expression",

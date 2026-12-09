@@ -22,7 +22,7 @@ _NESTED_SCOPE_NODES = (
     ast.Lambda,
 )
 
-RECEIVER_NAMES = frozenset({"self", "cls", "mcs"})
+RECEIVER_NAMES = frozenset({"self", "cls", "mcs", "__class__"})
 
 FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 OwnNode = tuple[ast.AST, frozenset[str]]
@@ -66,17 +66,8 @@ class ScopeBindings:
 
 def class_barriers(node: ast.ClassDef) -> frozenset[str]:
     """Returns names declared `global` or `nonlocal` directly in `node`."""
-    barriers: set[str] = set()
-    pending: list[ast.AST] = list(node.body)
-    while pending:
-        current = pending.pop()
-        if isinstance(current, _NESTED_SCOPE_NODES):
-            continue
-        if isinstance(current, ast.Global | ast.Nonlocal):
-            barriers.update(current.names)
-        else:
-            pending.extend(ast.iter_child_nodes(current))
-    return frozenset(barriers)
+    own = _own_body_bindings(node.body)
+    return own.declared_global | own.declared_nonlocal
 
 
 def function_scope(function: FunctionNode) -> ScopeBindings:
@@ -121,33 +112,18 @@ def parameter_bindings(function: FunctionNode) -> FunctionParams:
 
 def body_bindings(function: FunctionNode) -> BodyBindings:
     """Collects rebindings and `global`/`nonlocal` names in `function`."""
-    rebound: set[str] = set()
-    declared_global: set[str] = set()
-    declared_nonlocal: set[str] = set()
-    pending: list[ast.AST] = list(function.body)
-    while pending:
-        node = pending.pop()
-        if isinstance(node, _NESTED_SCOPE_NODES):
-            if isinstance(node, (*_FUNCTION_NODES, ast.ClassDef)):
-                rebound.add(node.name)
-            pending.extend(_definition_time_children(node))
-            continue
-        if isinstance(node, ast.Global):
-            declared_global.update(node.names)
-            continue
-        if isinstance(node, ast.Nonlocal):
-            declared_nonlocal.update(node.names)
-            continue
-        rebound.update(_statement_rebindings(node))
-        if isinstance(node, _COMP_NODES):
-            pending.extend(_walrus_nodes(node))
-        else:
-            pending.extend(ast.iter_child_nodes(node))
+    own = _own_body_bindings(function.body)
+    nested_nonlocal = _nested_nonlocal_rebindings(function.body)
+    if not nested_nonlocal:
+        return own
     return BodyBindings(
-        rebound=frozenset(rebound),
-        declared_global=frozenset(declared_global),
-        declared_nonlocal=frozenset(declared_nonlocal),
+        own.rebound | nested_nonlocal, own.declared_global, own.declared_nonlocal
     )
+
+
+def module_bound_names(tree: ast.Module) -> frozenset[str]:
+    """Returns names bound directly at module level in `tree`."""
+    return _own_body_bindings(tree.body).rebound
 
 
 def iter_own_nodes(
@@ -170,41 +146,26 @@ def iter_own_nodes(
             children = _definition_time_children(node)
             pending.extend((child, current_shadowed) for child in reversed(children))
             continue
-        yield node, current_shadowed
         if isinstance(node, _COMP_NODES):
-            pending.extend(reversed(_comprehension_children(node, current_shadowed)))
-        elif isinstance(node, ast.comprehension):
-            pending.append((node.target, current_shadowed))
-        else:
-            children = list(ast.iter_child_nodes(node))
-            pending.extend((child, current_shadowed) for child in reversed(children))
+            if _has_plain_comp_targets(node):
+                pending.extend(
+                    reversed(_comprehension_children(node, current_shadowed))
+                )
+            continue
+        yield node, current_shadowed
+        children = list(ast.iter_child_nodes(node))
+        pending.extend((child, current_shadowed) for child in reversed(children))
 
 
 def _class_def_children(node: ast.ClassDef, shadowed: frozenset[str]) -> list[OwnNode]:
     """Pairs a nested class's header and body with their shadowed sets."""
     header = [(child, shadowed) for child in _definition_time_children(node)]
-    class_shadowed = shadowed | _class_local_names(node)
+    own = _own_body_bindings(node.body)
+    class_shadowed = (
+        shadowed | own.rebound | own.declared_global | own.declared_nonlocal
+    )
     body = [(stmt, class_shadowed) for stmt in node.body]
     return [*header, *body]
-
-
-def _class_local_names(node: ast.ClassDef) -> frozenset[str]:
-    """Returns names bound or declared `global`/`nonlocal` in a class body."""
-    names: set[str] = set()
-    pending: list[ast.AST] = list(node.body)
-    while pending:
-        current = pending.pop()
-        if isinstance(current, _NESTED_SCOPE_NODES):
-            if isinstance(current, (*_FUNCTION_NODES, ast.ClassDef)):
-                names.add(current.name)
-            continue
-        if isinstance(current, ast.Global | ast.Nonlocal):
-            names.update(current.names)
-            continue
-        names.update(_statement_rebindings(current))
-        if not isinstance(current, _COMP_NODES):
-            pending.extend(ast.iter_child_nodes(current))
-    return frozenset(names)
 
 
 def _comprehension_children(
@@ -216,15 +177,66 @@ def _comprehension_children(
     inner = shadowed
     for generator in node.generators:
         items.append((generator.iter, inner))
-        items.append((generator, inner))
         inner = inner | frozenset(_bare_target_names(generator.target))
         items.extend((clause, inner) for clause in generator.ifs)
     if isinstance(node, ast.DictComp):
-        items.append((node.key, inner))
-        items.append((node.value, inner))
+        items.extend([(node.key, inner), (node.value, inner)])
     else:
         items.append((node.elt, inner))
     return items
+
+
+def _has_plain_comp_targets(
+    node: ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp,
+) -> bool:
+    """Reports whether every comprehension target is a plain name or tuple."""
+    return all(
+        all(isinstance(leaf, ast.Name) for leaf in unpack_target(gen.target))
+        for gen in node.generators
+    )
+
+
+def _nested_nonlocal_rebindings(statements: Sequence[ast.stmt]) -> frozenset[str]:
+    """Collects names a descendant function rebinds via `nonlocal`."""
+    rebound: set[str] = set()
+    pending: list[ast.AST] = list(statements)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, _FUNCTION_NODES):
+            nested = _own_body_bindings(node.body)
+            rebound.update(nested.declared_nonlocal & nested.rebound)
+            pending.extend(node.body)
+        else:
+            pending.extend(ast.iter_child_nodes(node))
+    return frozenset(rebound)
+
+
+def _own_body_bindings(statements: Sequence[ast.stmt]) -> BodyBindings:
+    """Collects direct rebindings and `global`/`nonlocal` in `statements`."""
+    rebound: set[str] = set()
+    declared_global: set[str] = set()
+    declared_nonlocal: set[str] = set()
+    pending: list[ast.AST] = list(statements)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, _NESTED_SCOPE_NODES):
+            if isinstance(node, (*_FUNCTION_NODES, ast.ClassDef)):
+                rebound.add(node.name)
+            pending.extend(_definition_time_children(node))
+        elif isinstance(node, ast.Global):
+            declared_global.update(node.names)
+        elif isinstance(node, ast.Nonlocal):
+            declared_nonlocal.update(node.names)
+        else:
+            rebound.update(_statement_rebindings(node))
+            pending.extend(
+                _walrus_nodes(node)
+                if isinstance(node, _COMP_NODES)
+                else ast.iter_child_nodes(node)
+            )
+    return BodyBindings(
+        frozenset(rebound), frozenset(declared_global), frozenset(declared_nonlocal)
+    )
 
 
 def _statement_rebindings(node: ast.AST) -> Iterator[str]:
@@ -273,7 +285,7 @@ def _rebind_targets(node: ast.AST) -> Sequence[ast.expr]:
         return node.targets
     if isinstance(node, ast.AnnAssign) and node.value is not None:
         return (node.target,)
-    if isinstance(node, ast.NamedExpr | ast.For | ast.AsyncFor):
+    if isinstance(node, ast.AugAssign | ast.NamedExpr | ast.For | ast.AsyncFor):
         return (node.target,)
     if isinstance(node, ast.With | ast.AsyncWith):
         return tuple(
