@@ -57,16 +57,18 @@ def internal_docstring_constant(node: ast.AST) -> ast.Constant | None:
     return None
 
 
-def internal_docstring_prose_units(constant: ast.Constant) -> list[InternalProseUnit]:
+def internal_docstring_prose_units(
+    constant: ast.Constant,
+) -> tuple[InternalProseUnit, ...]:
     """Groups a docstring's lines into summary, body, and entry units."""
     segmenter = InternalDocstringSegmenter()
     for line in internal_doc_lines(constant):
         segmenter.consume(line)
     segmenter.close()
-    return segmenter.units
+    return tuple(segmenter.units)
 
 
-def internal_doc_lines(constant: ast.Constant) -> list[InternalDocLine]:
+def internal_doc_lines(constant: ast.Constant) -> tuple[InternalDocLine, ...]:
     """Splits a docstring literal into structure-tagged source lines.
 
     The first line abuts the opening quote, so it anchors its column at the
@@ -87,7 +89,7 @@ def internal_doc_lines(constant: ast.Constant) -> list[InternalDocLine]:
         column = constant.col_offset if index == 0 else len(line) - len(line.lstrip())
         relative = 0 if index == 0 else max(0, column - margin)
         result.append(InternalDocLine(lineno, column, relative, line.strip()))
-    return result
+    return tuple(result)
 
 
 def internal_docstring_summary_line(docstring: str) -> str:

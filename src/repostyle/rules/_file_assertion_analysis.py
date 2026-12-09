@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+from collections.abc import Mapping
 from functools import cache
 from pathlib import Path
 
@@ -78,7 +79,7 @@ def _is_literal(node: ast.AST) -> bool:
 LITERAL_COLLECTION_BUILTINS = frozenset({"frozenset", "list", "set", "sorted", "tuple"})
 
 
-def internal_module_helpers(tree: ast.AST) -> dict[str, InternalTestFunction]:
+def internal_module_helpers(tree: ast.AST) -> Mapping[str, InternalTestFunction]:
     """Returns the module-level functions that are not themselves tests."""
     return {
         node.name: node

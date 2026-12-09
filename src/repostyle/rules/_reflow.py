@@ -88,7 +88,7 @@ def _has_break_before_limit(line: InternalFillLine, columns: int) -> bool:
 
 def internal_reflow_unit(
     unit: list[InternalFillLine], columns: int
-) -> list[str] | None:
+) -> tuple[str, ...] | None:
     """Returns `unit` rewrapped to `columns`, or `None` to skip it.
 
     A unit whose text contains a triple quote is skipped, since rewrapping
@@ -117,7 +117,7 @@ def internal_reflow_unit(
             lines.append(current)
             current = cont + word
     lines.append(current)
-    return lines
+    return tuple(lines)
 
 
 DOC_FILL_COLUMNS = 79

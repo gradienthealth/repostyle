@@ -7,7 +7,7 @@ naming it: a type a public signature mentions, or an exception class.
 from __future__ import annotations
 
 import ast
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from repostyle._ast_helpers import parse_annotation_string
@@ -19,13 +19,13 @@ _EXCEPTION_SUFFIXES = ("Error", "Exception", "Warning")
 class SignatureFacts:
     """What one module's top-level definitions show callers."""
 
-    refs: dict[str, set[str]] = field(default_factory=dict)
+    refs: Mapping[str, frozenset[str]] = field(default_factory=dict)
     """Each top-level name mapped to the names its signatures mention.
 
     The signatures of every definition of a name are merged, so the stubs of an
     `@overload` count.
     """
-    exceptions: set[str] = field(default_factory=set)
+    exceptions: frozenset[str] = frozenset()
     """Top-level classes that derive from an exception type."""
 
 
@@ -35,7 +35,10 @@ def signature_facts(tree: ast.Module) -> SignatureFacts:
     for node in tree.body:
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
             refs.setdefault(node.name, set()).update(_definition_refs(node))
-    return SignatureFacts(refs=refs, exceptions=_exception_classes(tree))
+    return SignatureFacts(
+        refs={name: frozenset(targets) for name, targets in refs.items()},
+        exceptions=frozenset(_exception_classes(tree)),
+    )
 
 
 def _definition_refs(

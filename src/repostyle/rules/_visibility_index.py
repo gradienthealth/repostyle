@@ -12,7 +12,7 @@ from __future__ import annotations
 import ast
 import re
 import tomllib
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from functools import lru_cache
@@ -39,8 +39,8 @@ def build_index(files: Sequence[tuple[Path, str]]) -> _VisibilityIndex | None:
         return None
     anchor = files[0][0]
     return _VisibilityIndex(
-        modules=modules,
-        public=_public_surface(modules, anchor),
+        modules=tuple(modules),
+        public=frozenset(_public_surface(modules, anchor)),
         decorators=_public_decorators(anchor),
         referencing=_referencing_paths(modules),
     )
@@ -146,13 +146,13 @@ class ModuleFacts:
 class _VisibilityIndex:
     """The package-wide facts both visibility rules read."""
 
-    modules: list[ModuleFacts]
+    modules: tuple[ModuleFacts, ...]
     """Every parseable module in the package."""
-    public: set[str]
+    public: frozenset[str]
     """Names on the declared public surface."""
     decorators: frozenset[str]
     """Decorators that mark a definition public."""
-    referencing: dict[str, set[Path]]
+    referencing: Mapping[str, frozenset[Path]]
     """Each referenced identifier mapped to the paths of modules using it."""
 
     def candidates(self, module: ModuleFacts) -> Iterator[_PublicDef]:
@@ -349,13 +349,13 @@ def _public_names(anchor: Path | None) -> tuple[str, ...]:
     return _string_list(pyproject, "public-names") if pyproject is not None else ()
 
 
-def _referencing_paths(modules: Sequence[ModuleFacts]) -> dict[str, set[Path]]:
+def _referencing_paths(modules: Sequence[ModuleFacts]) -> dict[str, frozenset[Path]]:
     """Maps each referenced identifier to the paths of the modules using it."""
     referencing: dict[str, set[Path]] = {}
     for module in modules:
         for name in module.broad_refs:
             referencing.setdefault(name, set()).add(module.path)
-    return referencing
+    return {name: frozenset(paths) for name, paths in referencing.items()}
 
 
 def _star_exported_names(module: ModuleFacts) -> set[str]:

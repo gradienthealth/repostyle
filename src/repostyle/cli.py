@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
 from repostyle import baseline as baseline_file
-from repostyle._cli_args import (
-    _parse_args,
-)
+from repostyle._cli_args import _parse_args
 from repostyle._shared import find_config_file
 from repostyle.baseline import DEFAULT_BASELINE_NAME, Baseline
 from repostyle.changed_lines import changed_lines, resolve_diff_base
@@ -65,14 +64,9 @@ def _run_explain(argv: list[str]) -> int:
         rule_ids = options.rules
     else:
         parser.error("specify a rule id (e.g. RS010) or --all")
-    cards: list[str] = []
-    unknown: list[str] = []
-    for rule_id in rule_ids:
-        card = explain_rule(rule_id)
-        if card is None:
-            unknown.append(rule_id)
-        else:
-            cards.append(card)
+    resolved = [(rule_id, explain_rule(rule_id)) for rule_id in rule_ids]
+    cards = [card for _, card in resolved if card is not None]
+    unknown = [rule_id for rule_id, card in resolved if card is None]
     if cards:
         print("\n\n".join(cards))
     for rule_id in unknown:
@@ -110,7 +104,7 @@ class _PathReport(NamedTuple):
 class _Reporting(NamedTuple):
     """Everything reporting a path needs beyond the path and its findings."""
 
-    promoted: set[str]
+    promoted: frozenset[str]
     """Rule ids that print and fail as errors whatever their default."""
     diff_base: str | None
     """The commit `--diff` compares against, or `None` outside a diff run."""
@@ -125,10 +119,10 @@ class _Scope(NamedTuple):
 
     roots: list[Path]
     """The path arguments as given, for config discovery and package scans."""
-    paths: list[Path]
+    paths: Sequence[Path]
     """The path arguments with each directory expanded to its files."""
-    enabled: set[str]
-    promoted: set[str]
+    enabled: frozenset[str]
+    promoted: frozenset[str]
 
 
 def _run_lint(argv: list[str]) -> int:
@@ -195,7 +189,10 @@ def _print_run_summary(
 
 
 def _report_path(
-    path: Path, enabled: set[str], reporting: _Reporting, extra: list[Violation]
+    path: Path,
+    enabled: frozenset[str],
+    reporting: _Reporting,
+    extra: Sequence[Violation],
 ) -> _PathReport:
     """Prints a path's findings and reports what they came to.
 
@@ -288,7 +285,9 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
         print(f"repostyle: {error}", file=sys.stderr)
         return None
     if options.warnings_as_errors is not None:
-        promoted = set(ALL_RULE_IDS) if options.warnings_as_errors else set()
+        promoted = (
+            frozenset(ALL_RULE_IDS) if options.warnings_as_errors else frozenset()
+        )
     return _Scope(
         roots=roots, paths=expand_paths(roots), enabled=enabled, promoted=promoted
     )
@@ -297,7 +296,7 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
 def _write_baseline(
     options: argparse.Namespace,
     scope: _Scope,
-    package: dict[Path, list[Violation]],
+    package: Mapping[Path, Sequence[Violation]],
 ) -> int:
     """Records the scanned tree's findings as grandfathered and reports where.
 

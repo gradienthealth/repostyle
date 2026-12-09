@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Mapping, Sequence
 
 from repostyle.rules._violation import (
     Violation,
@@ -11,20 +12,20 @@ from repostyle.rules._violation import (
 
 
 def internal_entries(
-    sections: dict[str | None, list[str]],
+    sections: Mapping[str | None, Sequence[str]],
     captions: frozenset[str] | set[str],
     pattern: re.Pattern[str],
-) -> set[str]:
+) -> frozenset[str]:
     """Returns the entry names `pattern` captures under `captions`."""
-    return {
+    return frozenset(
         match.group(1)
         for caption in captions
         for line in sections.get(caption, ())
         if (match := pattern.match(line))
-    }
+    )
 
 
-def internal_group_by_section(docstring: str) -> dict[str | None, list[str]]:
+def internal_group_by_section(docstring: str) -> Mapping[str | None, Sequence[str]]:
     """Groups a cleaned docstring's post-summary lines by their section.
 
     A line before the first Google-style header keys `None`; a later line keys
@@ -46,7 +47,7 @@ def internal_group_by_section(docstring: str) -> dict[str | None, list[str]]:
     return sections
 
 
-def internal_split_into_clauses(body: str) -> list[str]:
+def internal_split_into_clauses(body: str) -> tuple[str, ...]:
     """Splits docstring body prose into clauses on sentence punctuation.
 
     Newlines fold to spaces first, so a clause does not shift when the prose is
@@ -60,7 +61,7 @@ def internal_split_into_clauses(body: str) -> list[str]:
     """
     flowing = body.replace("\n", " ")
     if flowing.count("`") % 2:
-        return _SENTENCE_PUNCTUATION.split(flowing)
+        return tuple(_SENTENCE_PUNCTUATION.split(flowing))
     clauses: list[str] = []
     current: list[str] = []
     in_span = False
@@ -73,7 +74,7 @@ def internal_split_into_clauses(body: str) -> list[str]:
         else:
             current.append(char)
     clauses.append("".join(current))
-    return clauses
+    return tuple(clauses)
 
 
 _SENTENCE_PUNCTUATION = re.compile("[.;]")

@@ -157,7 +157,7 @@ DOUBLE_BACKTICK_PATTERN = re.compile("(?<!`)``(?!`)")
 
 def internal_comment_bullet_lists(
     block: list[tuple[int, int, str]],
-) -> list[list[InternalBulletItem]]:
+) -> tuple[tuple[InternalBulletItem, ...], ...]:
     """Groups a comment block's bullet lines into the lists RS053 judges.
 
     A line whose post-hash text opens with a bullet marker starts an item; a
@@ -196,7 +196,7 @@ def internal_comment_bullet_lists(
     items.extend(_comment_finish_bullet_item(open_item))
     if items:
         lists.append(items)
-    return lists
+    return tuple(tuple(group) for group in lists)
 
 
 def _comment_body(comment: str) -> tuple[int, str]:

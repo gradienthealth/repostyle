@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 
 from repostyle._shared import (
     _walk_tree,
@@ -13,12 +13,12 @@ from repostyle._shared import (
 def internal_reached_names(
     function: InternalTestFunction,
     owner: str,
-    scopes: dict[tuple[str, str], InternalTestFunction],
-    helpers: dict[str, InternalTestFunction],
+    scopes: Mapping[tuple[str, str], InternalTestFunction],
+    helpers: Mapping[str, InternalTestFunction],
     seen: set[str] | None = None,
     *,
     should_resolve_fixtures: bool = True,
-) -> set[str] | None:
+) -> frozenset[str] | None:
     """Returns every name a test reaches through its fixtures and helpers.
 
     Resolution is `None` when any fixture on the path is undefined in this
@@ -27,7 +27,7 @@ def internal_reached_names(
     arguments its callers pass, not fixtures pytest resolves.
     """
     seen = set() if seen is None else seen
-    names = internal_referenced_names(function)
+    names = set(internal_referenced_names(function))
     for name in sorted(names & helpers.keys() - seen):
         seen.add(name)
         reached = internal_reached_names(
@@ -37,7 +37,7 @@ def internal_reached_names(
             return None
         names |= reached
     if not should_resolve_fixtures:
-        return names
+        return frozenset(names)
     requested = _requested_fixtures(function, owner, scopes)
     if requested is None:
         return None
@@ -49,10 +49,10 @@ def internal_reached_names(
         if reached is None:
             return None
         names |= reached
-    return names
+    return frozenset(names)
 
 
-def internal_referenced_names(node: ast.AST) -> set[str]:
+def internal_referenced_names(node: ast.AST) -> frozenset[str]:
     """Returns the names and attributes an expression or body references."""
     names: set[str] = set()
     for inner in ast.walk(node):
@@ -60,13 +60,13 @@ def internal_referenced_names(node: ast.AST) -> set[str]:
             names.add(inner.id)
         elif isinstance(inner, ast.Attribute):
             names.add(inner.attr)
-    return names
+    return frozenset(names)
 
 
 def _requested_fixtures(
     function: InternalTestFunction,
     owner: str,
-    scopes: dict[tuple[str, str], InternalTestFunction],
+    scopes: Mapping[tuple[str, str], InternalTestFunction],
 ) -> list[InternalTestFunction] | None:
     """Returns the fixtures a definition requests, or `None` if one is foreign.
 

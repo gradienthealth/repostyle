@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 
 from repostyle._shared import (
@@ -59,7 +59,7 @@ _SKIPPED_DIRS = frozenset(
 )
 
 
-def expand_paths(paths: Iterable[Path]) -> list[Path]:
+def expand_paths(paths: Iterable[Path]) -> Sequence[Path]:
     """Replaces each directory argument with the lintable files beneath it.
 
     A directory is walked for files matching `LINTABLE_SUFFIXES`, pruning the

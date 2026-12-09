@@ -19,7 +19,7 @@ file, or a Python file that does not parse.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from repostyle.languages import block_spans, extract_comments
@@ -43,7 +43,7 @@ _Span = tuple[int, int, frozenset[str] | None]
 
 def filter_suppressed(
     path: Path, violations: Iterable[Violation], source: str
-) -> list[Violation]:
+) -> Sequence[Violation]:
     """Drops violations suppressed by a `# style: ignore` in `source`."""
     suppressions = _parse(path, source)
     return [v for v in violations if not suppressions.suppresses(v.line, v.rule)]

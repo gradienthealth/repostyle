@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from pathlib import Path
 from typing import NamedTuple
 
@@ -84,11 +85,11 @@ _FIXERS: tuple[tuple[str, _Fixer], ...] = (
 class _ResolvedRules(NamedTuple):
     """Pairs the runnable rule ids with advisory ids elevated to errors."""
 
-    enabled: set[str]
-    promoted: set[str]
+    enabled: frozenset[str]
+    promoted: frozenset[str]
 
 
-def expand_paths(paths: Iterable[Path]) -> list[Path]:
+def expand_paths(paths: Iterable[Path]) -> Sequence[Path]:
     """Replaces directory arguments with the lintable files beneath them."""
     return _expand_paths(paths)
 
@@ -105,7 +106,7 @@ def resolve_rules_for_paths(paths: Iterable[Path]) -> _ResolvedRules:
     """
     paths = list(paths)
     if not paths:
-        return _ResolvedRules(set(ALL_RULE_IDS), set())
+        return _ResolvedRules(frozenset(ALL_RULE_IDS), frozenset())
     pyproject = find_config_file(paths[0])
     config = load_config(pyproject) if pyproject is not None else None
     _check_baseline_setting(config)
@@ -172,12 +173,12 @@ def repo_root(paths: Iterable[Path]) -> Path:
     return first if first.is_dir() else first.parent
 
 
-def load_config(pyproject: Path) -> dict | None:
+def load_config(pyproject: Path) -> Mapping[str, object] | None:
     """Returns the repostyle settings in a config file, or `None` for none."""
     return config_table(pyproject)
 
 
-def _check_assertion_library_setting(config: dict | None) -> None:
+def _check_assertion_library_setting(config: Mapping[str, object] | None) -> None:
     """Rejects an `assertion-library` value RS071 does not recognize.
 
     A misspelled `"assertJ"` would otherwise fall back to Truth and flag every
@@ -196,7 +197,7 @@ def _check_assertion_library_setting(config: dict | None) -> None:
         )
 
 
-def _check_baseline_setting(config: dict | None) -> None:
+def _check_baseline_setting(config: Mapping[str, object] | None) -> None:
     """Rejects a `baseline` value that is neither a path nor `false`.
 
     `baseline = true` reads like an opt-in but names no file, so it is refused
@@ -217,7 +218,7 @@ def _check_baseline_setting(config: dict | None) -> None:
     )
 
 
-def _check_languages_setting(config: dict | None) -> None:
+def _check_languages_setting(config: Mapping[str, object] | None) -> None:
     """Rejects a `languages` value that is not a list of known language names.
 
     An unknown name is refused rather than ignored, since a misspelled `"jav"`
@@ -246,7 +247,7 @@ def _check_languages_setting(config: dict | None) -> None:
         )
 
 
-def resolve_enabled_rules(config: dict | None) -> set[str]:
+def resolve_enabled_rules(config: Mapping[str, object] | None) -> frozenset[str]:
     """Resolves enabled rule ids from a `[tool.repostyle]` table.
 
     `select` defaults to every rule; `ignore` defaults to none. The enabled set
@@ -258,21 +259,27 @@ def resolve_enabled_rules(config: dict | None) -> set[str]:
             linter pass everything.
     """
     if not config:
-        return set(ALL_RULE_IDS)
-    known = set(ALL_RULE_IDS)
+        return frozenset(ALL_RULE_IDS)
+    known = frozenset(ALL_RULE_IDS)
     select = config.get("select")
     ignore = config.get("ignore", [])
-    unknown = (set(select or ()) | set(ignore)) - known
+    select_set = (
+        set(select) if isinstance(select, list | tuple | set | frozenset) else set()
+    )
+    ignore_set = (
+        set(ignore) if isinstance(ignore, list | tuple | set | frozenset) else set()
+    )
+    unknown = (select_set | ignore_set) - known
     if unknown:
         raise ValueError(
             f"unknown repostyle rule id(s): {', '.join(sorted(unknown))}. "
             f"Known ids: {', '.join(sorted(known))}."
         )
-    selected = set(select) if select else known
-    return selected - set(ignore)
+    selected = frozenset(select_set) if select_set else known
+    return selected - ignore_set
 
 
-def resolve_promoted_rules(config: dict | None) -> set[str]:
+def resolve_promoted_rules(config: Mapping[str, object] | None) -> frozenset[str]:
     """Resolves the ids promoted to error from a `[tool.repostyle]` table.
 
     Rules keep their catalog severity by default. The `error` list promotes
@@ -283,8 +290,13 @@ def resolve_promoted_rules(config: dict | None) -> set[str]:
         ValueError: When `error` names an unknown id, matching how
             `resolve_enabled_rules` validates `select` and `ignore`.
     """
-    known = set(ALL_RULE_IDS)
-    promoted = set(config.get("error", [])) if config else set()
+    known = frozenset(ALL_RULE_IDS)
+    raw = config.get("error", []) if config else []
+    promoted = (
+        frozenset(raw)
+        if isinstance(raw, list | tuple | set | frozenset)
+        else frozenset()
+    )
     unknown = promoted - known
     if unknown:
         raise ValueError(
@@ -294,7 +306,7 @@ def resolve_promoted_rules(config: dict | None) -> set[str]:
     return known if config and config.get("warnings-as-errors") is True else promoted
 
 
-def lint_path(path: Path, enabled: set[str]) -> list[Violation]:
+def lint_path(path: Path, enabled: AbstractSet[str]) -> Sequence[Violation]:
     try:
         source = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
@@ -302,16 +314,16 @@ def lint_path(path: Path, enabled: set[str]) -> list[Violation]:
     violations: list[Violation] = []
     for rule_id in enabled:
         violations.extend(run_rule(rule_id, path, source))
-    violations = filter_suppressed(path, violations, source)
-    return sorted(set(violations))
+    filtered = filter_suppressed(path, violations, source)
+    return sorted(set(filtered))
 
 
 def lint_package(
     paths: Iterable[Path],
-    enabled: set[str],
+    enabled: AbstractSet[str],
     *,
     root_paths: Iterable[Path] | None = None,
-) -> dict[Path, list[Violation]]:
+) -> Mapping[Path, Sequence[Violation]]:
     """Runs the enabled whole-package rules, scoped to the given paths.
 
     A package rule sees every first-party file under the repo root so its
@@ -350,7 +362,7 @@ def lint_package(
     return {path: violations for path, violations in kept.items() if violations}
 
 
-def fix_path(path: Path, enabled: set[str]) -> bool:
+def fix_path(path: Path, enabled: AbstractSet[str]) -> bool:
     """Applies each enabled fixable rule to `path` in place, reporting change.
 
     A no-op unless a fixable rule is enabled and `path` is a Python, markdown,

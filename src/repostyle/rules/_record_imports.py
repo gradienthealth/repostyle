@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import ast
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -33,9 +33,9 @@ SymbolTarget = tuple[str, ModuleParts]
 class ModuleImports:
     """Module-level record-class imports and file-wide binding facts."""
 
-    symbols: dict[str, SymbolTarget]
+    symbols: Mapping[str, SymbolTarget]
     """Single-binding module-level first-party `from ... import` symbols."""
-    modules: dict[str, ModuleParts]
+    modules: Mapping[str, ModuleParts]
     """Single-binding module-level first-party module aliases."""
     unique_names: frozenset[str]
     """Names bound once in the file, or empty if the file uses `import *`."""
@@ -74,7 +74,7 @@ def collect_imports(
     has_dc_module = False
     ignored_bases: set[str] = set()
     typing_mods: set[str] = set()
-    for stmt in _module_level_statements(tree):
+    for stmt in module_level_statements(tree):
         if isinstance(stmt, ast.ImportFrom):
             from_symbols, from_modules = _from_import_bindings(
                 stmt, relative, first_party_names, unique
@@ -104,7 +104,7 @@ def collect_imports(
     )
 
 
-def count_bindings(nodes: Iterable[ast.AST]) -> Counter[str]:
+def count_bindings(nodes: Iterable[ast.AST]) -> Mapping[str, int]:
     """Counts every binding or scope declaration of every name in `nodes`."""
     counts: Counter[str] = Counter()
     pending: list[ast.AST] = list(nodes)
@@ -114,6 +114,21 @@ def count_bindings(nodes: Iterable[ast.AST]) -> Counter[str]:
             counts[name] += 1
         pending.extend(ast.iter_child_nodes(node))
     return counts
+
+
+def module_level_statements(tree: ast.Module) -> Iterator[ast.stmt]:
+    """Yields top-level statements and `if TYPE_CHECKING:` statements."""
+    for stmt in tree.body:
+        if isinstance(stmt, ast.If) and _is_type_checking_guard(stmt):
+            yield from stmt.body
+        else:
+            yield stmt
+
+
+def module_parts(relative: str) -> ModuleParts:
+    """Splits a config-relative module path into package/module name parts."""
+    parts = Path(relative).with_suffix("").parts
+    return parts[:-1] if parts and parts[-1] == "__init__" else parts
 
 
 def _direct_bindings(node: ast.AST) -> Iterator[str]:
@@ -147,15 +162,6 @@ def _from_import_bindings(
         symbols[bound] = (alias.name, mod_parts)
         modules[bound] = (*mod_parts, alias.name)
     return symbols, modules
-
-
-def _module_level_statements(tree: ast.Module) -> Iterator[ast.stmt]:
-    """Yields top-level statements and `if TYPE_CHECKING:` statements."""
-    for stmt in tree.body:
-        if isinstance(stmt, ast.If) and _is_type_checking_guard(stmt):
-            yield from stmt.body
-        else:
-            yield stmt
 
 
 def _is_type_checking_guard(node: ast.If) -> bool:

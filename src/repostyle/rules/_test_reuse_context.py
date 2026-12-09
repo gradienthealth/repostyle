@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 import builtins
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -29,7 +29,7 @@ _UNSUPPORTED_REUSE_NODES = (
 class _ImportContext:
     """Carries the external identities visible to one module."""
 
-    imports: dict[str, str]
+    imports: Mapping[str, str]
     module_bindings: frozenset[str]
     rebound_names: frozenset[str]
     path: Path

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -96,7 +97,7 @@ def _resolved_scope(path: Path, tree: ast.AST) -> _ResolvedScope:
         fixtures.update(_fixture_scopes(module))
         helpers.update(internal_module_helpers(module))
         constants |= _file_constants(module)
-    return _ResolvedScope(fixtures, helpers, constants, tuple(trees))
+    return _ResolvedScope(fixtures, helpers, frozenset(constants), tuple(trees))
 
 
 def _conftest_trees(path: Path) -> list[ast.AST]:
@@ -120,7 +121,7 @@ def _conftest_trees(path: Path) -> list[ast.AST]:
         directory = directory.parent
 
 
-def _exercises_code(names: set[str], scope: _ResolvedScope) -> bool:
+def _exercises_code(names: AbstractSet[str], scope: _ResolvedScope) -> bool:
     """Reports whether a test reaches past parsing the file it read.
 
     A name bound by an import outside the parser vocabulary is the unit under
@@ -162,11 +163,11 @@ FILE_METADATA_NAMES = frozenset({"access", "lstat", "st_mode", "stat"})
 class _ResolvedScope:
     """Everything a test module can reach, its `conftest.py` chain included."""
 
-    fixtures: dict[tuple[str, str], InternalTestFunction]
+    fixtures: Mapping[tuple[str, str], InternalTestFunction]
     "Each fixture keyed by the class holding it and its own name."
-    helpers: dict[str, InternalTestFunction]
+    helpers: Mapping[str, InternalTestFunction]
     "The module-level functions that are not themselves tests."
-    constants: set[str]
+    constants: frozenset[str]
     "The names bound to a repo file."
     trees: tuple[ast.AST, ...]
     "The test module and each `conftest.py` above it, nearest first."
