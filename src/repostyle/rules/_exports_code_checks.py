@@ -137,6 +137,9 @@ from repostyle.rules.plumbing import (
 from repostyle.rules.ports import (
     check_port_no_implementation as check_port_no_implementation,
 )
+from repostyle.rules.ports import (
+    check_protocol_outside_ports as check_protocol_outside_ports,
+)
 from repostyle.rules.records import (
     check_record_unpacked_to_tuple as check_record_unpacked_to_tuple,
 )

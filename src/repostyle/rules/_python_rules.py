@@ -29,6 +29,7 @@ from repostyle.rules._violation import (
     RS_PORT_NO_IMPLEMENTATION,
     RS_PREDICATE_FUNCTION_NAMING,
     RS_PRIVATE_IMPORT,
+    RS_PROTOCOL_OUTSIDE_PORTS,
     RS_RANGE_LEN_REINDEX,
     RS_SOURCE_MODULE_SIZE,
     RS_TOO_MANY_POSITIONAL_ARGS,
@@ -97,6 +98,7 @@ from repostyle.rules.naming import (
 )
 from repostyle.rules.ports import (
     check_port_no_implementation,
+    check_protocol_outside_ports,
 )
 from repostyle.rules.signatures import (
     check_too_many_positional_args,
@@ -105,6 +107,7 @@ from repostyle.rules.signatures import (
 RULES: Final[RuleTable] = {
     RS_ACRONYM_CASING: (check_acronym_casing,),
     RS_PORT_NO_IMPLEMENTATION: (check_port_no_implementation,),
+    RS_PROTOCOL_OUTSIDE_PORTS: (check_protocol_outside_ports,),
     RS_DURATION_AS_TIMEDELTA: (check_duration_as_timedelta,),
     RS_NO_PHI_SAFE_EXC_INFO: (check_no_phi_safe_with_exc_info,),
     RS_BANNED_ABBREVIATION: (check_banned_abbreviation,),
