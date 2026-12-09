@@ -254,28 +254,22 @@ def resolve_enabled_rules(config: Mapping[str, object] | None) -> frozenset[str]
     is `select` minus `ignore`. A missing or empty table enables all rules.
 
     Raises:
-        ValueError: When `select` or `ignore` names an unknown id. Silently
-            dropping it could resolve `select` to the empty set and make the
-            linter pass everything.
+        ValueError: When `select` or `ignore` is not an array of strings or
+            names an unknown id. Silently dropping it could resolve `select` to
+            the empty set and make the linter pass everything.
     """
     if not config:
         return frozenset(ALL_RULE_IDS)
     known = frozenset(ALL_RULE_IDS)
-    select = config.get("select")
-    ignore = config.get("ignore", [])
-    select_set = (
-        set(select) if isinstance(select, list | tuple | set | frozenset) else set()
-    )
-    ignore_set = (
-        set(ignore) if isinstance(ignore, list | tuple | set | frozenset) else set()
-    )
+    select_set = _rule_id_set(config, "select")
+    ignore_set = _rule_id_set(config, "ignore")
     unknown = (select_set | ignore_set) - known
     if unknown:
         raise ValueError(
             f"unknown repostyle rule id(s): {', '.join(sorted(unknown))}. "
             f"Known ids: {', '.join(sorted(known))}."
         )
-    selected = frozenset(select_set) if select_set else known
+    selected = select_set if select_set else known
     return selected - ignore_set
 
 
@@ -287,16 +281,12 @@ def resolve_promoted_rules(config: Mapping[str, object] | None) -> frozenset[str
     A disabled rule may be promoted, but that promotion remains inert.
 
     Raises:
-        ValueError: When `error` names an unknown id, matching how
-            `resolve_enabled_rules` validates `select` and `ignore`.
+        ValueError: When `error` is not an array of strings or names an unknown
+            id, matching how `resolve_enabled_rules` validates `select` and
+            `ignore`.
     """
     known = frozenset(ALL_RULE_IDS)
-    raw = config.get("error", []) if config else []
-    promoted = (
-        frozenset(raw)
-        if isinstance(raw, list | tuple | set | frozenset)
-        else frozenset()
-    )
+    promoted = _rule_id_set(config, "error") if config else frozenset()
     unknown = promoted - known
     if unknown:
         raise ValueError(
@@ -304,6 +294,24 @@ def resolve_promoted_rules(config: Mapping[str, object] | None) -> frozenset[str
             f"Known ids: {', '.join(sorted(known))}."
         )
     return known if config and config.get("warnings-as-errors") is True else promoted
+
+
+def _rule_id_set(config: Mapping[str, object], key: str) -> frozenset[str]:
+    """Reads an array of rule ids from `config[key]`, rejecting non-arrays.
+
+    Raises:
+        ValueError: When `config[key]` is present and not an array of strings.
+    """
+    if key not in config or config[key] is None:
+        return frozenset()
+    raw = config[key]
+    if not isinstance(raw, list | tuple | set | frozenset) or not all(
+        isinstance(item, str) for item in raw
+    ):
+        raise ValueError(
+            f"invalid `{key}` value {raw!r}: expected an array of rule ids"
+        )
+    return frozenset(raw)
 
 
 def lint_path(path: Path, enabled: AbstractSet[str]) -> Sequence[Violation]:

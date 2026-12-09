@@ -62,6 +62,22 @@ class TestResolveEnabledRules:
         with pytest.raises(ValueError, match="unknown repostyle rule id"):
             resolve_enabled_rules({"select": ["RS999"]})
 
+    @pytest.mark.parametrize(
+        ("config", "key"),
+        [
+            ({"select": "RS079"}, "select"),
+            ({"ignore": "RS080"}, "ignore"),
+            ({"select": 123}, "select"),
+            ({"ignore": [123]}, "ignore"),
+        ],
+        ids=["scalar-select", "scalar-ignore", "int-select", "non-string-ignore-item"],
+    )
+    def test_NonArraySelectOrIgnore_Raises(
+        self, config: dict[str, object], key: str
+    ) -> None:
+        with pytest.raises(ValueError, match=rf"`{key}`.*array"):
+            resolve_enabled_rules(config)
+
 
 class TestResolvePromotedRules:
     @pytest.mark.parametrize(
@@ -101,6 +117,15 @@ class TestResolvePromotedRules:
     def test_UnknownIdBesideWarningsAsErrors_StillRaises(self) -> None:
         with pytest.raises(ValueError, match="RS999"):
             resolve_promoted_rules({"warnings-as-errors": True, "error": ["RS999"]})
+
+    @pytest.mark.parametrize(
+        "value",
+        ["RS080", True, [123]],
+        ids=["scalar-string", "bool", "non-string-item"],
+    )
+    def test_NonArrayError_Raises(self, value: object) -> None:
+        with pytest.raises(ValueError, match=r"`error`.*array"):
+            resolve_promoted_rules({"error": value})
 
 
 class TestResolveRulesForPaths:

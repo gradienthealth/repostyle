@@ -12,7 +12,7 @@ deeply nested types never hit Python's recursion limit.
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import NamedTuple
 
@@ -115,9 +115,7 @@ class StdlibImports:
     """Whether the module contains any `from ... import *` statement."""
 
 
-def collect_stdlib_imports(
-    tree: ast.Module, imported: ModuleImports
-) -> StdlibImports:
+def collect_stdlib_imports(tree: ast.Module, imported: ModuleImports) -> StdlibImports:
     """Collects verified single-binding stdlib imports from `tree`."""
     if imported.has_star_import:
         return StdlibImports(
@@ -224,24 +222,13 @@ def _inspect_subscript(
 ) -> tuple[MutableContainer | None, tuple[ast.expr, ...]]:
     """Unwraps verified union/`Annotated` wrappers or checks `node.value`."""
     wrapper = _resolve_stdlib_symbol(node.value, imports)
-    if wrapper in _OPTIONAL_SYMBOLS:
-        if isinstance(node.slice, ast.Tuple):
-            return None, ()
-        return None, (node.slice,)
-    if wrapper in _UNION_SYMBOLS:
-        if isinstance(node.slice, ast.Tuple):
-            return None, tuple(reversed(node.slice.elts))
-        return None, (node.slice,)
-    if wrapper in _ANNOTATED_SYMBOLS:
-        if isinstance(node.slice, ast.Tuple) and node.slice.elts:
-            return None, (node.slice.elts[0],)
-        return None, ()
+    unwrapper = None if wrapper is None else _WRAPPER_UNWRAPPERS.get(wrapper)
+    if unwrapper is not None:
+        return None, unwrapper(node.slice)
     return _mutable_ref(node.value, imports), ()
 
 
-def _mutable_ref(
-    node: ast.expr, imports: StdlibImports
-) -> MutableContainer | None:
+def _mutable_ref(node: ast.expr, imports: StdlibImports) -> MutableContainer | None:
     """Returns the `MutableContainer` named by `node`, or `None`."""
     symbol = _resolve_stdlib_symbol(node, imports)
     return None if symbol is None else _MUTABLE_SYMBOLS.get(symbol)
@@ -252,20 +239,20 @@ def _resolve_stdlib_symbol(
 ) -> _StdlibSymbol | None:
     """Resolves a name or dotted expression to a verified stdlib symbol."""
     if isinstance(expr, ast.Name):
-        resolved = imports.symbols.get(expr.id)
-        if resolved is not None:
-            return resolved
-        if expr.id in _BUILTIN_NAMES and expr.id not in imports.bound_names:
-            return (("builtins",), expr.id)
-        return None
+        return _resolve_stdlib_name(expr.id, imports)
     if isinstance(expr, ast.Attribute):
         parts = dotted_parts(expr)
-        if len(parts) < 2:
-            return None
-        base = imports.modules.get(parts[0])
-        if base is None:
-            return None
-        return (base + parts[1:-1], parts[-1])
+        base = imports.modules.get(parts[0]) if len(parts) >= 2 else None
+        return None if base is None else (base + parts[1:-1], parts[-1])
+    return None
+
+
+def _resolve_stdlib_name(name: str, imports: StdlibImports) -> _StdlibSymbol | None:
+    """Resolves a bare name to a verified import or unshadowed builtin."""
+    if name in imports.symbols:
+        return imports.symbols[name]
+    if name in _BUILTIN_NAMES and name not in imports.bound_names:
+        return (("builtins",), name)
     return None
 
 
@@ -305,3 +292,31 @@ def _stdlib_import_modules(
         if bound not in unique:
             continue
         yield bound, parts if alias.asname else (parts[0],)
+
+
+def _unwrap_annotated(slice_node: ast.expr) -> tuple[ast.expr, ...]:
+    """Unwraps the underlying type of `Annotated[T, ...]`."""
+    if isinstance(slice_node, ast.Tuple) and slice_node.elts:
+        return (slice_node.elts[0],)
+    return ()
+
+
+def _unwrap_optional(slice_node: ast.expr) -> tuple[ast.expr, ...]:
+    """Unwraps the inner type of `Optional[T]`."""
+    return () if isinstance(slice_node, ast.Tuple) else (slice_node,)
+
+
+def _unwrap_union(slice_node: ast.expr) -> tuple[ast.expr, ...]:
+    """Unwraps `Union[A, B, ...]` in reverse order for stack traversal."""
+    if isinstance(slice_node, ast.Tuple):
+        return tuple(reversed(slice_node.elts))
+    return (slice_node,)
+
+
+_SliceUnwrapper = Callable[[ast.expr], tuple[ast.expr, ...]]
+
+_WRAPPER_UNWRAPPERS: dict[_StdlibSymbol, _SliceUnwrapper] = {
+    **dict.fromkeys(_OPTIONAL_SYMBOLS, _unwrap_optional),
+    **dict.fromkeys(_UNION_SYMBOLS, _unwrap_union),
+    **dict.fromkeys(_ANNOTATED_SYMBOLS, _unwrap_annotated),
+}

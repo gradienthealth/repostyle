@@ -189,8 +189,7 @@ class TestCheckMutableContainerExposurePositives:
                 id="typing-counter",
             ),
             pytest.param(
-                "from typing import Deque\n"
-                "def queue() -> Deque[int]:\n    return []\n",
+                "from typing import Deque\ndef queue() -> Deque[int]:\n    return []\n",
                 "'Deque'",
                 "'tuple' or 'Sequence'",
                 id="typing-deque",
@@ -217,8 +216,7 @@ class TestCheckMutableContainerExposurePositives:
                 id="typing-mutable-set",
             ),
             pytest.param(
-                "import typing as t\n"
-                "def cfg() -> t.Dict[str, int]:\n    return {}\n",
+                "import typing as t\ndef cfg() -> t.Dict[str, int]:\n    return {}\n",
                 "'Dict'",
                 "'Mapping'",
                 id="aliased-typing-module",

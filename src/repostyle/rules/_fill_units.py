@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 
 from repostyle._shared import (
     _walk_tree,
@@ -85,7 +85,7 @@ def internal_is_bare_string_literal_statement(node: ast.AST) -> bool:
     )
 
 
-def internal_is_folded_prose(lines: list[InternalFillLine]) -> bool:
+def internal_is_folded_prose(lines: Sequence[InternalFillLine]) -> bool:
     """Reports whether a YAML folded-scalar run reads as prose."""
     return lines[-1].text.endswith(_FOLDED_PROSE_TERMINATORS)
 
@@ -94,7 +94,7 @@ _FOLDED_PROSE_TERMINATORS = (".", "!", "?")
 
 
 def internal_group_paragraphs(
-    lines: list[InternalFillLine],
+    lines: Sequence[InternalFillLine],
 ) -> Iterator[list[InternalFillLine]]:
     accumulator = InternalParagraphGrouper()
     for line in lines:

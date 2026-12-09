@@ -186,6 +186,31 @@ class TestMutableContainerNegatives:
                 },
                 id="shadowed-object-base",
             ),
+            pytest.param(
+                {
+                    "status.py": (
+                        "from enum import Enum\n\n"
+                        "class Status:\n"
+                        "    pass\n\n"
+                        "LegacyStatus = Status\n\n"
+                        "class Status(Enum):\n"
+                        "    def labels(self) -> list[str]:\n"
+                        "        return []\n"
+                    )
+                },
+                id="redefined-class-with-library-base",
+            ),
+            pytest.param(
+                {
+                    "rebound.py": (
+                        "class Box:\n"
+                        "    def items(self) -> list[int]:\n"
+                        "        return []\n\n"
+                        "Box = type('Wrapped', (), {})\n"
+                    )
+                },
+                id="rebound-class-name-skipped",
+            ),
         ],
     )
     def test_LibraryBaseSubclasses_AreNotFlagged(

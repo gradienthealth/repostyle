@@ -29,7 +29,7 @@ from repostyle.rules._record_imports import (
 
 _MAX_INHERITANCE_DEPTH = 32
 
-_ClassKey = tuple[Path, str]
+_ClassKey = tuple[Path, int]
 
 
 def build_repo_class_index(index: PackageIndex) -> RepoClassIndex:
@@ -81,18 +81,21 @@ class RepoClassIndex:
 
     def has_only_known_bases(self, start: ClassEntry) -> bool:
         """Reports whether every ancestor of `start` is in-repo or ignored."""
-        start_key = (start.path, start.node.name)
+        imported = self.imports.get(start.path)
+        if imported is None or start.node.name not in imported.unique_names:
+            return False
+        start_key = (start.path, id(start.node))
         if start_key in self._known_bases:
             return self._known_bases[start_key]
         active: set[_ClassKey] = set()
         pending: list[_BaseFrame] = [_BaseFrame(start, 0, None)]
         while pending:
             entry, depth, resolved_bases = pending.pop()
-            key = (entry.path, entry.node.name)
+            key = (entry.path, id(entry.node))
             if resolved_bases is not None:
                 active.discard(key)
                 self._known_bases[key] = all(
-                    self._known_bases.get((base.path, base.node.name), False)
+                    self._known_bases.get((base.path, id(base.node)), False)
                     for base in resolved_bases
                 )
                 continue
@@ -131,9 +134,7 @@ class RepoClassIndex:
             return self._resolve_attribute(target, path)
         return None
 
-    def _resolve_direct_bases(
-        self, entry: ClassEntry
-    ) -> tuple[ClassEntry, ...] | None:
+    def _resolve_direct_bases(self, entry: ClassEntry) -> tuple[ClassEntry, ...] | None:
         """Resolves non-ignored bases, or `None` if any base is external."""
         stdlib = self.stdlib_imports.get(entry.path)
         if stdlib is None or stdlib.has_star_import:

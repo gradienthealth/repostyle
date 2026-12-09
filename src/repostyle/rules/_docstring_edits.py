@@ -6,7 +6,7 @@ import ast
 import io
 import re
 import tokenize
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from repostyle._shared import (
@@ -122,7 +122,7 @@ def fix_docstring_terminal_punctuation(
     return _join_source_lines(source, source_lines) if changed else source
 
 
-def internal_backticks_a_code_symbol(units: list[InternalProseUnit]) -> bool:
+def internal_backticks_a_code_symbol(units: Sequence[InternalProseUnit]) -> bool:
     """Reports whether a docstring already backticks a code-shaped token.
 
     A backticked span whose content holds a distinctive identifier is the

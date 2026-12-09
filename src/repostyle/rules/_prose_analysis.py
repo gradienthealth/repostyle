@@ -109,7 +109,7 @@ def internal_entry_description(text: str) -> str:
 
 
 def internal_miscased_bullet_items(
-    items: list[InternalBulletItem],
+    items: Sequence[InternalBulletItem],
 ) -> Iterator[Violation]:
     """Yields RS053's violation for each lowercase item in a prose-cased list.
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from functools import lru_cache
 from typing import NamedTuple
 
@@ -117,7 +117,7 @@ def internal_terminal_punctuation_message(kind: str) -> str:
     return f"{subject} should end with terminal punctuation (`.`, `!`, or `?`)"
 
 
-def internal_unfenced_margin_lines(lines: list[InternalDocLine]) -> Iterator[int]:
+def internal_unfenced_margin_lines(lines: Sequence[InternalDocLine]) -> Iterator[int]:
     """Yields the index of each non-blank margin line outside a fenced block.
 
     The margin lines are where a section header can sit; a section's body,
