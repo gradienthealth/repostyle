@@ -2,6 +2,7 @@
 
 import tomllib
 from importlib.resources import files
+from typing import Final
 
 
 def _load_verbs() -> tuple[str, ...]:
@@ -18,6 +19,6 @@ def _load_verbs() -> tuple[str, ...]:
     return tuple(value)
 
 
-IMPERATIVE_VERBS = _load_verbs()
+IMPERATIVE_VERBS: Final = _load_verbs()
 _IRREGULAR_CONJUGATIONS: dict[str, str] = {"Have": "Has"}
 _ES_CONJUGATION_SUFFIXES = ("s", "x", "z", "ch", "sh", "o")

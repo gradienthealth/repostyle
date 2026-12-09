@@ -6,6 +6,7 @@ import ast
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Final
 
 from repostyle._shared import (
     _matches_config_glob,
@@ -18,9 +19,9 @@ from repostyle._shared import (
 )
 from repostyle.rules._violation import RS_TEST_NAMING, Violation
 
-TEST_NAME_PATTERN = re.compile("^test_[A-Z][A-Za-z0-9]*_[A-Z][A-Za-z0-9]*$")
-TEST_NAMING_GLOBS_KEY = "test-naming-globs"
-UNIT_TEST_PATH_FRAGMENT = "tests/unit/"
+TEST_NAME_PATTERN: Final = re.compile("^test_[A-Z][A-Za-z0-9]*_[A-Z][A-Za-z0-9]*$")
+TEST_NAMING_GLOBS_KEY: Final = "test-naming-globs"
+UNIT_TEST_PATH_FRAGMENT: Final = "tests/unit/"
 
 
 def check_test_naming(path: Path, source: str) -> Iterator[Violation]:

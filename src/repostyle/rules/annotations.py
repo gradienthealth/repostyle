@@ -17,6 +17,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._shared import _parse_python, _walk_tree
+from repostyle.rules._final_bindings import collect_typing_bindings, unwrap_outer_final
 from repostyle.rules._violation import RS_DEEPLY_NESTED_TYPE, Violation
 
 # Two levels of subscripting (`Iterator[tuple[Path, str]]`, `dict[str,
@@ -41,19 +42,22 @@ _TYPE_ALIAS_NODE = getattr(ast, "TypeAlias", None)
 def check_deeply_nested_type(path: Path, source: str) -> Iterator[Violation]:
     """Flags a type annotation that nests subscripted generics too deeply.
 
-    Every `ast.Subscript` layer counts one level of depth, and an annotation
-    nesting them past the limit of two -- `list[tuple[int, list[str]]]`,
-    `dict[str, tuple[Callable[..., None], ...]]` -- is reported at its opening
-    node as a warning. The check covers a parameter annotation, a return
-    annotation, a variable annotation, and a `TypeAlias` value, in both its
-    old-style and PEP 695 spellings. The remedy is to name the buried type as a
-    `TypeAlias`, `NamedTuple`, or dataclass and reference the name instead.
+    Every `ast.Subscript` layer counts one level of depth except an outer
+    `Final[...]` qualifier, which marks binding constancy rather than adding a
+    generic layer. An annotation nesting subscripts past the limit of two --
+    `list[tuple[int, list[str]]]`, `dict[str, tuple[Callable[..., None],
+    ...]]` -- is reported at its opening node as a warning. The check covers a
+    parameter annotation, a return annotation, a variable annotation, and a
+    `TypeAlias` value, in both its old-style and PEP 695 spellings. The remedy
+    is to name the buried type as a `TypeAlias`, `NamedTuple`, or dataclass and
+    reference the name instead.
     """
     tree = _parse_python(path, source)
-    if tree is None:
+    if not isinstance(tree, ast.Module):
         return
+    bindings = collect_typing_bindings(tree)
     for annotation in _annotation_roots(tree):
-        depth = _subscript_depth(annotation)
+        depth = _subscript_depth(unwrap_outer_final(annotation, bindings))
         if depth > _TYPE_NESTING_LIMIT:
             yield Violation(
                 annotation.lineno,

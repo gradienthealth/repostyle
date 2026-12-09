@@ -6,6 +6,7 @@ import ast
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Final
 
 from repostyle._shared import (
     _join_source_lines,
@@ -56,7 +57,7 @@ def check_no_attributes_block(path: Path, source: str) -> Iterator[Violation]:
         )
 
 
-ATTRIBUTES_SECTION_PATTERN = re.compile("^\\s*Attributes:\\s*$", re.MULTILINE)
+ATTRIBUTES_SECTION_PATTERN: Final = re.compile("^\\s*Attributes:\\s*$", re.MULTILINE)
 
 
 def check_invalid_docstring_section(path: Path, source: str) -> Iterator[Violation]:

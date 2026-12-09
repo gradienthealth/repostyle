@@ -8,6 +8,7 @@ import re
 import tokenize
 from collections.abc import Iterator, Sequence
 from pathlib import Path
+from typing import Final
 
 from repostyle._shared import (
     _LIST_ITEM_PATTERN,
@@ -152,7 +153,7 @@ def internal_check_double_backticks_in_lines(source: str) -> Iterator[Violation]
             )
 
 
-DOUBLE_BACKTICK_PATTERN = re.compile("(?<!`)``(?!`)")
+DOUBLE_BACKTICK_PATTERN: Final = re.compile("(?<!`)``(?!`)")
 
 
 def internal_comment_bullet_lists(

@@ -1,5 +1,7 @@
 """Binds checks for python rules."""
 
+from typing import Final
+
 from repostyle.rules._checks import PathRule, RuleTable
 from repostyle.rules._violation import (
     RS_ACRONYM_CASING,
@@ -16,6 +18,7 @@ from repostyle.rules._violation import (
     RS_EXCEPTION_ALIAS,
     RS_FIELD_NAME_DIGEST,
     RS_FILENAME_CONVENTION,
+    RS_FINAL_CONSTANT,
     RS_GCP_BARE_IDENTIFIER,
     RS_IMPERATIVE_DOCSTRING_OPENING,
     RS_NO_MAKE_IN_PRODUCTION,
@@ -34,6 +37,9 @@ from repostyle.rules.annotations import (
 )
 from repostyle.rules.complexity import (
     check_cognitive_complexity,
+)
+from repostyle.rules.constants import (
+    check_final_constant,
 )
 from repostyle.rules.digests import (
     check_field_name_digest,
@@ -94,7 +100,7 @@ from repostyle.rules.signatures import (
     check_too_many_positional_args,
 )
 
-RULES: RuleTable = {
+RULES: Final[RuleTable] = {
     RS_ACRONYM_CASING: (check_acronym_casing,),
     RS_PORT_NO_IMPLEMENTATION: (check_port_no_implementation,),
     RS_DURATION_AS_TIMEDELTA: (check_duration_as_timedelta,),
@@ -124,4 +130,5 @@ RULES: RuleTable = {
     RS_OVER_BROAD_EXCEPT: (check_over_broad_except,),
     RS_FIELD_NAME_DIGEST: (check_field_name_digest,),
     RS_ARGUMENT_MUTATION: (check_argument_mutation,),
+    RS_FINAL_CONSTANT: (check_final_constant,),
 }

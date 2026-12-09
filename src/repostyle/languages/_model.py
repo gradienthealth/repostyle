@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
 
 class CommentToken(NamedTuple):
@@ -41,7 +41,7 @@ def comment_marker(comment: str) -> str:
 
 # Matches a comment marker at the start of a comment string. A rule's own
 # pattern anchored on a marker embeds it, so `#` and `//` comments match alike.
-MARKER_PATTERN = re.compile(r"#+|//+")
+MARKER_PATTERN: Final = re.compile(r"#+|//+")
 
 CommentScanner = Callable[[str], Iterator[CommentToken]]
 

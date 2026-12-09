@@ -1,6 +1,8 @@
 """Module ownership for the public `repostyle.rules` API."""
 
-EXPORT_MODULES: dict[str, str] = {
+from typing import Final
+
+EXPORT_MODULES: Final[dict[str, str]] = {
     "ABBREVIATION_EXPANSIONS": "repostyle.rules._catalog",
     "ALL_RULE_IDS": "repostyle.rules._registry",
     "ASSERTION_LIBRARIES": "repostyle.rules.java",
@@ -42,6 +44,7 @@ EXPORT_MODULES: dict[str, str] = {
     "RS_FILENAME_CONVENTION": "repostyle.rules._violation",
     "RS_FILE_LITERAL_RESTATEMENT": "repostyle.rules._violation",
     "RS_FILLER_DOCSTRING_OPENING": "repostyle.rules._violation",
+    "RS_FINAL_CONSTANT": "repostyle.rules._violation",
     "RS_FORWARDED_COLLABORATOR": "repostyle.rules._violation",
     "RS_GCP_BARE_IDENTIFIER": "repostyle.rules._violation",
     "RS_GLUED_CODE_SPAN": "repostyle.rules._violation",
@@ -155,6 +158,7 @@ EXPORT_MODULES: dict[str, str] = {
     "check_filename_casing": "repostyle.rules.filenames",
     "check_filename_extension": "repostyle.rules.filenames",
     "check_filler_docstring_opening": "repostyle.rules.docstrings",
+    "check_final_constant": "repostyle.rules.constants",
     "check_forwarded_collaborator": "repostyle.rules.plumbing",
     "check_gcp_bare_identifier": "repostyle.rules.naming",
     "check_glued_code_span_in_comments": "repostyle.rules.docstrings",
@@ -212,6 +216,7 @@ EXPORT_MODULES: dict[str, str] = {
     "fix_double_backticks": "repostyle.rules.docstrings",
     "fix_double_space_in_comments": "repostyle.rules.doc_fill",
     "fix_double_space_in_docstrings": "repostyle.rules.doc_fill",
+    "fix_final_constant": "repostyle.rules.constants",
     "fix_nonstandard_dash_in_comments": "repostyle.rules.comments",
     "fix_nonstandard_dash_in_docstrings": "repostyle.rules.docstrings",
     "fix_string_fill": "repostyle.rules.doc_fill",
@@ -222,4 +227,4 @@ EXPORT_MODULES: dict[str, str] = {
     "severity_of": "repostyle.rules._registry",
 }
 
-EXPORTED_NAMES = list(EXPORT_MODULES)
+EXPORTED_NAMES: Final = list(EXPORT_MODULES)

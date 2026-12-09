@@ -6,6 +6,7 @@ import ast
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Final
 
 from repostyle._shared import (
     TEST_CLASS_PATTERN,
@@ -22,7 +23,7 @@ from repostyle.rules._violation import (
     Violation,
 )
 
-DISFAVORED_GCP_TERMS: dict[str, str] = {
+DISFAVORED_GCP_TERMS: Final[dict[str, str]] = {
     "Google Cloud Platform": "Google Cloud",
     "GCP": "Google Cloud",
     "GCS": "Cloud Storage",
@@ -46,10 +47,15 @@ _GCP_TERM_PATTERN = re.compile(
     + r")(?![A-Za-z0-9_-])(?!\.[A-Za-z0-9])",
     re.IGNORECASE,
 )
-GCP_COLLECTION_NOUNS: frozenset[str] = frozenset(
+GCP_COLLECTION_NOUNS: Final[frozenset[str]] = frozenset(
     {"project", "bucket", "dataset", "topic", "subscription", "instance"}
 )
-DISCOURAGED_CLASS_SUFFIXES: tuple[str, ...] = ("Helper", "Manager", "Util", "Utils")
+DISCOURAGED_CLASS_SUFFIXES: Final[tuple[str, ...]] = (
+    "Helper",
+    "Manager",
+    "Util",
+    "Utils",
+)
 _BLESSED_EXCEPTION_ALIAS = re.compile(r"exc\d*")
 _MIN_DESCRIPTIVE_ALIAS_LENGTH = 4
 

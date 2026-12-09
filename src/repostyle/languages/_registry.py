@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Final
 
 from repostyle.languages._java import is_java_test_file, java_block_spans, java_comments
 from repostyle.languages._model import CommentToken, Language
@@ -16,7 +17,7 @@ from repostyle.languages._shell import shell_comments
 from repostyle.languages._toml import toml_comments
 from repostyle.languages._yaml import folded_runs, folded_scalars, yaml_comments
 
-PYTHON = Language(
+PYTHON: Final = Language(
     "python",
     frozenset({".py"}),
     is_default=True,
@@ -26,9 +27,11 @@ PYTHON = Language(
     has_identifier_filenames=True,
 )
 
-MARKDOWN = Language("markdown", frozenset({".md"}), is_default=True)
+MARKDOWN: Final = Language("markdown", frozenset({".md"}), is_default=True)
 
-TOML = Language("toml", frozenset({".toml"}), is_default=True, comments=toml_comments)
+TOML: Final = Language(
+    "toml", frozenset({".toml"}), is_default=True, comments=toml_comments
+)
 
 
 def _yaml_block_spans(source: str) -> tuple[tuple[int, int], ...]:
@@ -41,7 +44,7 @@ def _yaml_block_spans(source: str) -> tuple[tuple[int, int], ...]:
     return tuple((introducer + 1, stop) for introducer, stop in folded_scalars(source))
 
 
-YAML = Language(
+YAML: Final = Language(
     "yaml",
     frozenset({".yaml", ".yml"}),
     is_default=True,
@@ -49,11 +52,13 @@ YAML = Language(
     block_spans=_yaml_block_spans,
 )
 
-SHELL = Language("shell", frozenset({".sh"}), is_default=True, comments=shell_comments)
+SHELL: Final = Language(
+    "shell", frozenset({".sh"}), is_default=True, comments=shell_comments
+)
 
 # Opt-in while its rules settle: a repo lints Java only by listing it under
 # `languages`, so a release adding Java checks reaches no repo unasked.
-JAVA = Language(
+JAVA: Final = Language(
     "java",
     frozenset({".java"}),
     is_default=False,
@@ -64,9 +69,9 @@ JAVA = Language(
     has_identifier_filenames=True,
 )
 
-LANGUAGES: tuple[Language, ...] = (PYTHON, MARKDOWN, TOML, YAML, SHELL, JAVA)
+LANGUAGES: Final[tuple[Language, ...]] = (PYTHON, MARKDOWN, TOML, YAML, SHELL, JAVA)
 
-DEFAULT_LANGUAGES = frozenset(
+DEFAULT_LANGUAGES: Final = frozenset(
     language.name for language in LANGUAGES if language.is_default
 )
 
@@ -75,14 +80,14 @@ _BY_SUFFIX = {
 }
 
 # The suffixes whose files carry line comments: every comment rule's reach
-COMMENT_SUFFIXES = frozenset(
+COMMENT_SUFFIXES: Final = frozenset(
     suffix
     for language in LANGUAGES
     if language.comments is not None
     for suffix in language.suffixes
 )
 
-LINTABLE_SUFFIXES = frozenset(_BY_SUFFIX)
+LINTABLE_SUFFIXES: Final = frozenset(_BY_SUFFIX)
 
 
 # Cache on (path, source) so a file is scanned once and the result shared

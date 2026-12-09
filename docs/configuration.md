@@ -188,6 +188,7 @@ The fixer supports these rules:
 | RS058 | Uses the canonical docstring section header. |
 | RS061 | Collapses double spaces after sentence-ending punctuation. |
 | RS072 | Refills prose split across adjacent string literals, keeping the string's value. |
+| RS081 | Annotates public module-level constants with `Final` and adds a runtime import. |
 
 RS009 skips code fences, doctests, tables, preformatted lines, YAML literal scalars, expressions, and suppressed prose. It can reflow a YAML folded scalar when that scalar reads as prose and ends in terminal punctuation.
 

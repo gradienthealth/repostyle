@@ -5,6 +5,7 @@ from __future__ import annotations
 import itertools
 import re
 from collections.abc import Iterator
+from typing import Final
 
 from repostyle.rules._display_width import (
     InternalFillLine,
@@ -120,4 +121,4 @@ def internal_reflow_unit(
     return tuple(lines)
 
 
-DOC_FILL_COLUMNS = 79
+DOC_FILL_COLUMNS: Final = 79

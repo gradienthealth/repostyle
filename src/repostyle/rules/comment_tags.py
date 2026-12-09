@@ -6,6 +6,7 @@ import re
 from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
+from typing import Final
 
 from repostyle._shared import (
     _comment_text,
@@ -25,8 +26,8 @@ from repostyle.rules._violation import (
     Violation,
 )
 
-DEFAULT_TAGS = ("TODO", "FIXME", "NOTE", "HACK")
-DEFAULT_TICKET_PATTERN = r"[A-Z]+-\d+|NO-ISSUE"
+DEFAULT_TAGS: Final = ("TODO", "FIXME", "NOTE", "HACK")
+DEFAULT_TICKET_PATTERN: Final = r"[A-Z]+-\d+|NO-ISSUE"
 _KNOWN_ALIASES = frozenset({"XXX", "BUG", "TBD", "OPTIMIZE", "REVIEW", "WIP"})
 _LEADING_TOKEN_PATTERN = re.compile(
     rf"^(?:{MARKER_PATTERN.pattern})\s*([A-Za-z]+)([(:]?)"

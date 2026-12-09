@@ -6,6 +6,8 @@ casing. The checks here read Java syntax, so the registry hands them only Java
 files and they carry no suffix guard of their own.
 """
 
+from typing import Final
+
 from repostyle.rules._checks import RuleTable, SourceRule
 from repostyle.rules._violation import (
     RS_ACRONYM_CASING,
@@ -58,7 +60,7 @@ from repostyle.rules.java._testing import (
     check_java_test_naming,
 )
 
-RULES: RuleTable = {
+RULES: Final[RuleTable] = {
     RS_ACRONYM_CASING: (SourceRule(check_java_acronym_as_word),),
     RS_BANNED_ABBREVIATION: (SourceRule(check_java_banned_abbreviation),),
     RS_DISCOURAGED_CLASS_SUFFIX: (SourceRule(check_java_discouraged_class_suffix),),

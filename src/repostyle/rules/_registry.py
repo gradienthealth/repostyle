@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
+from typing import Final
 
 from repostyle.languages import language_for
 from repostyle.rules._checks import RuleTable, invoke_check
@@ -38,6 +39,7 @@ from repostyle.rules._violation import (
     RS_FIELD_NAME_DIGEST,
     RS_FILE_LITERAL_RESTATEMENT,
     RS_FILENAME_CONVENTION,
+    RS_FINAL_CONSTANT,
     RS_FORWARDED_COLLABORATOR,
     RS_GCP_BARE_IDENTIFIER,
     RS_GLUED_CODE_SPAN,
@@ -93,7 +95,7 @@ from repostyle.rules.visibility import check_should_be_private, check_test_only_
 # keyed by path, rather than the single-file `RuleCheck` contract in `_checks`.
 PackageCheck = Callable[[Sequence[tuple[Path, str]]], Iterator[tuple[Path, Violation]]]
 
-RULES: RuleTable = {
+RULES: Final[RuleTable] = {
     **PYTHON_RULES,
     **DOCUMENTATION_RULES,
     **TESTING_RULES,
@@ -110,7 +112,7 @@ _LANGUAGE_RULES: dict[str, RuleTable] = {
 # Whole-package rules, run once over every first-party file rather than per
 # file. Kept separate from RULES so the single-file contract is unchanged; the
 # runner dispatches each through `run_package_rule`.
-PACKAGE_RULES: dict[str, tuple[PackageCheck, ...]] = {
+PACKAGE_RULES: Final[dict[str, tuple[PackageCheck, ...]]] = {
     RS_SHOULD_BE_PRIVATE: (check_should_be_private,),
     RS_SHARED_TEST_HELPER: (check_shared_test_helper,),
     RS_FORWARDED_COLLABORATOR: (check_forwarded_collaborator,),
@@ -126,7 +128,7 @@ PACKAGE_RULES: dict[str, tuple[PackageCheck, ...]] = {
 # still proving out its false-positive rate -- registers Severity.WARNING here
 # to emit a non-blocking signal; the settled, low-false-positive rules stay at
 # the default ERROR and fail the run.
-RULE_SEVERITY: dict[str, Severity] = {
+RULE_SEVERITY: Final[dict[str, Severity]] = {
     RS_COGNITIVE_COMPLEXITY: Severity.WARNING,
     RS_EXCESSIVE_MOCKING: Severity.WARNING,
     RS_BEHAVIOR_VERIFICATION_ONLY: Severity.WARNING,
@@ -187,19 +189,21 @@ RULE_SEVERITY: dict[str, Severity] = {
     RS_ARGUMENT_MUTATION: Severity.WARNING,
     RS_RECORD_UNPACKED_TO_TUPLE: Severity.WARNING,
     RS_MUTABLE_CONTAINER_EXPOSURE: Severity.WARNING,
+    RS_FINAL_CONSTANT: Severity.WARNING,
 }
 
 
 # The rules `repostyle --fix` rewrites in place. The single source both the
 # runner's fix path and the `explain` card's fixable line consult, so a card
 # never promises a fix the runner does not perform.
-FIXABLE_RULES: frozenset[str] = frozenset(
+FIXABLE_RULES: Final[frozenset[str]] = frozenset(
     {
         RS_ACRONYM_CASING_IN_PROSE,
         RS_DISFAVORED_GCP_TERM,
         RS_DOC_FILL,
         RS_DOCSTRING_SECTION_ALIAS,
         RS_DOUBLE_SPACE_AFTER_PERIOD,
+        RS_FINAL_CONSTANT,
         RS_NO_DOUBLE_BACKTICKS,
         RS_NONSTANDARD_DASH,
         RS_STRING_FILL,
@@ -239,7 +243,7 @@ def run_package_rule(
         yield from check(files)
 
 
-ALL_RULE_IDS: frozenset[str] = (
+ALL_RULE_IDS: Final[frozenset[str]] = (
     frozenset(RULES)
     | frozenset(PACKAGE_RULES)
     | frozenset(rule for table in _LANGUAGE_RULES.values() for rule in table)

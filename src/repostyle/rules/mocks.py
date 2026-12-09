@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Final
 
 from repostyle._shared import _is_test_file, _parse_python, _posix, _walk_tree
 from repostyle.rules._fixture_resolution import internal_test_functions
@@ -15,10 +16,10 @@ from repostyle.rules._violation import (
     Violation,
 )
 
-EXCESSIVE_MOCK_LIMIT = 3
-FAKES_PATH_FRAGMENT = "tests/fakes/"
-FORBIDDEN_MOCK_MODULES = frozenset({"unittest.mock", "mock"})
-MOCK_CONSTRUCTORS = frozenset(
+EXCESSIVE_MOCK_LIMIT: Final = 3
+FAKES_PATH_FRAGMENT: Final = "tests/fakes/"
+FORBIDDEN_MOCK_MODULES: Final = frozenset({"unittest.mock", "mock"})
+MOCK_CONSTRUCTORS: Final = frozenset(
     {"Mock", "MagicMock", "AsyncMock", "NonCallableMock", "patch"}
 )
 

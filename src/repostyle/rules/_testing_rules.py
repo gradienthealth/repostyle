@@ -1,5 +1,7 @@
 """Binds checks for testing rules."""
 
+from typing import Final
+
 from repostyle.rules._checks import RuleTable
 from repostyle.rules._violation import (
     RS_BEHAVIOR_VERIFICATION_ONLY,
@@ -30,7 +32,7 @@ from repostyle.rules.testing_reuse import (
     check_test_parametrization_candidate,
 )
 
-RULES: RuleTable = {
+RULES: Final[RuleTable] = {
     RS_TEST_NAMING: (check_test_naming,),
     RS_NO_MOCK_PATCH: (check_no_mock_patch,),
     RS_CONDITIONAL_TEST_LOGIC: (check_conditional_test_logic,),

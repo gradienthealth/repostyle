@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Final
 
 from repostyle._shared import (
     _matches_config_glob,
@@ -51,7 +52,7 @@ _DEFAULT_FILENAME_CASE = "kebab"
 # their respective agent tooling. Matched case-sensitively on the basename, as
 # the ecosystem writes them. A repo extends this set through `filename-ignore`;
 # it never needs to re-list these.
-DEFAULT_EXEMPT_FILENAMES: frozenset[str] = frozenset(
+DEFAULT_EXEMPT_FILENAMES: Final[frozenset[str]] = frozenset(
     {
         "README.md",
         "CHANGELOG.md",

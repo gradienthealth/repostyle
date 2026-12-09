@@ -12,11 +12,12 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Final
 
 from repostyle._shared import _parse_python, _walk_tree
 from repostyle.rules._violation import RS_COGNITIVE_COMPLEXITY, Violation
 
-COGNITIVE_COMPLEXITY_LIMIT = 15
+COGNITIVE_COMPLEXITY_LIMIT: Final = 15
 
 _NESTING_STRUCTURES = (ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.IfExp)
 _NESTING_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)

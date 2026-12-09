@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from typing import Final
 
 from repostyle.rules._mutation_types import is_mutable_annotation, local_mutable_names
 
@@ -22,7 +23,7 @@ _NESTED_SCOPE_NODES = (
     ast.Lambda,
 )
 
-RECEIVER_NAMES = frozenset({"self", "cls", "mcs", "__class__"})
+RECEIVER_NAMES: Final = frozenset({"self", "cls", "mcs", "__class__"})
 
 FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 OwnNode = tuple[ast.AST, frozenset[str]]

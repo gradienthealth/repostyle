@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Final
 
 from repostyle._shared import _is_test_file, _parse_python
 from repostyle.rules._fixture_resolution import internal_test_functions
@@ -14,7 +15,7 @@ from repostyle.rules._violation import (
     Violation,
 )
 
-SLEEP_MODULES = frozenset({"time", "asyncio"})
+SLEEP_MODULES: Final = frozenset({"time", "asyncio"})
 _BRANCH_STATEMENTS = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try)
 
 
