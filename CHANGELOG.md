@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.47.1](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.47.0...repostyle-v0.47.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **NO-ISSUE:** create docs/ in a style-sync consumer that lacks it ([#217](https://github.com/gradienthealth/repostyle/issues/217)) ([ffe3b4f](https://github.com/gradienthealth/repostyle/commit/ffe3b4fc42ac8446a73cc9d74b50ceca0e335e49))
+* **PROC-4594:** type-check repostyle strictly and reject malformed rule settings ([#220](https://github.com/gradienthealth/repostyle/issues/220)) ([2bbe527](https://github.com/gradienthealth/repostyle/commit/2bbe5277225f72deb122d6e425d1d38acdc7db2d))
+
+
+### Documentation
+
+* **NO-ISSUE:** retire gcp-naming.md and sync the judgment canon only where a repo keeps it ([#219](https://github.com/gradienthealth/repostyle/issues/219)) ([7f21f08](https://github.com/gradienthealth/repostyle/commit/7f21f08ec4f0acc84aca021983c3408c7eaa7ab0))
+
 ## [0.47.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.46.0...repostyle-v0.47.0) (2026-12-09)
 
 
