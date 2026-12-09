@@ -159,8 +159,8 @@ def check_gcp_bare_identifier(path: Path, source: str) -> Iterator[Violation]:
     flagged, so a resource object or an `Output` passed as `project` is left
     alone. This reaches only the mechanically-unambiguous subset; the wider
     name / path / logical-handle distinction is dataflow-dependent and stays
-    with review, per `docs/gcp-naming.md`. A repo with no Google Cloud
-    resources drops the rule through `ignore`.
+    with review, per `docs/judgment-conventions.md`. A repo with no Google
+    Cloud resources drops the rule through `ignore`.
     """
     tree = _parse_python(path, source)
     if tree is None:
