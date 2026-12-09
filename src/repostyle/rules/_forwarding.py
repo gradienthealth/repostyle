@@ -32,14 +32,11 @@ class ForwardingAnalysis:
         forwards = self.forwarded_params(name).get(param)
         if not forwards or name in seen:
             return 0
-        targets = {
-            (forward.target, forward.target_param)
-            for forward in forwards
-            if forward.target_param is not None
-        }
+        targets = {forward for forward in forwards if forward.target_param is not None}
         deeper = [
-            self.chain_depth(target, target_param, seen | {name})
-            for target, target_param in targets
+            self.chain_depth(target.target, target.target_param, seen | {name})
+            for target in targets
+            if target.target_param is not None
         ]
         return 1 + max(deeper, default=0)
 

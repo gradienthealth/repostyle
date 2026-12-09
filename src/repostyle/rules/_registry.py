@@ -12,6 +12,7 @@ from repostyle.rules._testing_rules import RULES as TESTING_RULES
 from repostyle.rules._violation import (
     RS_ACRONYM_CASING_IN_PROSE,
     RS_ARG_DESCRIBED_IN_PROSE,
+    RS_ARGUMENT_MUTATION,
     RS_ASSERTION_LIBRARY,
     RS_BANNER_COMMENT,
     RS_BEHAVIOR_VERIFICATION_ONLY,
@@ -53,6 +54,7 @@ from repostyle.rules._violation import (
     RS_RAISES_SECTION_INCOMPLETE,
     RS_RANGE_LEN_REINDEX,
     RS_RECORD_COMPONENT_UNDOCUMENTED,
+    RS_RECORD_UNPACKED_TO_TUPLE,
     RS_REPEATED_TEST_SETUP,
     RS_RETURN_DESCRIBED_IN_PROSE,
     RS_SHARED_TEST_HELPER,
@@ -77,6 +79,7 @@ from repostyle.rules.plumbing import (
     check_forwarded_collaborator,
     check_parallel_construction,
 )
+from repostyle.rules.records import check_record_unpacked_to_tuple
 from repostyle.rules.testing_reuse import (
     check_shared_test_helper,
 )
@@ -117,6 +120,7 @@ PACKAGE_RULES: dict[str, tuple[PackageCheck, ...]] = {
     RS_PARALLEL_CONSTRUCTION: (check_parallel_construction,),
     RS_DUPLICATE_TYPE_NAME: (check_duplicate_type_name,),
     RS_TEST_ONLY_NAME: (check_test_only_name,),
+    RS_RECORD_UNPACKED_TO_TUPLE: (check_record_unpacked_to_tuple,),
 }
 
 
@@ -182,6 +186,8 @@ RULE_SEVERITY: dict[str, Severity] = {
     RS_EMPTY_CATCH_REASON: Severity.WARNING,
     RS_ASSERTION_LIBRARY: Severity.WARNING,
     RS_FIELD_NAME_DIGEST: Severity.WARNING,
+    RS_ARGUMENT_MUTATION: Severity.WARNING,
+    RS_RECORD_UNPACKED_TO_TUPLE: Severity.WARNING,
 }
 
 

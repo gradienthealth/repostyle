@@ -75,19 +75,19 @@ def _shell_scan(line: str, contexts: tuple[str, ...]) -> tuple[int | None, _Shel
     Returns:
         The `#` column (or `None`) and the state open at the line's end.
     """
-    stack = list(contexts)
+    stack = contexts
     pending: _Heredoc | None = None
     index = 0
     while index < len(line):
         innermost = stack[-1] if stack else None
         if innermost == _SINGLE_QUOTED:
-            index = _scan_single_quoted(line, index, stack)
+            index, stack = _scan_single_quoted(line, index, stack)
             continue
         if innermost == _DOUBLE_QUOTED:
-            index = _scan_double_quoted(line, index, stack)
+            index, stack = _scan_double_quoted(line, index, stack)
             continue
         if line[index] == "#" and _opens_comment(line, index):
-            return index, _ShellState(tuple(stack), pending)
+            return index, _ShellState(stack, pending)
         step = _shell_skip(line, index)
         if step is not None:
             index = step
@@ -97,8 +97,8 @@ def _shell_scan(line: str, contexts: tuple[str, ...]) -> tuple[int | None, _Shel
             heredoc, index = opener
             pending = pending or heredoc
             continue
-        index = _scan_code(line, index, stack)
-    return None, _ShellState(tuple(stack), pending)
+        index, stack = _scan_code(line, index, stack)
+    return None, _ShellState(stack, pending)
 
 
 def _heredoc_opener(line: str, index: int) -> tuple[_Heredoc, int] | None:
@@ -161,8 +161,10 @@ def _opens_comment(line: str, index: int) -> bool:
     return index == 0 or line[index - 1] in " \t"
 
 
-def _scan_code(line: str, index: int, stack: list[str]) -> int:
-    """Advances one character through a code context, updating `stack`.
+def _scan_code(
+    line: str, index: int, stack: tuple[str, ...]
+) -> tuple[int, tuple[str, ...]]:
+    """Advances one character through a code context, returning the next stack.
 
     A quote opens the string it delimits. A backtick opens a substitution, or
     closes the one it already opened. A `$(` opens a command substitution, and
@@ -173,49 +175,45 @@ def _scan_code(line: str, index: int, stack: list[str]) -> int:
     char = line[index]
     innermost = stack[-1] if stack else None
     if char == _BACKTICK:
-        if innermost == _BACKTICK:
-            stack.pop()
-        else:
-            stack.append(_BACKTICK)
-        return index + 1
+        next_stack = stack[:-1] if innermost == _BACKTICK else (*stack, _BACKTICK)
+        return index + 1, next_stack
     if line.startswith("$(", index):
-        stack.append(_SUBSTITUTION)
-        return index + 2
+        return index + 2, (*stack, _SUBSTITUTION)
     if char in (_DOUBLE_QUOTED, _SINGLE_QUOTED):
-        stack.append(char)
-        return index + 1
+        return index + 1, (*stack, char)
     if char == "(" and _SUBSTITUTION in stack:
-        stack.append(_SUBSTITUTION)
-    elif char == ")" and innermost == _SUBSTITUTION:
-        stack.pop()
-    return index + 1
+        return index + 1, (*stack, _SUBSTITUTION)
+    if char == ")" and innermost == _SUBSTITUTION:
+        return index + 1, stack[:-1]
+    return index + 1, stack
 
 
-def _scan_double_quoted(line: str, index: int, stack: list[str]) -> int:
+def _scan_double_quoted(
+    line: str, index: int, stack: tuple[str, ...]
+) -> tuple[int, tuple[str, ...]]:
     r"""Advances one character through a double-quoted string.
 
     A backslash escapes the next character, so `\"` does not end the string,
     and a `'` inside is literal. A `$(` or a backtick opens a nested code
     context where quoting starts afresh, so a quote inside it belongs to that
-    context rather than closing this string. `stack` is pushed or popped
-    accordingly.
+    context rather than closing this string. Returns the next index and updated
+    context stack.
     """
     char = line[index]
     if char == "\\":
-        return index + 2
+        return index + 2, stack
     if char == _DOUBLE_QUOTED:
-        stack.pop()
-        return index + 1
+        return index + 1, stack[:-1]
     if line.startswith("$(", index):
-        stack.append(_SUBSTITUTION)
-        return index + 2
+        return index + 2, (*stack, _SUBSTITUTION)
     if char == _BACKTICK:
-        stack.append(_BACKTICK)
-        return index + 1
-    return index + 1
+        return index + 1, (*stack, _BACKTICK)
+    return index + 1, stack
 
 
-def _scan_single_quoted(line: str, index: int, stack: list[str]) -> int:
+def _scan_single_quoted(
+    line: str, index: int, stack: tuple[str, ...]
+) -> tuple[int, tuple[str, ...]]:
     r"""Advances one character through a single-quoted string.
 
     A single-quoted string has no escapes at all, so a backslash is literal
@@ -223,9 +221,8 @@ def _scan_single_quoted(line: str, index: int, stack: list[str]) -> int:
     three adjacent strings rather than one holding an escaped quote, and why a
     `"` inside is just a character.
     """
-    if line[index] == _SINGLE_QUOTED:
-        stack.pop()
-    return index + 1
+    next_stack = stack[:-1] if line[index] == _SINGLE_QUOTED else stack
+    return index + 1, next_stack
 
 
 def _shell_skip(line: str, index: int) -> int | None:

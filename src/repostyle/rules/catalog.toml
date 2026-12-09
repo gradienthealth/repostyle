@@ -615,3 +615,19 @@ rationale = "A name that only tests reference is kept alive by its own tests: it
 examples = [{ bad = "# src/pkg/codes.py\ndef parse_code(text: str) -> Code: ...\n\ndef is_well_formed(text: str) -> bool:  # only tests call this\n    ...", good = "# src/pkg/codes.py\ndef parse_code(text: str) -> Code: ...", note = "`is_well_formed` and its tests are deleted; the tests of `parse_code` cover the behavior production depends on." }]
 signals = []
 reference = []
+
+[RS078]
+name = "argument-mutation"
+summary = "A function returns a new value or holds state on a class instead of mutating a parameter or an enclosing function's local."
+rationale = "Mutating an argument or a captured outer local creates hidden side effects and call-order coupling: a caller cannot see from the call expression that its object changed, and two helpers mutating the same structure must run in a fragile order. Return a new value or hold mutable state on a class instead. The rule flags subscript and attribute writes or deletions, `setattr` and `delattr`, and mutating collection method calls (`append`, `extend`, `update`, `pop`, `add`, and similar) on bare names whose parameter annotation or enclosing binding names a builtin mutable collection (`list`, `dict`, `set`, `bytearray`, `Counter`, `defaultdict`, `deque`, `OrderedDict`, `MutableMapping`, `MutableSequence`, or `MutableSet`). `self`, `cls`, `mcs`, `*args`, `**kwargs`, rebound names, and test files are exempt. Genuine framework callbacks that must mutate an argument can suppress with `# style: ignore[RS078]`."
+examples = [{ bad = "def add_default(items: list[str], value: str) -> None:\n    items.append(value)", good = "def with_default(items: tuple[str, ...], value: str) -> tuple[str, ...]:\n    return (*items, value)", note = "Rebinding a parameter to a fresh copy first (such as `items = list(items)`) leaves the caller's object untouched and does not fire." }]
+signals = []
+reference = []
+
+[RS079]
+name = "record-unpacked-to-tuple"
+summary = "Keep a dataclass or `NamedTuple` whole instead of unpacking all of its fields into a tuple literal."
+rationale = "Unpacking every field of a record into a plain tuple throws away its type and field names and couples callers to field order: adding or reordering a field silently breaks downstream tuple consumers. Pass or compare the record itself, or use `dataclasses.astuple(record)` (or `tuple(record)` for a `NamedTuple`) where a plain tuple is genuinely required. The rule checks non-test modules and fires on a tuple expression of at least two attribute reads off one non-`self`/`cls` variable whose attribute names match, in declaration order, the complete annotated field list (`ClassVar`, `InitVar`, and `KW_ONLY` excluded) of a first-party dataclass or `NamedTuple`."
+examples = [{ bad = "key = (scanner.manufacturer, scanner.model, scanner.serial_number)", good = "key = scanner", note = "When a plain tuple is genuinely required (for instance, an external API or digest boundary), write `dataclasses.astuple(scanner)` so the conversion is explicit." }]
+signals = []
+reference = []
