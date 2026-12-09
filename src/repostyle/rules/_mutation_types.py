@@ -112,12 +112,13 @@ def _mutable_assigned_names(target: ast.expr, value: ast.expr) -> Iterator[str]:
     """Yields names in `target` bound to a mutable collection expression."""
     if isinstance(target, ast.Name) and _is_mutable_value(value):
         yield target.id
-    elif isinstance(target, ast.Tuple | ast.List) and isinstance(
-        value, ast.Tuple | ast.List
+    elif (
+        isinstance(target, ast.Tuple | ast.List)
+        and isinstance(value, ast.Tuple | ast.List)
+        and len(target.elts) == len(value.elts)
     ):
-        if len(target.elts) == len(value.elts):
-            for subtarget, subvalue in zip(target.elts, value.elts, strict=True):
-                yield from _mutable_assigned_names(subtarget, subvalue)
+        for subtarget, subvalue in zip(target.elts, value.elts, strict=True):
+            yield from _mutable_assigned_names(subtarget, subvalue)
 
 
 def _is_mutable_value(value: ast.expr) -> bool:

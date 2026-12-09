@@ -102,9 +102,7 @@ class RecordIndex:
         """Resolves a constructor call expression to a record class."""
         return self.resolve_type_expr(call.func, path)
 
-    def resolve_type_expr(
-        self, expr: ast.expr | None, path: Path
-    ) -> RecordInfo | None:
+    def resolve_type_expr(self, expr: ast.expr | None, path: Path) -> RecordInfo | None:
         """Resolves a class expression in `path` to a `RecordInfo`."""
         raw = self._resolve_raw_class(expr, path)
         if raw is None:
@@ -178,9 +176,7 @@ class RecordIndex:
         original, mod_parts = imported.symbols[name]
         return _pick_candidate(self._by_name.get(original, ()), mod_parts)
 
-    def _resolve_raw_class(
-        self, expr: ast.expr | None, path: Path
-    ) -> _RawClass | None:
+    def _resolve_raw_class(self, expr: ast.expr | None, path: Path) -> _RawClass | None:
         """Resolves a class or generic expression in `path` to `_RawClass`."""
         if expr is None:
             return None
