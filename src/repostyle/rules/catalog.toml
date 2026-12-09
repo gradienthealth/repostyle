@@ -663,3 +663,11 @@ rationale = "Python 3.14 evaluates annotations lazily (PEP 649), so a name used 
 examples = [{ bad = "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from collections.abc import Iterator", good = "from collections.abc import Iterator", note = "Ruff's F401 fix then removes the unused `TYPE_CHECKING` import." }]
 signals = []
 reference = ["https://peps.python.org/pep-0649/"]
+
+[RS084]
+name = "protocol-outside-ports"
+summary = "Declare an application `Protocol` in a port module."
+rationale = "A use case that declares the interface it depends on hides that dependency from readers of the ports, and the next use case needing the same interface tends to declare it again. The rule reports a class based on `Protocol` (bare, subscripted, or qualified through `typing` or `typing_extensions`) in a non-test module under an `application` directory that RS006's port scope does not cover: the `application/ports/` fragment by default, or `port-path-globs` when set. Infrastructure modules are not checked, since a narrow `Protocol` over a third-party client is fine there."
+examples = [{ bad = "# application/use_cases/ingest.py\nclass Clock(Protocol):\n    def now(self) -> datetime: ...", good = "# application/ports/clock.py\nclass Clock(Protocol):\n    def now(self) -> datetime: ...", note = "Import the port from the use case." }]
+signals = []
+reference = []

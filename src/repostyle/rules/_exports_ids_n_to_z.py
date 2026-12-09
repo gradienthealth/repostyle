@@ -23,6 +23,9 @@ from repostyle.rules._violation import (
 )
 from repostyle.rules._violation import RS_PRIVATE_IMPORT as RS_PRIVATE_IMPORT
 from repostyle.rules._violation import (
+    RS_PROTOCOL_OUTSIDE_PORTS as RS_PROTOCOL_OUTSIDE_PORTS,
+)
+from repostyle.rules._violation import (
     RS_RAISE_DESCRIBED_IN_PROSE as RS_RAISE_DESCRIBED_IN_PROSE,
 )
 from repostyle.rules._violation import (
