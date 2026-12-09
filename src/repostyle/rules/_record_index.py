@@ -58,7 +58,9 @@ class RecordIndex:
     _by_name: dict[str, list[_RawClass]]
     _imports: dict[Path, ModuleImports]
     _records: dict[_ClassKey, RecordInfo]
-    _field_cache: dict[_ClassKey, tuple[str, ...] | None] = field(default_factory=dict)
+    _field_cache: dict[_ClassKey, tuple[str, ...] | None] = field(
+        default_factory=dict[_ClassKey, tuple[str, ...] | None]
+    )
 
     def populate_records(self) -> None:
         """Resolves inherited record fields for every class in the index."""

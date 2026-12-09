@@ -46,9 +46,9 @@ class TestCheckSummaryCommentAsDocstring:
     def test_ProseCommentBelowShebangAndCoding_FlagsViolation(self) -> None:
         source = (
             "#!/usr/bin/env python\n"
-            "# -*- coding: utf-8 -*-\n"
-            "# Configure the global registry\n"
-            "import os\n"
+            + "# -*- coding: utf-8 -*-\n"
+            + "# Configure the global registry\n"
+            + "import os\n"
         )
         violations = list(check_summary_comment_as_docstring(_SRC, source))
         assert len(violations) == 1
@@ -93,9 +93,9 @@ class TestCheckFieldCommentAsDocstring:
     def test_DataclassFieldWithProseComment_FlagsViolation(self) -> None:
         source = (
             "from dataclasses import dataclass\n"
-            "@dataclass\n"
-            "class Patient:\n"
-            "    name: str  # The full patient name\n"
+            + "@dataclass\n"
+            + "class Patient:\n"
+            + "    name: str  # The full patient name\n"
         )
         violations = list(check_field_comment_as_docstring(_SRC, source))
         assert len(violations) == 1
@@ -105,11 +105,11 @@ class TestCheckFieldCommentAsDocstring:
     def test_MultiLineFieldValueWithTrailingComment_FlagsViolation(self) -> None:
         source = (
             "from dataclasses import dataclass, field\n"
-            "@dataclass\n"
-            "class Patient:\n"
-            "    tags: list = field(\n"
-            "        default_factory=list,\n"
-            "    )  # The accumulated patient tags\n"
+            + "@dataclass\n"
+            + "class Patient:\n"
+            + "    tags: list = field(\n"
+            + "        default_factory=list,\n"
+            + "    )  # The accumulated patient tags\n"
         )
         violations = list(check_field_comment_as_docstring(_SRC, source))
         assert len(violations) == 1
@@ -128,10 +128,10 @@ class TestCheckFieldCommentAsDocstring:
     def test_DataclassDecoratorForm_FlagsViolation(self, decorator: str) -> None:
         source = (
             "import dataclasses\n"
-            "from dataclasses import dataclass\n"
-            f"{decorator}\n"
-            "class Patient:\n"
-            "    name: str  # The full patient name\n"
+            + "from dataclasses import dataclass\n"
+            + f"{decorator}\n"
+            + "class Patient:\n"
+            + "    name: str  # The full patient name\n"
         )
         violations = list(check_field_comment_as_docstring(_SRC, source))
         assert len(violations) == 1
@@ -140,19 +140,19 @@ class TestCheckFieldCommentAsDocstring:
         "source",
         [
             "from dataclasses import dataclass\n"
-            "@dataclass\n"
-            "class Patient:\n"
-            "    name: str  # The full patient name\n"
-            '    """The name."""\n',
+            + "@dataclass\n"
+            + "class Patient:\n"
+            + "    name: str  # The full patient name\n"
+            + '    """The name."""\n',
             "class Patient:\n    name: str  # The full patient name\n",
             "from dataclasses import dataclass\n"
-            "@dataclass\n"
-            "class Patient:\n"
-            "    name: str  # noqa: E501\n",
+            + "@dataclass\n"
+            + "class Patient:\n"
+            + "    name: str  # noqa: E501\n",
             "from dataclasses import dataclass\n"
-            "@dataclass\n"
-            "class Patient:\n"
-            "    name = 1  # The patient name default\n",
+            + "@dataclass\n"
+            + "class Patient:\n"
+            + "    name = 1  # The patient name default\n",
         ],
         ids=["has-docstring", "not-dataclass", "directive-comment", "not-annassign"],
     )
@@ -393,7 +393,7 @@ class TestImperativeVerbConjugations:
 
 def _target(tmp_path: Path, source: str, table: str = "") -> Path:
     if table:
-        (tmp_path / "pyproject.toml").write_text(table, encoding="utf-8")
+        _ = (tmp_path / "pyproject.toml").write_text(table, encoding="utf-8")
     target = tmp_path / "module.py"
-    target.write_text(source, encoding="utf-8")
+    _ = target.write_text(source, encoding="utf-8")
     return target

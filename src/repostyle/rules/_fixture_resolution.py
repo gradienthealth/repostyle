@@ -7,7 +7,7 @@ from collections.abc import Iterator, Mapping
 from typing import Final
 
 from repostyle._shared import (
-    _walk_tree,
+    walk_tree,
 )
 
 
@@ -130,7 +130,7 @@ def internal_scoped_functions(
     A function defined at module level takes the empty string, so the two
     scopes pytest resolves a fixture through share one key space.
     """
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if not isinstance(node, ast.ClassDef):
             continue
         for member in node.body:
@@ -159,7 +159,7 @@ def internal_test_functions(
     tree: ast.AST,
 ) -> Iterator[ast.AsyncFunctionDef | ast.FunctionDef]:
     """Yields the `test`-prefixed functions and methods defined in the tree."""
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if isinstance(
             node, ast.FunctionDef | ast.AsyncFunctionDef
         ) and node.name.startswith("test"):

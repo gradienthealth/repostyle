@@ -12,7 +12,7 @@ from repostyle.runner import (
 
 _HELPER_MODULE = (
     '__all__ = ["run"]\n\n\ndef helper():\n    return 1\n\n\n'
-    "def run():\n    return helper()\n"
+    + "def run():\n    return helper()\n"
 )
 
 _UNDERWRAPPED_DOCSTRING = 'def f():\n    """Summary.\n\n    aaa\n    bbb\n    """\n'
@@ -22,23 +22,23 @@ _ACRONYM_AND_SUFFIX_SOURCE = "class FhirManager: ...\n"
 
 class TestExpandPaths:
     def test_Directory_ExpandsToLintableFilesSorted(self, tmp_path: Path) -> None:
-        (tmp_path / "b.py").write_text("x = 1\n", encoding="utf-8")
-        (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
-        (tmp_path / "notes.txt").write_text("x\n", encoding="utf-8")
+        _ = (tmp_path / "b.py").write_text("x = 1\n", encoding="utf-8")
+        _ = (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
+        _ = (tmp_path / "notes.txt").write_text("x\n", encoding="utf-8")
         assert expand_paths([tmp_path]) == [tmp_path / "a.py", tmp_path / "b.py"]
 
     def test_Directory_RecursesIntoSubdirectories(self, tmp_path: Path) -> None:
         nested = tmp_path / "pkg"
         nested.mkdir()
         target = nested / "x.py"
-        target.write_text("x = 1\n", encoding="utf-8")
+        _ = target.write_text("x = 1\n", encoding="utf-8")
         assert expand_paths([tmp_path]) == [target]
 
     def test_Directory_SkipsCacheAndBuildDirectories(self, tmp_path: Path) -> None:
         for skipped in (".git", ".venv", ".mypy_cache", "build", "__pycache__"):
             hidden = tmp_path / skipped
             hidden.mkdir()
-            (hidden / "x.py").write_text("x = 1\n", encoding="utf-8")
+            _ = (hidden / "x.py").write_text("x = 1\n", encoding="utf-8")
         assert expand_paths([tmp_path]) == []
 
     @pytest.mark.parametrize(
@@ -50,19 +50,19 @@ class TestExpandPaths:
         nested = tmp_path / directory
         nested.mkdir(parents=True)
         target = nested / "x.yaml"
-        target.write_text("k: v\n", encoding="utf-8")
+        _ = target.write_text("k: v\n", encoding="utf-8")
         assert expand_paths([tmp_path]) == [target]
 
     def test_DotPrefixedFile_IsWalked(self, tmp_path: Path) -> None:
         config = tmp_path / ".pre-commit-config.yaml"
-        config.write_text("k: v\n", encoding="utf-8")
+        _ = config.write_text("k: v\n", encoding="utf-8")
         app = tmp_path / "app.py"
-        app.write_text("x = 1\n", encoding="utf-8")
+        _ = app.write_text("x = 1\n", encoding="utf-8")
         assert expand_paths([tmp_path]) == [config, app]
 
     def test_File_PassesThroughRegardlessOfSuffix(self, tmp_path: Path) -> None:
         target = tmp_path / "notes.txt"
-        target.write_text("x\n", encoding="utf-8")
+        _ = target.write_text("x\n", encoding="utf-8")
         assert expand_paths([target]) == [target]
 
     @pytest.mark.parametrize(
@@ -74,7 +74,7 @@ class TestExpandPaths:
         nested = tmp_path / "pkg"
         nested.mkdir()
         target = nested / "x.py"
-        target.write_text("x = 1\n", encoding="utf-8")
+        _ = target.write_text("x = 1\n", encoding="utf-8")
         second = target if second_arg == "file" else nested
         assert expand_paths([tmp_path, second]) == [target]
 
@@ -97,7 +97,7 @@ class TestExpandPaths:
         for relative in [*dropped, *kept]:
             target = tmp_path / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text("x = 1\n", encoding="utf-8")
+            _ = target.write_text("x = 1\n", encoding="utf-8")
         expanded = expand_paths([tmp_path])
         assert {tmp_path / relative for relative in dropped}.isdisjoint(expanded)
         assert {tmp_path / relative for relative in kept} <= set(expanded)
@@ -107,7 +107,7 @@ class TestExpandPaths:
         generated = tmp_path / "_grpc"
         generated.mkdir()
         stub = generated / "stub.py"
-        stub.write_text("x = 1\n", encoding="utf-8")
+        _ = stub.write_text("x = 1\n", encoding="utf-8")
         assert expand_paths([stub]) == []
 
 
@@ -123,12 +123,12 @@ class TestLintPackage:
         nested = tmp_path / "aaa_sub"
         nested.mkdir()
         target = nested / "mod.py"
-        target.write_text(
+        _ = target.write_text(
             '__all__ = ["run"]\n\n\ndef helper():\n    return 1\n\n\n'
-            "def run():\n    return helper()\n",
+            + "def run():\n    return helper()\n",
             encoding="utf-8",
         )
-        (tmp_path / "outer.py").write_text(
+        _ = (tmp_path / "outer.py").write_text(
             "def go():\n    return helper()\n", encoding="utf-8"
         )
         expanded = [target]
@@ -157,7 +157,9 @@ class TestPackageWalkPruning:
         what made a run go CPU-bound for minutes in a venv-heavy repo, so a
         `venv` subtree must never be descended.
         """
-        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
+        _ = (tmp_path / "pyproject.toml").write_text(
+            "[tool.repostyle]\n", encoding="utf-8"
+        )
         assert _is_helper_flagged(tmp_path, "venv/lib/dep.py")
 
 
@@ -173,7 +175,9 @@ class TestNestedCheckoutPruning:
 
     def test_ClonedRepository_PrunedFromPackageIndex(self, tmp_path: Path) -> None:
         """A clone's `.git` directory marks the tree as a separate checkout."""
-        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
+        _ = (tmp_path / "pyproject.toml").write_text(
+            "[tool.repostyle]\n", encoding="utf-8"
+        )
         (tmp_path / "vendor" / "dep" / ".git").mkdir(parents=True)
         assert _is_helper_flagged(tmp_path, "vendor/dep/dep.py")
 
@@ -181,10 +185,10 @@ class TestNestedCheckoutPruning:
         """The same prune applies when a directory argument is expanded."""
         worktree = tmp_path / "wt"
         worktree.mkdir()
-        (worktree / ".git").write_text("gitdir: /elsewhere\n", encoding="utf-8")
-        (worktree / "copy.py").write_text("x = 1\n", encoding="utf-8")
+        _ = (worktree / ".git").write_text("gitdir: /elsewhere\n", encoding="utf-8")
+        _ = (worktree / "copy.py").write_text("x = 1\n", encoding="utf-8")
         target = tmp_path / "app.py"
-        target.write_text("y = 2\n", encoding="utf-8")
+        _ = target.write_text("y = 2\n", encoding="utf-8")
         assert expand_paths([tmp_path]) == [target]
 
     def test_SubprojectWithoutGit_StaysInPackageIndex(self, tmp_path: Path) -> None:
@@ -193,16 +197,20 @@ class TestNestedCheckoutPruning:
         Its own `pyproject.toml` does not make it a separate checkout, and
         pruning on that file instead would drop a real cross-module reference.
         """
-        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
+        _ = (tmp_path / "pyproject.toml").write_text(
+            "[tool.repostyle]\n", encoding="utf-8"
+        )
         subproject = tmp_path / "packages" / "sub"
         subproject.mkdir(parents=True)
-        (subproject / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+        _ = (subproject / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
         assert not _is_helper_flagged(tmp_path, "packages/sub/mod.py")
 
     def test_WalkRoot_NeverPrunedByItsOwnGit(self, tmp_path: Path) -> None:
         """A run from inside a checkout walks it, since only children prune."""
-        (tmp_path / ".git").write_text("gitdir: /elsewhere\n", encoding="utf-8")
-        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
+        _ = (tmp_path / ".git").write_text("gitdir: /elsewhere\n", encoding="utf-8")
+        _ = (tmp_path / "pyproject.toml").write_text(
+            "[tool.repostyle]\n", encoding="utf-8"
+        )
         assert _is_helper_flagged(tmp_path)
 
     def test_WorktreeCopyOfAModule_NoLongerMasksTheFinding(
@@ -214,17 +222,19 @@ class TestNestedCheckoutPruning:
         copy under a worktree would otherwise register as another module using
         the name and silence the rule.
         """
-        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
+        _ = (tmp_path / "pyproject.toml").write_text(
+            "[tool.repostyle]\n", encoding="utf-8"
+        )
         source = (
             '__all__ = ["run"]\n\n\ndef helper():\n    return 1\n\n\n'
-            "def run():\n    return helper()\n"
+            + "def run():\n    return helper()\n"
         )
         target = tmp_path / "app.py"
-        target.write_text(source, encoding="utf-8")
+        _ = target.write_text(source, encoding="utf-8")
         worktree = tmp_path / ".claude" / "worktrees" / "wt"
         worktree.mkdir(parents=True)
-        (worktree / ".git").write_text("gitdir: /elsewhere\n", encoding="utf-8")
-        (worktree / "app.py").write_text(source, encoding="utf-8")
+        _ = (worktree / ".git").write_text("gitdir: /elsewhere\n", encoding="utf-8")
+        _ = (worktree / "app.py").write_text(source, encoding="utf-8")
         findings = lint_package([target], {RS_SHOULD_BE_PRIVATE}, root_paths=[tmp_path])
         assert [v.line for v in findings[target.resolve()]] == [4]
 
@@ -260,7 +270,7 @@ class TestGitignorePatterns:
         for relative in [*pruned, *kept]:
             target = tmp_path / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text("x = 1\n", encoding="utf-8")
+            _ = target.write_text("x = 1\n", encoding="utf-8")
         expanded = expand_paths([tmp_path])
         assert {tmp_path / relative for relative in pruned}.isdisjoint(expanded)
         assert {tmp_path / relative for relative in kept} <= set(expanded)
@@ -278,8 +288,8 @@ class TestWalkGitignorePruning:
     def test_RespectGitignore_PrunesTreeFromExpansion(self, tmp_path: Path) -> None:
         _write_gitignore_repo(tmp_path, should_respect=True, gitignore="vendored/\n")
         (tmp_path / "vendored").mkdir()
-        (tmp_path / "vendored" / "dep.py").write_text("x = 1\n", encoding="utf-8")
-        (tmp_path / "app.py").write_text("y = 2\n", encoding="utf-8")
+        _ = (tmp_path / "vendored" / "dep.py").write_text("x = 1\n", encoding="utf-8")
+        _ = (tmp_path / "app.py").write_text("y = 2\n", encoding="utf-8")
         expanded = expand_paths([tmp_path])
         assert tmp_path / "vendored" / "dep.py" not in expanded
         assert tmp_path / "app.py" in expanded
@@ -287,8 +297,8 @@ class TestWalkGitignorePruning:
     def test_FlagOff_WalksGitignoredTree(self, tmp_path: Path) -> None:
         _write_gitignore_repo(tmp_path, should_respect=False, gitignore="vendored/\n")
         (tmp_path / "vendored").mkdir()
-        (tmp_path / "vendored" / "dep.py").write_text("x = 1\n", encoding="utf-8")
-        (tmp_path / "app.py").write_text("y = 2\n", encoding="utf-8")
+        _ = (tmp_path / "vendored" / "dep.py").write_text("x = 1\n", encoding="utf-8")
+        _ = (tmp_path / "app.py").write_text("y = 2\n", encoding="utf-8")
         assert tmp_path / "vendored" / "dep.py" in expand_paths([tmp_path])
 
     def test_GitignoredFileReference_DropsNameFromIndex(self, tmp_path: Path) -> None:
@@ -310,17 +320,17 @@ def _is_helper_flagged(tmp_path: Path, *callers: str) -> bool:
     a finding means the package index read none of those callers.
     """
     target = tmp_path / "app.py"
-    target.write_text(_HELPER_MODULE, encoding="utf-8")
+    _ = target.write_text(_HELPER_MODULE, encoding="utf-8")
     for caller in callers:
         path = tmp_path / caller
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("def go():\n    return helper()\n", encoding="utf-8")
+        _ = path.write_text("def go():\n    return helper()\n", encoding="utf-8")
     findings = lint_package([target], {RS_SHOULD_BE_PRIVATE}, root_paths=[tmp_path])
     return target.resolve() in findings
 
 
 def _write_exclude_config(tmp_path: Path, exclude: str) -> None:
-    (tmp_path / "pyproject.toml").write_text(
+    _ = (tmp_path / "pyproject.toml").write_text(
         f"[tool.repostyle]\nexclude = {exclude}\n", encoding="utf-8"
     )
 
@@ -329,7 +339,7 @@ def _write_gitignore_repo(
     tmp_path: Path, *, should_respect: bool, gitignore: str
 ) -> None:
     flag = "\nrespect-gitignore = true" if should_respect else ""
-    (tmp_path / "pyproject.toml").write_text(
+    _ = (tmp_path / "pyproject.toml").write_text(
         f"[tool.repostyle]{flag}\n", encoding="utf-8"
     )
-    (tmp_path / ".gitignore").write_text(gitignore, encoding="utf-8")
+    _ = (tmp_path / ".gitignore").write_text(gitignore, encoding="utf-8")

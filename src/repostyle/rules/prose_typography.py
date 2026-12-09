@@ -7,10 +7,11 @@ from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
 from repostyle._shared import (
+    EMPTY_LINES,
     STANDARD_SENTENCE_DASH,
-    _blank_prose_spans,
-    _join_source_lines,
-    _nonstandard_dashes_in_prose,
+    blank_prose_spans,
+    join_source_lines,
+    nonstandard_dashes_in_prose,
 )
 from repostyle.rules._doc_blocks import InternalDocBlock, internal_doc_blocks
 from repostyle.rules._violation import (
@@ -51,7 +52,7 @@ def check_disfavored_gcp_term_in_docstrings(
 
 
 def fix_disfavored_gcp_term_in_docstrings(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Rewrites each disfavored Google Cloud name in a docstring, RS050's fix.
 
@@ -99,7 +100,7 @@ def check_nonstandard_dash_in_docstrings(
 
 
 def fix_nonstandard_dash_in_docstrings(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Rewrites each nonstandard sentence dash in a docstring, RS054's fix.
 
@@ -122,7 +123,7 @@ def fix_nonstandard_dash_in_docstrings(
 
 def _dash_scanner(block: InternalDocBlock) -> _LineScanner:
     """Returns the dash scanner for a block's language."""
-    return _javadoc_dashes if block.is_javadoc else _nonstandard_dashes_in_prose
+    return _javadoc_dashes if block.is_javadoc else nonstandard_dashes_in_prose
 
 
 def _javadoc_dashes(line: str) -> Iterator[tuple[int, str, str]]:
@@ -132,7 +133,7 @@ def _javadoc_dashes(line: str) -> Iterator[tuple[int, str, str]]:
     space on its prose side, so a dash ending or opening a line is standard as
     ` —` or `— `, and a rewrite never leaves a space at a line edge.
     """
-    masked = _blank_prose_spans(line)
+    masked = blank_prose_spans(line)
     found: set[tuple[int, str]] = set()
     for pattern in _JAVADOC_DASH_PATTERNS:
         for match in pattern.finditer(masked):
@@ -197,7 +198,7 @@ def _rewrite_faults(
         source_lines[lineno - 1] = _apply_line_faults(
             source_lines[lineno - 1], line_faults
         )
-    return _join_source_lines(source, source_lines) if faults_by_line else source
+    return join_source_lines(source, source_lines) if faults_by_line else source
 
 
 def _apply_line_faults(line: str, faults: list[_LineFault]) -> str:

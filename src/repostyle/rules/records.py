@@ -185,8 +185,8 @@ def _tuple_violation(
         node.col_offset + 1,
         RS_RECORD_UNPACKED_TO_TUPLE,
         f"unpacks '{name}' into a tuple matching every field of "
-        f"'{record.name}'; pass or compare '{name}' itself, or give "
-        f"'{record.name}' a method for this use",
+        + f"'{record.name}'; pass or compare '{name}' itself, or give "
+        + f"'{record.name}' a method for this use",
     )
 
 

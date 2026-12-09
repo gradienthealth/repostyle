@@ -17,16 +17,16 @@ class TestCheckOverBroadExcept:
             ),
             pytest.param(
                 "try:\n"
-                "    f()\n"
-                "except (KeyError, AttributeError, TypeError, ValueError):\n"
-                "    pass\n",
+                + "    f()\n"
+                + "except (KeyError, AttributeError, TypeError, ValueError):\n"
+                + "    pass\n",
                 id="three-structural-builtins-among-others",
             ),
             pytest.param(
                 "try:\n"
-                "    f()\n"
-                "except (PayloadError, AttributeError, TypeError, KeyError):\n"
-                "    pass\n",
+                + "    f()\n"
+                + "except (PayloadError, AttributeError, TypeError, KeyError):\n"
+                + "    pass\n",
                 id="project-exception-with-structural-builtins",
             ),
             pytest.param(
@@ -39,9 +39,9 @@ class TestCheckOverBroadExcept:
             ),
             pytest.param(
                 "try:\n"
-                "    payload = json.loads(raw)['id']\n"
-                "except (json.JSONDecodeError, KeyError):\n"
-                "    return None\n",
+                + "    payload = json.loads(raw)['id']\n"
+                + "except (json.JSONDecodeError, KeyError):\n"
+                + "    return None\n",
                 id="stdlib-exception-counts-as-declared",
             ),
             pytest.param(
@@ -79,23 +79,23 @@ class TestCheckOverBroadExcept:
     def test_IndentedHandler_ReportsAOneBasedColumn(self) -> None:
         source = (
             "def load():\n"
-            "    try:\n"
-            "        f()\n"
-            "    except (AttributeError, TypeError):\n"
-            "        pass\n"
+            + "    try:\n"
+            + "        f()\n"
+            + "    except (AttributeError, TypeError):\n"
+            + "        pass\n"
         )
         assert (_check(source)[0].line, _check(source)[0].col) == (4, 5)
 
     def test_TwoWideHandlers_EachReportOnce(self) -> None:
         source = (
             "try:\n"
-            "    f()\n"
-            "except (KeyError, TypeError):\n"
-            "    pass\n"
-            "try:\n"
-            "    g()\n"
-            "except (IndexError, NameError):\n"
-            "    pass\n"
+            + "    f()\n"
+            + "except (KeyError, TypeError):\n"
+            + "    pass\n"
+            + "try:\n"
+            + "    g()\n"
+            + "except (IndexError, NameError):\n"
+            + "    pass\n"
         )
         assert [violation.line for violation in _check(source)] == [3, 7]
 
@@ -148,17 +148,17 @@ class TestCheckOverBroadExcept:
             ),
             pytest.param(
                 "try:\n"
-                "    f()\n"
-                "except (KeyError, TypeError) as exc:\n"
-                "    raise ParseError('missing field') from exc\n",
+                + "    f()\n"
+                + "except (KeyError, TypeError) as exc:\n"
+                + "    raise ParseError('missing field') from exc\n",
                 id="converting-boundary-re-raises",
             ),
             pytest.param(
                 "try:\n"
-                "    f()\n"
-                "except (KeyError, TypeError) as exc:\n"
-                "    logger.warning('malformed')\n"
-                "    raise ParseError('missing field') from exc\n",
+                + "    f()\n"
+                + "except (KeyError, TypeError) as exc:\n"
+                + "    logger.warning('malformed')\n"
+                + "    raise ParseError('missing field') from exc\n",
                 id="converting-boundary-logs-then-raises",
             ),
         ],
@@ -169,11 +169,11 @@ class TestCheckOverBroadExcept:
     def test_HandlerRaisingOnOneBranchOnly_StillFlagsViolation(self) -> None:
         source = (
             "try:\n"
-            "    f()\n"
-            "except (KeyError, TypeError):\n"
-            "    if strict:\n"
-            "        raise\n"
-            "    return None\n"
+            + "    f()\n"
+            + "except (KeyError, TypeError):\n"
+            + "    if strict:\n"
+            + "        raise\n"
+            + "    return None\n"
         )
         assert len(_check(source)) == 1
 

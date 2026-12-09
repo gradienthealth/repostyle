@@ -78,6 +78,8 @@ def internal_doc_lines(constant: ast.Constant) -> tuple[InternalDocLine, ...]:
     escaped newlines or built by implicit concatenation still points within
     itself rather than past it.
     """
+    if not isinstance(constant.value, str):
+        return ()
     lines = constant.value.splitlines()
     last = constant.end_lineno or constant.lineno
     margin = next(

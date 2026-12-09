@@ -6,7 +6,8 @@ import ast
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 
-_TYPE_ALIAS_NODE = getattr(ast, "TypeAlias", None)
+from repostyle._ast_helpers import is_type_alias
+
 _SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 _COMP_NODES = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 
@@ -45,7 +46,7 @@ def module_scope_nodes(tree: ast.Module) -> Iterator[ast.AST]:
             pending.extend(_lambda_defaults(node))
         elif isinstance(node, _COMP_NODES):
             pending.extend(_comprehension_outer_nodes(node))
-        elif _TYPE_ALIAS_NODE is not None and isinstance(node, _TYPE_ALIAS_NODE):
+        elif is_type_alias(node):
             pending.append(node.name)
             pending.append(node.value)
         else:

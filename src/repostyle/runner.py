@@ -9,15 +9,19 @@ from typing import NamedTuple
 
 from repostyle._discovery import (
     LINTABLE_SUFFIXES,
-    _package_files,
+    package_files,
 )
 from repostyle._discovery import (
     expand_paths as _expand_paths,
 )
 from repostyle._shared import (
-    _repostyle_table,
     config_table,
-    find_config_file,
+    is_str_list,
+    is_str_sequence,
+    repostyle_table,
+)
+from repostyle._shared import (
+    find_config_file as find_config_file,
 )
 from repostyle.baseline import DEFAULT_BASELINE_NAME
 from repostyle.languages import LANGUAGES
@@ -127,7 +131,7 @@ def baseline_opted_out(paths: Iterable[Path]) -> bool:
     paths = list(paths)
     if not paths:
         return False
-    return _repostyle_table(find_config_file(paths[0])).get("baseline") is False
+    return repostyle_table(find_config_file(paths[0])).get("baseline") is False
 
 
 def resolve_baseline_path(paths: Iterable[Path]) -> Path | None:
@@ -150,7 +154,7 @@ def resolve_baseline_path(paths: Iterable[Path]) -> Path | None:
     pyproject = find_config_file(paths[0])
     if pyproject is None:
         return None
-    configured = _repostyle_table(pyproject).get("baseline")
+    configured = repostyle_table(pyproject).get("baseline")
     if configured is False:
         return None
     if isinstance(configured, str) and configured:
@@ -237,19 +241,17 @@ def _check_languages_setting(config: Mapping[str, object] | None) -> None:
         return
     configured = config["languages"]
     known = {language.name for language in LANGUAGES}
-    if not isinstance(configured, list) or not all(
-        isinstance(name, str) for name in configured
-    ):
+    if not is_str_list(configured):
         message = (
             f"invalid `languages` value {configured!r}: list language names "
-            f"from {', '.join(sorted(known))}"
+            + f"from {', '.join(sorted(known))}"
         )
         raise ValueError(message)
     unknown = set(configured) - known
     if unknown:
         message = (
             f"unknown repostyle language(s): {', '.join(sorted(unknown))}. "
-            f"Known languages: {', '.join(sorted(known))}."
+            + f"Known languages: {', '.join(sorted(known))}."
         )
         raise ValueError(message)
 
@@ -288,7 +290,7 @@ def resolve_promoted_rules(config: Mapping[str, object] | None) -> frozenset[str
             `ignore`.
     """
     known = frozenset(ALL_RULE_IDS)
-    promoted = _rule_id_set(config, "error") if config else frozenset()
+    promoted: frozenset[str] = _rule_id_set(config, "error") if config else frozenset()
     _check_known_rule_ids(promoted, known)
     return known if config and config.get("warnings-as-errors") is True else promoted
 
@@ -318,9 +320,7 @@ def _rule_id_set(config: Mapping[str, object], key: str) -> frozenset[str]:
     if key not in config:
         return frozenset()
     raw = config[key]
-    if not isinstance(raw, list | tuple) or not all(
-        isinstance(item, str) for item in raw
-    ):
+    if not is_str_sequence(raw):
         message = f"invalid `{key}` value {raw!r}: expected an array of rule ids"
         raise ValueError(message)
     return frozenset(raw)
@@ -366,7 +366,7 @@ def lint_package(
         return {}
     root_paths = list(root_paths) if root_paths is not None else paths
     root = find_config_file(root_paths[0])
-    files = _package_files(root.parent if root is not None else root_paths[0])
+    files = package_files(root.parent if root is not None else root_paths[0])
     sources = {path.resolve(): source for path, source in files}
     scope = {path.resolve() for path in paths}
     findings: dict[Path, list[Violation]] = {}
@@ -408,5 +408,5 @@ def fix_path(path: Path, enabled: AbstractSet[str]) -> bool:
         source = fixer(path, source, skip)
     if source == original:
         return False
-    path.write_text(source, encoding="utf-8")
+    _ = path.write_text(source, encoding="utf-8")
     return True

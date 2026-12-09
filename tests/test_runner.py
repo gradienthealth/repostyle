@@ -28,7 +28,9 @@ _ACRONYM_AND_SUFFIX_SOURCE = "class FhirManager: ...\n"
 
 class TestResolveEnabledRules:
     @pytest.mark.parametrize("config", [None, {}], ids=["missing_table", "empty_table"])
-    def test_MissingOrEmptyConfig_EnablesAllRules(self, config: dict | None) -> None:
+    def test_MissingOrEmptyConfig_EnablesAllRules(
+        self, config: dict[str, object] | None
+    ) -> None:
         assert resolve_enabled_rules(config) == set(ALL_RULE_IDS)
 
     def test_SelectSubset_EnablesOnlyThose(self) -> None:
@@ -52,15 +54,15 @@ class TestResolveEnabledRules:
 
     def test_UnknownRuleIdInSelect_Raises(self) -> None:
         with pytest.raises(ValueError, match="RS999"):
-            resolve_enabled_rules({"select": [RS_ACRONYM_CASING, "RS999"]})
+            _ = resolve_enabled_rules({"select": [RS_ACRONYM_CASING, "RS999"]})
 
     def test_UnknownRuleIdInIgnore_Raises(self) -> None:
         with pytest.raises(ValueError, match="RS999"):
-            resolve_enabled_rules({"ignore": ["RS999"]})
+            _ = resolve_enabled_rules({"ignore": ["RS999"]})
 
     def test_AllUnknownSelect_RaisesRatherThanRunningNothing(self) -> None:
         with pytest.raises(ValueError, match="unknown repostyle rule id"):
-            resolve_enabled_rules({"select": ["RS999"]})
+            _ = resolve_enabled_rules({"select": ["RS999"]})
 
     @pytest.mark.parametrize(
         ("config", "key"),
@@ -87,7 +89,7 @@ class TestResolveEnabledRules:
         self, config: dict[str, object], key: str
     ) -> None:
         with pytest.raises(ValueError, match=rf"`{key}`.*array"):
-            resolve_enabled_rules(config)
+            _ = resolve_enabled_rules(config)
 
 
 class TestResolvePromotedRules:
@@ -96,7 +98,9 @@ class TestResolvePromotedRules:
         [None, {}, {"error": []}],
         ids=["missing_table", "empty_table", "empty_error"],
     )
-    def test_MissingOrEmptyError_PromotesNoIds(self, config: dict | None) -> None:
+    def test_MissingOrEmptyError_PromotesNoIds(
+        self, config: dict[str, object] | None
+    ) -> None:
         assert resolve_promoted_rules(config) == set()
 
     def test_ErrorList_PromotesNamedIds(self) -> None:
@@ -108,7 +112,7 @@ class TestResolvePromotedRules:
 
     def test_UnknownRuleIdInError_Raises(self) -> None:
         with pytest.raises(ValueError, match="RS999"):
-            resolve_promoted_rules({"error": ["RS999"]})
+            _ = resolve_promoted_rules({"error": ["RS999"]})
 
     def test_DisabledRulePromoted_ValidatedIndependentlyOfSelect(self) -> None:
         config = {
@@ -127,7 +131,7 @@ class TestResolvePromotedRules:
 
     def test_UnknownIdBesideWarningsAsErrors_StillRaises(self) -> None:
         with pytest.raises(ValueError, match="RS999"):
-            resolve_promoted_rules({"warnings-as-errors": True, "error": ["RS999"]})
+            _ = resolve_promoted_rules({"warnings-as-errors": True, "error": ["RS999"]})
 
     @pytest.mark.parametrize(
         "value",
@@ -136,21 +140,21 @@ class TestResolvePromotedRules:
     )
     def test_NonArrayError_Raises(self, value: object) -> None:
         with pytest.raises(ValueError, match=r"`error`.*array"):
-            resolve_promoted_rules({"error": value})
+            _ = resolve_promoted_rules({"error": value})
 
 
 class TestResolveRulesForPaths:
     def test_OnePyproject_ResolvesEnabledAndPromoted(self, tmp_path: Path) -> None:
         pyproject = tmp_path / "pyproject.toml"
-        pyproject.write_text(
+        _ = pyproject.write_text(
             "[tool.repostyle]\n"
-            "warnings-as-errors = false\n"
-            f'select = ["{RS_ACRONYM_CASING}", "{RS_DISCOURAGED_CLASS_SUFFIX}"]\n'
-            f'error = ["{RS_DISCOURAGED_CLASS_SUFFIX}"]\n',
+            + "warnings-as-errors = false\n"
+            + f'select = ["{RS_ACRONYM_CASING}", "{RS_DISCOURAGED_CLASS_SUFFIX}"]\n'
+            + f'error = ["{RS_DISCOURAGED_CLASS_SUFFIX}"]\n',
             encoding="utf-8",
         )
         target = tmp_path / "x.py"
-        target.write_text("x = 1\n", encoding="utf-8")
+        _ = target.write_text("x = 1\n", encoding="utf-8")
         resolution = resolve_rules_for_paths([target])
         assert resolution.enabled == {RS_ACRONYM_CASING, RS_DISCOURAGED_CLASS_SUFFIX}
         assert resolution.promoted == {RS_DISCOURAGED_CLASS_SUFFIX}
@@ -159,20 +163,20 @@ class TestResolveRulesForPaths:
 class TestLintPathWithEnabledRules:
     def test_SelectSubset_RunsOnlyThoseRules(self, tmp_path: Path) -> None:
         target = tmp_path / "x.py"
-        target.write_text(_ACRONYM_AND_SUFFIX_SOURCE, encoding="utf-8")
+        _ = target.write_text(_ACRONYM_AND_SUFFIX_SOURCE, encoding="utf-8")
         rules = {v.rule for v in lint_path(target, {RS_ACRONYM_CASING})}
         assert rules == {RS_ACRONYM_CASING}
 
     def test_DefaultAllRules_FlagsBothViolations(self, tmp_path: Path) -> None:
         target = tmp_path / "x.py"
-        target.write_text(_ACRONYM_AND_SUFFIX_SOURCE, encoding="utf-8")
+        _ = target.write_text(_ACRONYM_AND_SUFFIX_SOURCE, encoding="utf-8")
         rules = {v.rule for v in lint_path(target, set(ALL_RULE_IDS))}
         assert RS_ACRONYM_CASING in rules
         assert RS_DISCOURAGED_CLASS_SUFFIX in rules
 
     def test_IgnoreRemovesRule_OnlyOtherFlagged(self, tmp_path: Path) -> None:
         target = tmp_path / "x.py"
-        target.write_text(_ACRONYM_AND_SUFFIX_SOURCE, encoding="utf-8")
+        _ = target.write_text(_ACRONYM_AND_SUFFIX_SOURCE, encoding="utf-8")
         enabled = resolve_enabled_rules({"ignore": [RS_DISCOURAGED_CLASS_SUFFIX]})
         rules = {v.rule for v in lint_path(target, enabled)}
         assert RS_DISCOURAGED_CLASS_SUFFIX not in rules
@@ -180,7 +184,7 @@ class TestLintPathWithEnabledRules:
 
     def test_SuppressionComment_DropsThatFinding(self, tmp_path: Path) -> None:
         target = tmp_path / "x.py"
-        target.write_text(
+        _ = target.write_text(
             "class FhirManager: ...  # style: ignore[RS001]\n", encoding="utf-8"
         )
         rules = {v.rule for v in lint_path(target, {RS_ACRONYM_CASING})}
@@ -188,15 +192,15 @@ class TestLintPathWithEnabledRules:
 
     def test_MarkdownDirectiveLookalike_DoesNotSuppress(self, tmp_path: Path) -> None:
         target = tmp_path / "doc.md"
-        target.write_text("# style: ignore and ``X`` here\n", encoding="utf-8")
+        _ = target.write_text("# style: ignore and ``X`` here\n", encoding="utf-8")
         rules = {v.rule for v in lint_path(target, {RS_NO_DOUBLE_BACKTICKS})}
         assert rules == {RS_NO_DOUBLE_BACKTICKS}
 
     def test_RS005_CoversMarkdownAndDocstrings(self, tmp_path: Path) -> None:
         markdown = tmp_path / "doc.md"
-        markdown.write_text("See ``X`` here.\n", encoding="utf-8")
+        _ = markdown.write_text("See ``X`` here.\n", encoding="utf-8")
         python = tmp_path / "m.py"
-        python.write_text('"""See ``X`` here."""\n', encoding="utf-8")
+        _ = python.write_text('"""See ``X`` here."""\n', encoding="utf-8")
         enabled = {RS_NO_DOUBLE_BACKTICKS}
         assert [v.rule for v in lint_path(markdown, enabled)] == [
             RS_NO_DOUBLE_BACKTICKS
@@ -207,7 +211,7 @@ class TestLintPathWithEnabledRules:
 class TestLoadConfig:
     def test_ReadsRepostyleTable_FromPyproject(self, tmp_path: Path) -> None:
         pyproject = tmp_path / "pyproject.toml"
-        pyproject.write_text(
+        _ = pyproject.write_text(
             '[tool.repostyle]\nselect = ["RS001"]\nignore = ["RS011"]\n',
             encoding="utf-8",
         )
@@ -216,23 +220,25 @@ class TestLoadConfig:
 
     def test_MissingTable_ReturnsNone(self, tmp_path: Path) -> None:
         pyproject = tmp_path / "pyproject.toml"
-        pyproject.write_text('[tool.other]\nfoo = "bar"\n', encoding="utf-8")
+        _ = pyproject.write_text('[tool.other]\nfoo = "bar"\n', encoding="utf-8")
         assert load_config(pyproject) is None
 
 
 class TestResolveRulesForPathsSelection:
     def test_NearestPyprojectResolvesSelection_WalkingUp(self, tmp_path: Path) -> None:
         pyproject = tmp_path / "pyproject.toml"
-        pyproject.write_text('[tool.repostyle]\nselect = ["RS001"]\n', encoding="utf-8")
+        _ = pyproject.write_text(
+            '[tool.repostyle]\nselect = ["RS001"]\n', encoding="utf-8"
+        )
         nested = tmp_path / "src" / "pkg"
         nested.mkdir(parents=True)
         target = nested / "x.py"
-        target.write_text("x = 1\n", encoding="utf-8")
+        _ = target.write_text("x = 1\n", encoding="utf-8")
         assert resolve_rules_for_paths([target]).enabled == {RS_ACRONYM_CASING}
 
     def test_NoPyprojectInTree_DefaultsToAllRules(self, tmp_path: Path) -> None:
         target = tmp_path / "lonely.py"
-        target.write_text("x = 1\n", encoding="utf-8")
+        _ = target.write_text("x = 1\n", encoding="utf-8")
         if find_config_file(target) is not None:
             pytest.skip("temp tree has an ancestor pyproject.toml")
         assert resolve_rules_for_paths([target]).enabled == set(ALL_RULE_IDS)
@@ -243,7 +249,7 @@ class TestFixPath:
         self, tmp_path: Path
     ) -> None:
         target = tmp_path / "x.py"
-        target.write_text(_UNDERWRAPPED_DOCSTRING, encoding="utf-8")
+        _ = target.write_text(_UNDERWRAPPED_DOCSTRING, encoding="utf-8")
         assert fix_path(target, {RS_DOC_FILL}) is True
         assert "    aaa bbb\n" in target.read_text(encoding="utf-8")
 
@@ -265,14 +271,14 @@ class TestFixPath:
         self, tmp_path: Path, filename: str, source: str, enabled: set[str]
     ) -> None:
         target = tmp_path / filename
-        target.write_text(source, encoding="utf-8")
+        _ = target.write_text(source, encoding="utf-8")
         assert fix_path(target, enabled) is False
         assert target.read_text(encoding="utf-8") == source
 
     def test_LineSuppressed_LeavesUnitUntouched(self, tmp_path: Path) -> None:
         source = "# aaa\n# bbb  # style: ignore[RS009]\nx = 1\n"
         target = tmp_path / "x.py"
-        target.write_text(source, encoding="utf-8")
+        _ = target.write_text(source, encoding="utf-8")
         assert fix_path(target, {RS_DOC_FILL}) is False
         assert target.read_text(encoding="utf-8") == source
 
@@ -288,5 +294,5 @@ class TestSeverityOf:
 @pytest.mark.parametrize("rule_id", sorted(ALL_RULE_IDS))
 def test_EveryRuleIdRunnable_NoCrash(rule_id: str, tmp_path: Path) -> None:
     target = tmp_path / "probe.py"
-    target.write_text("x = 1\n", encoding="utf-8")
+    _ = target.write_text("x = 1\n", encoding="utf-8")
     assert isinstance(lint_path(target, {rule_id}), list)

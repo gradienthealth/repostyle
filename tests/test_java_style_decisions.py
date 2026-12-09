@@ -86,9 +86,9 @@ class TestJavadocTagPunctuation:
             ),
             (
                 "  /**\n   * @param mode the mode. It picks one of:\n"
-                "   *     <ul><li>fast\n   *     </ul>\n   * @return the rows\n   */\n",
+                + "   *     <ul><li>fast\n   *     </ul>\n   * @return the rows\n   */\n",
                 "  /**\n   * @param mode the mode. It picks one of:\n"
-                "   *     <ul><li>fast\n   *     </ul>\n   * @return the rows.\n   */\n",
+                + "   *     <ul><li>fast\n   *     </ul>\n   * @return the rows.\n   */\n",
             ),
         ],
         ids=["code_after_closer", "list_closing_tag"],
@@ -97,13 +97,13 @@ class TestJavadocTagPunctuation:
         self, before: str, after: str, tmp_path: Path
     ) -> None:
         java = tmp_path / "Widget.java"
-        java.write_text(f"class Widget {{\n{before}}}\n", encoding="utf-8")
-        fix_path(java, {RS_TERMINAL_PUNCTUATION})
+        _ = java.write_text(f"class Widget {{\n{before}}}\n", encoding="utf-8")
+        _ = fix_path(java, {RS_TERMINAL_PUNCTUATION})
         assert java.read_text(encoding="utf-8") == f"class Widget {{\n{after}}}\n"
 
     def test_FixPath_DropsAPhrasePeriod(self, tmp_path: Path) -> None:
         java = tmp_path / "Widget.java"
-        java.write_text(
+        _ = java.write_text(
             _javadoc("Runs.", "", "@param limit the most rows to read."),
             encoding="utf-8",
         )
@@ -133,7 +133,7 @@ class TestJavaAssertionLibrary:
     def test_JUnitAssertionUnderTheTruthDefault_IsFlagged(self) -> None:
         source = (
             "import static org.junit.jupiter.api.Assertions.assertEquals;\n"
-            "class WidgetTest {}\n"
+            + "class WidgetTest {}\n"
         )
         violations = list(check_java_assertion_library(_TEST_PATH, source))
         assert [v.rule for v in violations] == [RS_ASSERTION_LIBRARY]
@@ -141,28 +141,28 @@ class TestJavaAssertionLibrary:
     def test_TruthWithJUnitAssertThrows_IsAccepted(self) -> None:
         source = (
             "import static com.google.common.truth.Truth.assertThat;\n"
-            "import static org.junit.jupiter.api.Assertions.assertThrows;\n"
-            "class WidgetTest {}\n"
+            + "import static org.junit.jupiter.api.Assertions.assertThrows;\n"
+            + "class WidgetTest {}\n"
         )
         assert list(check_java_assertion_library(_TEST_PATH, source)) == []
 
     def test_QualifiedAssertionsCall_IsFlagged(self) -> None:
         source = (
             "import org.junit.jupiter.api.Assertions;\n"
-            "class WidgetTest { void a_b() { Assertions.assertEquals(1, 1); } }\n"
+            + "class WidgetTest { void a_b() { Assertions.assertEquals(1, 1); } }\n"
         )
         violations = list(check_java_assertion_library(_TEST_PATH, source))
         assert [v.rule for v in violations] == [RS_ASSERTION_LIBRARY]
 
     def test_ConfiguredJUnit_AcceptsJUnitAndRejectsTruth(self, tmp_path: Path) -> None:
-        (tmp_path / "repostyle.toml").write_text(
+        _ = (tmp_path / "repostyle.toml").write_text(
             'assertion-library = "junit"\n', encoding="utf-8"
         )
         test_file = tmp_path / "src" / "test" / "WidgetTest.java"
         source = (
             "import static org.junit.jupiter.api.Assertions.assertEquals;\n"
-            "import static com.google.common.truth.Truth.assertThat;\n"
-            "class WidgetTest {}\n"
+            + "import static com.google.common.truth.Truth.assertThat;\n"
+            + "class WidgetTest {}\n"
         )
         violations = list(check_java_assertion_library(test_file, source))
         assert [v.line for v in violations] == [2]
@@ -170,11 +170,11 @@ class TestJavaAssertionLibrary:
 
 class TestAssertionLibrarySetting:
     def test_UnknownLibrary_IsRefused(self, tmp_path: Path) -> None:
-        (tmp_path / "repostyle.toml").write_text(
+        _ = (tmp_path / "repostyle.toml").write_text(
             'assertion-library = "assertJ"\n', encoding="utf-8"
         )
         with pytest.raises(ValueError, match="assertion-library"):
-            resolve_rules_for_paths([tmp_path])
+            _ = resolve_rules_for_paths([tmp_path])
 
 
 class TestJavaReviewSignals:

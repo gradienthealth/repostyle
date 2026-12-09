@@ -1,8 +1,10 @@
+import ast
 import sys
 from pathlib import Path
 
 import pytest
 
+import repostyle.rules as rules_pkg
 from repostyle.rules import (
     RS_ACRONYM_CASING,
     RS_ACRONYM_CASING_IN_PROSE,
@@ -100,23 +102,23 @@ class TestCheckAcronymCasing:
     def test_ConfiguredExtraAcronym_FlagsViolation(
         self, tmp_path: Path, extra: str
     ) -> None:
-        (tmp_path / "pyproject.toml").write_text(
+        _ = (tmp_path / "pyproject.toml").write_text(
             f"[tool.repostyle]\nacronyms-extra = {extra}\n", encoding="utf-8"
         )
         source = "class UidValidator: ...\n"
         target = tmp_path / "x.py"
-        target.write_text(source, encoding="utf-8")
+        _ = target.write_text(source, encoding="utf-8")
         violations = list(check_acronym_casing(target, source))
         assert len(violations) == 1
         assert "'UID' must stay uppercase in 'UidValidator'" in violations[0].message
 
     def test_ConfiguredExcludedAcronym_NoViolation(self, tmp_path: Path) -> None:
-        (tmp_path / "pyproject.toml").write_text(
+        _ = (tmp_path / "pyproject.toml").write_text(
             '[tool.repostyle]\nacronyms-exclude = ["URL"]\n', encoding="utf-8"
         )
         source = "class UrlBuilder: ...\n"
         target = tmp_path / "x.py"
-        target.write_text(source, encoding="utf-8")
+        _ = target.write_text(source, encoding="utf-8")
         assert list(check_acronym_casing(target, source)) == []
 
     def test_NonPythonFile_NotChecked(self) -> None:
@@ -196,12 +198,12 @@ class TestCheckAcronymCasingInDocstrings:
         assert list(check_acronym_casing_in_docstrings(Path("src/x.py"), source)) == []
 
     def test_ExcludedAcronym_NoViolation(self, tmp_path: Path) -> None:
-        (tmp_path / "pyproject.toml").write_text(
+        _ = (tmp_path / "pyproject.toml").write_text(
             '[tool.repostyle]\nacronyms-exclude = ["JSON"]\n', encoding="utf-8"
         )
         source = 'def f():\n    """Returns the json payload."""\n'
         target = tmp_path / "x.py"
-        target.write_text(source, encoding="utf-8")
+        _ = target.write_text(source, encoding="utf-8")
         assert list(check_acronym_casing_in_docstrings(target, source)) == []
 
 
@@ -449,13 +451,30 @@ class TestCheckTestNaming:
         assert list(check_test_naming(target, "def test_bad_name(): ...")) == []
 
 
+class TestRulesPublicExports:
+    def test_StubReexports_MatchRuntimeAll(self) -> None:
+        assert rules_pkg.__file__ is not None
+        stub_path = Path(rules_pkg.__file__).with_suffix(".pyi")
+        tree = ast.parse(stub_path.read_text(encoding="utf-8"))
+        stub_exports = {
+            alias.asname or alias.name
+            for stmt in tree.body
+            if isinstance(stmt, ast.ImportFrom)
+            for alias in stmt.names
+        }
+        assert len(rules_pkg.__all__) == len(set(rules_pkg.__all__))
+        assert stub_exports == set(rules_pkg.__all__)
+        missing = [name for name in rules_pkg.__all__ if not hasattr(rules_pkg, name)]
+        assert missing == []
+
+
 def _naming_scope_target(tmp_path: Path, globs_value: str, relative: str) -> Path:
     """Writes a pyproject configuring `test-naming-globs` and returns a path.
 
     The returned path sits under `tmp_path` at `relative`; the file itself is
     never written, since `check_test_naming` takes the source separately.
     """
-    (tmp_path / "pyproject.toml").write_text(
+    _ = (tmp_path / "pyproject.toml").write_text(
         f"[tool.repostyle]\ntest-naming-globs = {globs_value}\n", encoding="utf-8"
     )
     return tmp_path / relative

@@ -7,8 +7,9 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._shared import (
-    _join_source_lines,
-    _parse_python,
+    EMPTY_LINES,
+    join_source_lines,
+    parse_python,
 )
 from repostyle.languages import COMMENT_SUFFIXES, extract_comments
 from repostyle.rules._docstring_edits import (
@@ -42,7 +43,7 @@ def check_no_double_backticks_in_docstrings(
     path: Path, source: str
 ) -> Iterator[Violation]:
     """Python docstring prose may not use double backticks."""
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     for node in internal_walk_docstring_owners(tree):
@@ -59,7 +60,7 @@ def check_no_double_backticks_in_docstrings(
 
 
 def fix_double_backticks(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Rewrites double backticks to single in `source`, the RS005 fix.
 
@@ -73,7 +74,7 @@ def fix_double_backticks(
     """
     if path.suffix == ".md":
         return _fix_double_backticks_md(source)
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return source
     source_lines = source.splitlines()
@@ -88,7 +89,7 @@ def fix_double_backticks(
             if rewritten != source_lines[lineno - 1]:
                 source_lines[lineno - 1] = rewritten
                 changed = True
-    return _join_source_lines(source, source_lines) if changed else source
+    return join_source_lines(source, source_lines) if changed else source
 
 
 def _fix_double_backticks_md(source: str) -> str:
@@ -100,7 +101,7 @@ def _fix_double_backticks_md(source: str) -> str:
         if rewritten != line:
             source_lines[index] = rewritten
             changed = True
-    return _join_source_lines(source, source_lines) if changed else source
+    return join_source_lines(source, source_lines) if changed else source
 
 
 def check_glued_code_span_in_docstrings(path: Path, source: str) -> Iterator[Violation]:
@@ -115,13 +116,15 @@ def check_glued_code_span_in_docstrings(path: Path, source: str) -> Iterator[Vio
     and has no automatic fix; the remedy is to move the suffix outside the
     span.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     source_lines = source.splitlines()
     for node in internal_walk_docstring_owners(tree):
         constant = internal_docstring_constant(node)
         if constant is None:
+            continue
+        if not isinstance(constant.value, str):
             continue
         start = constant.lineno
         end = constant.end_lineno or start

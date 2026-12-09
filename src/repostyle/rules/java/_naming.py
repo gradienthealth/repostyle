@@ -45,7 +45,7 @@ def check_java_acronym_as_word(source: str) -> Iterator[Violation]:
                 column + 1,
                 RS_ACRONYM_CASING,
                 f"'{name}' writes the acronym '{run}' in capitals; Google Java "
-                f"style writes it as a word, '{word}'",
+                + f"style writes it as a word, '{word}'",
             )
 
 
@@ -90,7 +90,7 @@ def check_java_discouraged_class_suffix(source: str) -> Iterator[Violation]:
                 declaration.column + 1,
                 RS_DISCOURAGED_CLASS_SUFFIX,
                 f"class '{declaration.name}' ends in '{suffix}'; name the "
-                f"responsibility, not a vague agent role",
+                + "responsibility, not a vague agent role",
             )
 
 

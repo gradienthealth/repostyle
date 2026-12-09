@@ -27,16 +27,16 @@ _REQUIRES_PEP695 = pytest.mark.skipif(
 
 _ATTRIBUTES_BLOCK_HEADER = (
     "class Demographics:\n"
-    '    """Patient demographics.\n'
-    "\n"
-    "    Attributes:\n"
-    "        name: full name.\n"
-    '    """\n'
+    + '    """Patient demographics.\n'
+    + "\n"
+    + "    Attributes:\n"
+    + "        name: full name.\n"
+    + '    """\n'
 )
 _ATTRIBUTES_NO_BLOCK = 'class Demographics:\n    """Patient demographics."""\n'
 _ATTRIBUTES_INLINE_PROSE = (
     "class Demographics:\n"
-    '    """Mentions Attributes: inline but not as section header."""\n'
+    + '    """Mentions Attributes: inline but not as section header."""\n'
 )
 
 
@@ -54,7 +54,7 @@ class TestCheckCommentTerminalPunctuation:
             "# handles the retry path.\nx = 1\n",
             "# First standalone note\n\n# Second standalone note\nx = 1\n",
             "# Rescue still fires without the apostrophe\n"
-            "# codespell:ignore-begin\nx = 1\n",
+            + "# codespell:ignore-begin\nx = 1\n",
             "# Spawns the subprocess with a fixed argv\n# nosec\nx = 1\n",
         ],
         ids=[
@@ -89,7 +89,7 @@ class TestCheckCommentTerminalPunctuation:
     def test_MultilineProseWithoutTerminal_FlagsProseAtLastLine(self) -> None:
         source = (
             "# This comment wraps across two lines and ends\n"
-            "# without any terminal mark\nx = 1\n"
+            + "# without any terminal mark\nx = 1\n"
         )
         violations = list(check_comment_terminal_punctuation(_DOC_PATH, source))
         assert [(v.rule, v.line) for v in violations] == [(RS_TERMINAL_PUNCTUATION, 2)]
@@ -110,7 +110,7 @@ class TestCheckCommentTerminalPunctuation:
     ) -> None:
         source = (
             "# This comment spans two lines and ends\n"
-            "# without any terminal mark\nkey: 1\n"
+            + "# without any terminal mark\nkey: 1\n"
         )
         violations = list(check_comment_terminal_punctuation(path, source))
         assert [(v.rule, v.line) for v in violations] == [(RS_TERMINAL_PUNCTUATION, 2)]
@@ -142,21 +142,21 @@ class TestCheckBulletItemCasing:
         "source",
         [
             'def f():\n    """Do it.\n\n    - the thing\n'
-            '    - the other thing\n    """\n',
+            + '    - the other thing\n    """\n',
             'def f():\n    """Do it.\n\n    - The thing. Does a foo.\n'
-            '    - The other thing.\n    """\n',
+            + '    - The other thing.\n    """\n',
             'def f():\n    """Do it.\n\n    - `json` output. Goes here.\n'
-            '    - The other thing.\n    """\n',
+            + '    - The other thing.\n    """\n',
             'def f():\n    """Do it.\n\n    - json.dumps output. Goes here.\n'
-            '    - The other thing.\n    """\n',
+            + '    - The other thing.\n    """\n',
             'def f():\n    """Do it.\n\n    - skip_lines is honored. Always.\n'
-            '    - The other thing.\n    """\n',
+            + '    - The other thing.\n    """\n',
             'def f():\n    """Do it.\n\n    - 3 retries at most. Then stop.\n'
-            '    - The other thing.\n    """\n',
+            + '    - The other thing.\n    """\n',
             'def f():\n    """Do it.\n\n    ```\n    - the fence. Not prose.\n'
-            '    ```\n    """\n',
+            + '    ```\n    """\n',
             'def f():\n    """Do it.\n\n    - uses `foo. Bar` internally\n'
-            '    - the other thing\n    """\n',
+            + '    - the other thing\n    """\n',
         ],
         ids=[
             "all-fragments-lowercase",
@@ -175,8 +175,8 @@ class TestCheckBulletItemCasing:
     def test_LowercaseMultiSentenceItem_FlagsAtMarker(self) -> None:
         source = (
             'def f():\n    """Do it.\n\n'
-            "    - the thing. Does a foo.\n"
-            '    - The other thing.\n    """\n'
+            + "    - the thing. Does a foo.\n"
+            + '    - The other thing.\n    """\n'
         )
         violations = list(check_bullet_item_casing(_DOC_PATH, source))
         assert len(violations) == 1
@@ -187,8 +187,8 @@ class TestCheckBulletItemCasing:
     def test_LowercaseSiblingOfMultiSentenceItem_Flags(self) -> None:
         source = (
             'def f():\n    """Do it.\n\n'
-            "    - The thing. Does a foo.\n"
-            '    - the other thing\n    """\n'
+            + "    - The thing. Does a foo.\n"
+            + '    - the other thing\n    """\n'
         )
         violations = list(check_bullet_item_casing(_DOC_PATH, source))
         assert [(v.rule, v.line) for v in violations] == [(RS_BULLET_ITEM_CASING, 5)]
@@ -196,8 +196,8 @@ class TestCheckBulletItemCasing:
     def test_WrappedItemSecondSentenceOnContinuation_Flags(self) -> None:
         source = (
             'def f():\n    """Do it.\n\n'
-            "    - the thing that wraps onto a\n"
-            '      second line. Also does a foo.\n    """\n'
+            + "    - the thing that wraps onto a\n"
+            + '      second line. Also does a foo.\n    """\n'
         )
         violations = list(check_bullet_item_casing(_DOC_PATH, source))
         assert [(v.rule, v.line) for v in violations] == [(RS_BULLET_ITEM_CASING, 4)]
@@ -205,18 +205,18 @@ class TestCheckBulletItemCasing:
     def test_ListsSplitByParagraph_JudgedIndependently(self) -> None:
         source = (
             'def f():\n    """Do it.\n\n'
-            "    - The thing. Does a foo.\n\n"
-            "    A separating paragraph.\n\n"
-            '    - the other thing\n    """\n'
+            + "    - The thing. Does a foo.\n\n"
+            + "    A separating paragraph.\n\n"
+            + '    - the other thing\n    """\n'
         )
         assert list(check_bullet_item_casing(_DOC_PATH, source)) == []
 
     def test_NestedDeeperItem_JudgedAsOwnList(self) -> None:
         source = (
             'def f():\n    """Do it.\n\n'
-            "    - The thing. Does a foo.\n"
-            "      - nested fragment\n"
-            '    - The other thing.\n    """\n'
+            + "    - The thing. Does a foo.\n"
+            + "      - nested fragment\n"
+            + '    - The other thing.\n    """\n'
         )
         assert list(check_bullet_item_casing(_DOC_PATH, source)) == []
 
@@ -236,8 +236,8 @@ class TestCheckBulletItemCasingInComments:
     def test_WrappedCommentItem_JoinsContinuation(self) -> None:
         source = (
             "# - the thing that wraps onto\n"
-            "#   a second line. Also does a foo.\n"
-            "# - The other thing.\nx = 1\n"
+            + "#   a second line. Also does a foo.\n"
+            + "# - The other thing.\nx = 1\n"
         )
         violations = list(check_bullet_item_casing_in_comments(_DOC_PATH, source))
         assert [(v.rule, v.line) for v in violations] == [(RS_BULLET_ITEM_CASING, 1)]
@@ -245,8 +245,8 @@ class TestCheckBulletItemCasingInComments:
     def test_ProseLineBetweenBullets_SplitsTheList(self) -> None:
         source = (
             "# - The thing. Does a foo.\n"
-            "# An interrupting sentence at the margin.\n"
-            "# - the other thing\nx = 1\n"
+            + "# An interrupting sentence at the margin.\n"
+            + "# - the other thing\nx = 1\n"
         )
         assert list(check_bullet_item_casing_in_comments(_DOC_PATH, source)) == []
 
@@ -257,7 +257,7 @@ class TestCheckInlineNumberedList:
         [
             'def f():\n    """Runs the workflow: 1. Loads the file. 2. Validates it."""\n',
             'def f():\n    """Runs the workflow: 1. Loads the file.\n'
-            '    2. Validates it.\n    """\n',
+            + '    2. Validates it.\n    """\n',
             'def f():\n    """Runs the workflow: 3) Loads the file. 4) Validates it."""\n',
         ],
         ids=["one-line", "wrapped-source", "parenthesized-markers"],
@@ -277,21 +277,21 @@ class TestCheckInlineNumberedList:
         "source",
         [
             'def f():\n    """Runs the workflow.\n\n'
-            "    1. Loads the file and keeps enough text here to establish the\n"
-            "       aligned continuation.\n"
-            '    2. Validates it.\n    """\n',
+            + "    1. Loads the file and keeps enough text here to establish the\n"
+            + "       aligned continuation.\n"
+            + '    2. Validates it.\n    """\n',
             'def f():\n    """Runs the workflow.\n\n'
-            "    1. Loads the file.\n"
-            "    2. Validates it:\n\n"
-            '       ```\n       validate input\n       ```\n    """\n',
+            + "    1. Loads the file.\n"
+            + "    2. Validates it:\n\n"
+            + '       ```\n       validate input\n       ```\n    """\n',
             'def f():\n    """Supports version 1. Version 3. remains readable."""\n',
             'def f():\n    """Describes version 1. here.\n\n'
-            '    Describes version 2. there.\n    """\n',
+            + '    Describes version 2. there.\n    """\n',
             'def f():\n    """Names `1. inline 2. markers` as sample text."""\n',
             'def f():\n    """Shows a sample.\n\n'
-            "    Example:\n"
-            "        workflow: 1. load 2. validate\n"
-            '    """\n',
+            + "    Example:\n"
+            + "        workflow: 1. load 2. validate\n"
+            + '    """\n',
         ],
         ids=[
             "newline-list-with-continuation",
@@ -364,7 +364,7 @@ class TestCheckNonstandardDashInDocstrings:
     def test_EntryDescriptionDash_FlagsAtOffset(self) -> None:
         source = (
             'def f(bar):\n    """Do it.\n\n    Args:\n'
-            '        bar: A bar — the good kind.\n    """\n'
+            + '        bar: A bar — the good kind.\n    """\n'
         )
         violations = list(check_nonstandard_dash_in_docstrings(_DOC_PATH, source))
         assert [(v.rule, v.line, v.col) for v in violations] == [

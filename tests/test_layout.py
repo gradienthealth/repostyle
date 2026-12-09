@@ -81,10 +81,10 @@ class TestCheckModuleElementOrder:
         # above and does not flag it.
         source = (
             "import dataclasses\n\n\n"
-            "@dataclasses.dataclass\n"
-            "class _Part:\n    x: int\n\n\n"
-            "@dataclasses.dataclass\n"
-            "class Whole:\n    part: _Part\n"
+            + "@dataclasses.dataclass\n"
+            + "class _Part:\n    x: int\n\n\n"
+            + "@dataclasses.dataclass\n"
+            + "class Whole:\n    part: _Part\n"
         )
         target = _target(tmp_path, source)
         assert list(check_module_element_order(target, source)) == []
@@ -102,11 +102,11 @@ class TestCheckModuleElementOrder:
         "source",
         [
             "class _Result:\n    pass\n\n\n"
-            "def build() -> _Result:\n    return _Result()\n",
+            + "def build() -> _Result:\n    return _Result()\n",
             "class _Arg:\n    pass\n\n\ndef consume(value: _Arg) -> None:\n    pass\n",
             "from typing import Protocol\n\n\n"
-            "class _Started(Protocol):\n    def tick(self) -> float: ...\n\n\n"
-            "class Clock(Protocol):\n    def __call__(self) -> _Started: ...\n",
+            + "class _Started(Protocol):\n    def tick(self) -> float: ...\n\n\n"
+            + "class Clock(Protocol):\n    def __call__(self) -> _Started: ...\n",
         ],
         ids=["return_annotation", "param_annotation", "protocol_method_return"],
     )
@@ -125,7 +125,7 @@ class TestCheckModuleElementOrder:
         # above the helper.
         source = (
             "def _helper():\n    return 1\n\n\n"
-            "class K:\n    def run(self):\n        return _helper()\n"
+            + "class K:\n    def run(self):\n        return _helper()\n"
         )
         target = _target(tmp_path, source)
         violations = list(check_module_element_order(target, source))
@@ -151,7 +151,7 @@ class TestCheckModuleElementOrder:
         # dependency edge exists.
         source = (
             "def public():\n    _helper = 1\n    return _helper\n\n\n"
-            "def _helper():\n    return 2\n"
+            + "def _helper():\n    return 2\n"
         )
         target = _target(tmp_path, source)
         assert list(check_module_element_order(target, source)) == []
@@ -166,9 +166,9 @@ class TestCheckModuleElementOrder:
         # independent of the others and alphabetical order does not apply.
         source = (
             "def _a():\n    return _b() + _c()\n\n\n"
-            "def _b():\n    return _d()\n\n\n"
-            "def _c():\n    return _d()\n\n\n"
-            "def _d():\n    return _a()\n"
+            + "def _b():\n    return _d()\n\n\n"
+            + "def _c():\n    return _d()\n\n\n"
+            + "def _d():\n    return _a()\n"
         )
         target = _target(tmp_path, source)
         assert list(check_module_element_order(target, source)) == []
@@ -184,9 +184,9 @@ class TestCheckClassMemberOrder:
         "source",
         [
             "class K:\n    def _helper(self):\n        return 1\n\n"
-            "    def run(self):\n        return 2\n",
+            + "    def run(self):\n        return 2\n",
             "class K:\n    def zebra(self):\n        return 1\n\n"
-            "    def alpha(self):\n        return 2\n",
+            + "    def alpha(self):\n        return 2\n",
         ],
         ids=["private_before_public", "public_methods_unsorted"],
     )
@@ -210,8 +210,8 @@ class TestCheckClassMemberOrder:
         # out-of-order test methods do not flag.
         source = (
             "class TestThing:\n"
-            "    def test_zebra(self):\n        assert True\n\n"
-            "    def test_alpha(self):\n        assert True\n"
+            + "    def test_zebra(self):\n        assert True\n\n"
+            + "    def test_alpha(self):\n        assert True\n"
         )
         target = _target(tmp_path, source)
         assert list(check_class_member_order(target, source)) == []
@@ -219,10 +219,10 @@ class TestCheckClassMemberOrder:
     def test_ConventionalLayout_NoViolation(self, tmp_path: Path) -> None:
         source = (
             "class K:\n"
-            "    def __init__(self):\n        self.x = 1\n\n"
-            "    def alpha(self):\n        return 1\n\n"
-            "    def zebra(self):\n        return 2\n\n"
-            "    def _helper(self):\n        return 3\n"
+            + "    def __init__(self):\n        self.x = 1\n\n"
+            + "    def alpha(self):\n        return 1\n\n"
+            + "    def zebra(self):\n        return 2\n\n"
+            + "    def _helper(self):\n        return 3\n"
         )
         target = _target(tmp_path, source)
         assert list(check_class_member_order(target, source)) == []
@@ -237,7 +237,7 @@ class TestCheckClassMemberOrder:
     def test_EnumWithComputedValues_NoViolation(self, tmp_path: Path) -> None:
         source = (
             "from enum import Enum, auto\n\n\n"
-            "class E(Enum):\n    B = auto()\n    A = auto()\n"
+            + "class E(Enum):\n    B = auto()\n    A = auto()\n"
         )
         target = _target(tmp_path, source)
         assert list(check_class_member_order(target, source)) == []
@@ -245,5 +245,5 @@ class TestCheckClassMemberOrder:
 
 def _target(tmp_path: Path, source: str, name: str = "m.py") -> Path:
     target = tmp_path / name
-    target.write_text(source, encoding="utf-8")
+    _ = target.write_text(source, encoding="utf-8")
     return target

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from repostyle import baseline as baseline_file
-from repostyle._cli_args import _parse_args
+from repostyle._cli_args import parse_args, parse_explain_args
 from repostyle._shared import find_config_file
 from repostyle.baseline import DEFAULT_BASELINE_NAME, Baseline
 from repostyle.changed_lines import changed_lines, resolve_diff_base
@@ -54,10 +54,7 @@ def _run_explain(argv: list[str]) -> int:
     Returns 2 when any named id is unknown, after printing the cards for the
     ids that resolve.
     """
-    parser = argparse.ArgumentParser(prog="repostyle explain")
-    parser.add_argument("rules", nargs="*", metavar="RSnnn")
-    parser.add_argument("--all", action="store_true", help="print every rule's card")
-    options = parser.parse_args(argv)
+    parser, options = parse_explain_args(argv)
     if options.all:
         rule_ids = sorted(ALL_RULE_IDS)
     elif options.rules:
@@ -76,19 +73,19 @@ def _run_explain(argv: list[str]) -> int:
 
 _DIFF_DEPRECATED = (
     "repostyle: --diff is deprecated and will be removed in a later release; "
-    "record the backlog with --write-baseline instead"
+    + "record the backlog with --write-baseline instead"
 )
 
 _UNRESOLVED_BASE = (
     "repostyle: --diff cannot resolve {ref}; fetch the default branch "
-    "(actions/checkout with fetch-depth: 0), name a ref with --diff-base, or "
-    "drop --diff to lint whole files"
+    + "(actions/checkout with fetch-depth: 0), name a ref with --diff-base, or "
+    + "drop --diff to lint whole files"
 )
 
 
 _OPTED_OUT = (
     "repostyle: `[tool.repostyle] baseline = false` opts this repo out of a "
-    "baseline, so none was written; fix the findings instead"
+    + "baseline, so none was written; fix the findings instead"
 )
 
 
@@ -135,7 +132,7 @@ def _run_lint(argv: list[str]) -> int:
     argument still finds the `pyproject.toml` and package root it pointed at
     instead of one belonging to an arbitrary file inside it.
     """
-    options = _parse_args(argv)
+    options = parse_args(argv)
     scope = _resolve_scope(options)
     if scope is None:
         return 2
@@ -178,8 +175,8 @@ def _print_run_summary(
     if tolerated:
         print(
             f"repostyle: {tolerated} warning(s) reported without failing the "
-            "run; set `[tool.repostyle] warnings-as-errors = true` to gate on "
-            "all warnings, or add trusted rules to `error`",
+            + "run; set `[tool.repostyle] warnings-as-errors = true` to gate on "
+            + "all warnings, or add trusted rules to `error`",
             file=sys.stderr,
         )
     if options.no_explain_hint:
@@ -257,7 +254,7 @@ def _load_baseline(options: argparse.Namespace, roots: list[Path]) -> Baseline |
     if loaded is None:
         print(
             f"repostyle: ignoring unreadable baseline {path}; regenerate it "
-            "with --write-baseline",
+            + "with --write-baseline",
             file=sys.stderr,
         )
     return loaded
@@ -286,7 +283,7 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
         return None
     if options.warnings_as_errors is not None:
         promoted = (
-            frozenset(ALL_RULE_IDS) if options.warnings_as_errors else frozenset()
+            frozenset(ALL_RULE_IDS) if options.warnings_as_errors else frozenset[str]()
         )
     return _Scope(
         roots=roots, paths=expand_paths(roots), enabled=enabled, promoted=promoted
@@ -308,7 +305,7 @@ def _write_baseline(
     if path is None:
         print(
             "repostyle: no repostyle.toml or pyproject.toml found, so there is "
-            "nowhere to anchor a baseline; run from inside the repo",
+            + "nowhere to anchor a baseline; run from inside the repo",
             file=sys.stderr,
         )
         return 2
@@ -333,7 +330,7 @@ def _write_baseline(
     )
     print(
         f"repostyle: wrote {path} grandfathering {total} finding(s) across "
-        f"{len(written.counts)} file(s)",
+        + f"{len(written.counts)} file(s)",
         file=sys.stderr,
     )
     return 0

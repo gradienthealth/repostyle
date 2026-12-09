@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
 from typing import Final
@@ -34,14 +35,15 @@ TOML: Final = Language(
 )
 
 
-def _yaml_block_spans(source: str) -> tuple[tuple[int, int], ...]:
-    """Returns each folded scalar's inclusive span, from introducer to end.
+def _yaml_block_spans(source: str) -> Iterator[tuple[int, int]]:
+    """Yields each folded scalar's inclusive span, from introducer to end.
 
     A span runs from the `>` introducer line through the scalar's last content
     line, so a suppression directive written above or trailing the introducer
     reaches the prose inside.
     """
-    return tuple((introducer + 1, stop) for introducer, stop in folded_scalars(source))
+    for introducer, stop in folded_scalars(source):
+        yield (introducer + 1, stop)
 
 
 YAML: Final = Language(

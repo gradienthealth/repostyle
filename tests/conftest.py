@@ -13,7 +13,9 @@ def git_repo(tmp_path: Path) -> Path:
         ["config", "user.email", "test@example.com"],
         ["config", "user.name", "Test"],
     ):
-        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+        _ = subprocess.run(
+            ["git", *args], cwd=tmp_path, check=True, capture_output=True
+        )
     return tmp_path
 
 
@@ -22,7 +24,9 @@ def git(git_repo: Path) -> Callable[..., None]:
     """Returns a callable running a git subcommand inside `git_repo`."""
 
     def run(*args: str) -> None:
-        subprocess.run(["git", *args], cwd=git_repo, check=True, capture_output=True)
+        _ = subprocess.run(
+            ["git", *args], cwd=git_repo, check=True, capture_output=True
+        )
 
     return run
 
@@ -36,14 +40,16 @@ def write_package(tmp_path: Path) -> Callable[[_ModuleMap], list[_ModuleFile]]:
     """Returns a writer creating a minimal `src/pkg` package."""
 
     def write(modules: _ModuleMap) -> list[_ModuleFile]:
-        (tmp_path / "pyproject.toml").write_text("[tool.repostyle]\n", encoding="utf-8")
+        _ = (tmp_path / "pyproject.toml").write_text(
+            "[tool.repostyle]\n", encoding="utf-8"
+        )
         package = tmp_path / "src" / "pkg"
         package.mkdir(parents=True, exist_ok=True)
-        (package / "__init__.py").write_text("", encoding="utf-8")
+        _ = (package / "__init__.py").write_text("", encoding="utf-8")
         files: list[tuple[Path, str]] = []
         for name, source in modules.items():
             path = package / name
-            path.write_text(source, encoding="utf-8")
+            _ = path.write_text(source, encoding="utf-8")
             files.append((path, source))
         return files
 

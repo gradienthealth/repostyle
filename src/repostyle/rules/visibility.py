@@ -24,7 +24,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from repostyle._shared import _is_test_file
+from repostyle._shared import is_test_file
 from repostyle.rules._violation import (
     RS_SHOULD_BE_PRIVATE,
     RS_TEST_ONLY_NAME,
@@ -80,8 +80,8 @@ def check_should_be_private(
                     col,
                     RS_SHOULD_BE_PRIVATE,
                     f"'{name}' is public but used only within its own module; "
-                    f"prefix it with '_' to mark it internal, or re-export it "
-                    f"from a public module if it is part of the package's API",
+                    + "prefix it with '_' to mark it internal, or re-export it "
+                    + "from a public module if it is part of the package's API",
                 ),
             )
 
@@ -111,13 +111,13 @@ def check_test_only_name(
         return
     imported = _production_imports(package.modules)
     for module in package.modules:
-        if _is_test_file(module.path) or not is_imported(module.path, imported):
+        if is_test_file(module.path) or not is_imported(module.path, imported):
             continue
         for name, line, col, decorators in package.candidates(module):
             if decorators or name in module.name_loads:
                 continue
             paths = package.referencing.get(name, frozenset()) - {module.path}
-            if not paths or not all(_is_test_file(path) for path in paths):
+            if not paths or not all(is_test_file(path) for path in paths):
                 continue
             yield (
                 module.path,
@@ -126,7 +126,7 @@ def check_test_only_name(
                     col,
                     RS_TEST_ONLY_NAME,
                     f"'{name}' is referenced only by tests; delete it with the "
-                    f"tests that call it, or move it into test support",
+                    + "tests that call it, or move it into test support",
                 ),
             )
 
@@ -135,7 +135,7 @@ def _production_imports(modules: Sequence[ModuleFacts]) -> set[tuple[str, ...]]:
     """Collects the modules that some non-test module imports."""
     imported: set[tuple[str, ...]] = set()
     for module in modules:
-        if not _is_test_file(module.path):
+        if not is_test_file(module.path):
             imported |= module.imported_modules | module.star_imports
     return imported
 
@@ -145,7 +145,9 @@ def _signature_closure(public: set[str], module: ModuleFacts) -> set[str]:
     reached = set(public)
     pending = list(public)
     while pending:
-        for name in module.signature.refs.get(pending.pop(), set()) - reached:
+        for name in (
+            module.signature.refs.get(pending.pop(), frozenset[str]()) - reached
+        ):
             reached.add(name)
             pending.append(name)
     return reached

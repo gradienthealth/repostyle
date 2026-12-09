@@ -22,7 +22,10 @@ class ForwardingAnalysis:
 
     index: PackageIndex
     """The package's class index, which resolves each constructor call."""
-    _forwarded: dict[str, _Forwarded] = field(default_factory=dict)
+    _forwarded: dict[str, _Forwarded] = field(init=False)
+
+    def __post_init__(self) -> None:
+        self._forwarded = {}
 
     def chain_depth(self, name: str, param: str, seen: frozenset[str]) -> int:
         """Counts the constructors a forwarded parameter passes through.

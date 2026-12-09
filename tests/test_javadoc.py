@@ -189,7 +189,7 @@ class TestJavadocBoundaries:
 class TestJavadocFixes:
     def test_FixPath_RepairsJavadocProseInPlace(self, tmp_path: Path) -> None:
         java = tmp_path / "Widget.java"
-        java.write_text(
+        _ = java.write_text(
             _javadoc("Reads the url from GCS.  Never empty."), encoding="utf-8"
         )
         enabled = {RS_ACRONYM_CASING_IN_PROSE, RS_DISFAVORED_GCP_TERM}

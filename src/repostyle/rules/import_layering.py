@@ -14,11 +14,13 @@ from functools import lru_cache
 from pathlib import Path
 
 from repostyle._shared import (
-    _parse_python,
-    _posix,
-    _repostyle_table,
-    _walk_tree,
     find_config_file,
+    is_str_mapping,
+    is_str_sequence,
+    parse_python,
+    relative_to_pyproject,
+    repostyle_table,
+    walk_tree,
 )
 from repostyle.rules._violation import RS_BANNED_IMPORT_BY_PATH, Violation
 
@@ -33,20 +35,21 @@ def check_banned_import_by_path(path: Path, source: str) -> Iterator[Violation]:
     pyproject = find_config_file(path)
     if pyproject is None:
         return
-    try:
-        relative = _posix(path.resolve().relative_to(pyproject.parent))
-    except ValueError:
-        relative = _posix(path)
-    banned: set[str] = set()
-    for glob, sources in _banned_imports(pyproject):
-        if fnmatch(relative, glob):
-            banned |= sources
+    relative = relative_to_pyproject(path, pyproject)
+    banned = {
+        source_name
+        for glob, sources in _banned_imports(pyproject)
+        if fnmatch(relative, glob)
+        for source_name in sources
+    }
     if not banned:
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
+        if not isinstance(node, ast.Import | ast.ImportFrom):
+            continue
         for name in _imported_sources(node, banned):
             if _is_banned(name, banned):
                 yield Violation(
@@ -54,7 +57,7 @@ def check_banned_import_by_path(path: Path, source: str) -> Iterator[Violation]:
                     node.col_offset + 1,
                     RS_BANNED_IMPORT_BY_PATH,
                     f"import of '{name}' is banned for this path; it crosses a "
-                    f"layering boundary the repo's config forbids",
+                    + "layering boundary the repo's config forbids",
                 )
 
 
@@ -65,8 +68,14 @@ _BannedImportRule = tuple[str, frozenset[str]]
 @lru_cache(maxsize=128)
 def _banned_imports(pyproject: Path) -> tuple[_BannedImportRule, ...]:
     """Reads the `banned-imports` glob-to-sources table from `pyproject`."""
-    table = _repostyle_table(pyproject).get("banned-imports", {})
-    return tuple((glob, frozenset(sources)) for glob, sources in table.items())
+    table = repostyle_table(pyproject).get("banned-imports")
+    if not is_str_mapping(table):
+        return ()
+    return tuple(
+        (glob, frozenset(sources))
+        for glob, sources in table.items()
+        if is_str_sequence(sources)
+    )
 
 
 def _imported_sources(node: ast.AST, banned: Set[str]) -> Iterator[str]:

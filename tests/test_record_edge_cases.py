@@ -21,24 +21,24 @@ class TestRecordConservativeGuards:
             if index == 0:
                 modules["c0.py"] = (
                     "from dataclasses import dataclass\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class C0:\n"
-                    "    f0: int\n"
-                    "    f1: int\n"
+                    + "@dataclass(frozen=True)\n"
+                    + "class C0:\n"
+                    + "    f0: int\n"
+                    + "    f1: int\n"
                 )
             else:
                 prev = index - 1
                 modules[f"c{index}.py"] = (
                     "from dataclasses import dataclass\n"
-                    f"from pkg.c{prev} import C{prev}\n\n"
-                    "@dataclass(frozen=True)\n"
-                    f"class C{index}(C{prev}):\n"
-                    f"    g{index}: int\n"
+                    + f"from pkg.c{prev} import C{prev}\n\n"
+                    + "@dataclass(frozen=True)\n"
+                    + f"class C{index}(C{prev}):\n"
+                    + f"    g{index}: int\n"
                 )
         modules["use.py"] = (
             f"from pkg.c{depth - 1} import C{depth - 1}\n\n"
-            f"def read(item: C{depth - 1}):\n"
-            "    return (item.f0, item.f1)\n"
+            + f"def read(item: C{depth - 1}):\n"
+            + "    return (item.f0, item.f1)\n"
         )
         files = write_package(modules)
 
@@ -51,16 +51,16 @@ class TestRecordConservativeGuards:
             {
                 "models.py": (
                     "from dataclasses import dataclass\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class Record:\n"
-                    "    first: str\n"
-                    "    second: str\n"
+                    + "@dataclass(frozen=True)\n"
+                    + "class Record:\n"
+                    + "    first: str\n"
+                    + "    second: str\n"
                 ),
                 "other.py": "from types import SimpleNamespace as Record\n",
                 "use.py": (
                     "from pkg.other import Record\n\n"
-                    "def unpack(item: Record):\n"
-                    "    return (item.first, item.second)\n"
+                    + "def unpack(item: Record):\n"
+                    + "    return (item.first, item.second)\n"
                 ),
             }
         )
@@ -74,16 +74,16 @@ class TestRecordConservativeGuards:
                 {
                     "models.py": (
                         "from dataclasses import dataclass\n\n"
-                        "@dataclass(frozen=True)\n"
-                        "class Record:\n"
-                        "    first: str\n"
-                        "    second: str\n\n"
-                        "from types import SimpleNamespace as Record\n"
+                        + "@dataclass(frozen=True)\n"
+                        + "class Record:\n"
+                        + "    first: str\n"
+                        + "    second: str\n\n"
+                        + "from types import SimpleNamespace as Record\n"
                     ),
                     "use.py": (
                         "from pkg.models import Record\n\n"
-                        "def unpack(item: Record):\n"
-                        "    return (item.first, item.second)\n"
+                        + "def unpack(item: Record):\n"
+                        + "    return (item.first, item.second)\n"
                     ),
                 },
                 id="defining-module-binds-name-twice",
@@ -93,16 +93,16 @@ class TestRecordConservativeGuards:
                     "helpers.py": "VALUE = 1\n",
                     "models.py": (
                         "from dataclasses import dataclass\n"
-                        "from pkg.helpers import *\n\n"
-                        "@dataclass(frozen=True)\n"
-                        "class Record:\n"
-                        "    first: str\n"
-                        "    second: str\n"
+                        + "from pkg.helpers import *\n\n"
+                        + "@dataclass(frozen=True)\n"
+                        + "class Record:\n"
+                        + "    first: str\n"
+                        + "    second: str\n"
                     ),
                     "use.py": (
                         "from pkg.models import Record\n\n"
-                        "def unpack(item: Record):\n"
-                        "    return (item.first, item.second)\n"
+                        + "def unpack(item: Record):\n"
+                        + "    return (item.first, item.second)\n"
                     ),
                 },
                 id="defining-module-has-star-import",
@@ -112,16 +112,16 @@ class TestRecordConservativeGuards:
                     "helpers.py": "VALUE = 1\n",
                     "models.py": (
                         "from dataclasses import dataclass\n\n"
-                        "@dataclass(frozen=True)\n"
-                        "class Record:\n"
-                        "    first: str\n"
-                        "    second: str\n"
+                        + "@dataclass(frozen=True)\n"
+                        + "class Record:\n"
+                        + "    first: str\n"
+                        + "    second: str\n"
                     ),
                     "use.py": (
                         "from pkg.helpers import *\n"
-                        "from pkg.models import Record\n\n"
-                        "def unpack(item: Record):\n"
-                        "    return (item.first, item.second)\n"
+                        + "from pkg.models import Record\n\n"
+                        + "def unpack(item: Record):\n"
+                        + "    return (item.first, item.second)\n"
                     ),
                 },
                 id="checked-module-has-star-import",
@@ -140,94 +140,94 @@ class TestRecordConservativeGuards:
         [
             pytest.param(
                 "from dataclasses import dataclass\n\n"
-                "@dataclass(frozen=True)\n"
-                "class ConditionalField:\n"
-                "    first: str\n"
-                "    second: str\n"
-                "    if True:\n"
-                "        extra: int\n\n"
-                "def unpack(item: ConditionalField):\n"
-                "    return (item.first, item.second)\n",
+                + "@dataclass(frozen=True)\n"
+                + "class ConditionalField:\n"
+                + "    first: str\n"
+                + "    second: str\n"
+                + "    if True:\n"
+                + "        extra: int\n\n"
+                + "def unpack(item: ConditionalField):\n"
+                + "    return (item.first, item.second)\n",
                 id="nested-annassign-inside-if",
             ),
             pytest.param(
                 "from dataclasses import dataclass\n\n"
-                "@dataclass(frozen=True)\n"
-                "class NonSimpleTarget:\n"
-                "    (first): str\n"
-                "    second: str\n\n"
-                "def unpack(item: NonSimpleTarget):\n"
-                "    return (item.first, item.second)\n",
+                + "@dataclass(frozen=True)\n"
+                + "class NonSimpleTarget:\n"
+                + "    (first): str\n"
+                + "    second: str\n\n"
+                + "def unpack(item: NonSimpleTarget):\n"
+                + "    return (item.first, item.second)\n",
                 id="non-simple-annassign",
             ),
             pytest.param(
                 "from dataclasses import dataclass\n"
-                "from typing import ClassVar\n\n"
-                "CV = ClassVar\n\n"
-                "@dataclass(frozen=True)\n"
-                "class AliasMarker:\n"
-                "    tag: CV[int] = 1\n"
-                "    first: str = ''\n"
-                "    second: str = ''\n\n"
-                "def unpack(item: AliasMarker):\n"
-                "    return (item.tag, item.first, item.second)\n",
+                + "from typing import ClassVar\n\n"
+                + "CV = ClassVar\n\n"
+                + "@dataclass(frozen=True)\n"
+                + "class AliasMarker:\n"
+                + "    tag: CV[int] = 1\n"
+                + "    first: str = ''\n"
+                + "    second: str = ''\n\n"
+                + "def unpack(item: AliasMarker):\n"
+                + "    return (item.tag, item.first, item.second)\n",
                 id="field-annotation-head-bound-by-assignment",
             ),
             pytest.param(
                 "from dataclasses import dataclass\n"
-                "from typing import ClassVar\n\n"
-                "type Alias = ClassVar[int]\n\n"
-                "@dataclass(frozen=True)\n"
-                "class AliasMarker:\n"
-                "    tag: Alias = 1\n"
-                "    first: str = ''\n"
-                "    second: str = ''\n\n"
-                "def unpack(item: AliasMarker):\n"
-                "    return (item.tag, item.first, item.second)\n",
+                + "from typing import ClassVar\n\n"
+                + "type Alias = ClassVar[int]\n\n"
+                + "@dataclass(frozen=True)\n"
+                + "class AliasMarker:\n"
+                + "    tag: Alias = 1\n"
+                + "    first: str = ''\n"
+                + "    second: str = ''\n\n"
+                + "def unpack(item: AliasMarker):\n"
+                + "    return (item.tag, item.first, item.second)\n",
                 id="field-annotation-head-bound-by-type-alias",
             ),
             pytest.param(
                 "def dataclass(cls):\n    return cls\n\n"
-                "@dataclass\n"
-                "class FakeRecord:\n"
-                "    first: str\n"
-                "    second: str\n\n"
-                "def unpack(item: FakeRecord):\n"
-                "    return (item.first, item.second)\n",
+                + "@dataclass\n"
+                + "class FakeRecord:\n"
+                + "    first: str\n"
+                + "    second: str\n\n"
+                + "def unpack(item: FakeRecord):\n"
+                + "    return (item.first, item.second)\n",
                 id="non-stdlib-dataclass-decorator",
             ),
             pytest.param(
                 "from dataclasses import dataclass\n\n"
-                "def extra(cls):\n    return cls\n\n"
-                "@extra\n"
-                "@dataclass(frozen=True)\n"
-                "class MultiDecorated:\n"
-                "    first: str\n"
-                "    second: str\n\n"
-                "def unpack(item: MultiDecorated):\n"
-                "    return (item.first, item.second)\n",
+                + "def extra(cls):\n    return cls\n\n"
+                + "@extra\n"
+                + "@dataclass(frozen=True)\n"
+                + "class MultiDecorated:\n"
+                + "    first: str\n"
+                + "    second: str\n\n"
+                + "def unpack(item: MultiDecorated):\n"
+                + "    return (item.first, item.second)\n",
                 id="extra-decorator-on-dataclass",
             ),
             pytest.param(
                 "from dataclasses import dataclass\n\n"
-                "class Meta(type):\n    pass\n\n"
-                "@dataclass(frozen=True)\n"
-                "class WithMeta(metaclass=Meta):\n"
-                "    first: str\n"
-                "    second: str\n\n"
-                "def unpack(item: WithMeta):\n"
-                "    return (item.first, item.second)\n",
+                + "class Meta(type):\n    pass\n\n"
+                + "@dataclass(frozen=True)\n"
+                + "class WithMeta(metaclass=Meta):\n"
+                + "    first: str\n"
+                + "    second: str\n\n"
+                + "def unpack(item: WithMeta):\n"
+                + "    return (item.first, item.second)\n",
                 id="metaclass-keyword-on-dataclass",
             ),
             pytest.param(
                 "from dataclasses import dataclass\n\n"
-                "class Generic:\n    pass\n\n"
-                "@dataclass(frozen=True)\n"
-                "class CustomGeneric(Generic):\n"
-                "    first: str\n"
-                "    second: str\n\n"
-                "def unpack(item: CustomGeneric):\n"
-                "    return (item.first, item.second)\n",
+                + "class Generic:\n    pass\n\n"
+                + "@dataclass(frozen=True)\n"
+                + "class CustomGeneric(Generic):\n"
+                + "    first: str\n"
+                + "    second: str\n\n"
+                + "def unpack(item: CustomGeneric):\n"
+                + "    return (item.first, item.second)\n",
                 id="non-typing-generic-base",
             ),
         ],
@@ -246,14 +246,14 @@ class TestRecordConservativeGuards:
             {
                 "models.py": (
                     "from dataclasses import dataclass\n"
-                    "from typing import Generic, TypeVar\n\n"
-                    "T = TypeVar('T')\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class Box(Generic[T]):\n"
-                    "    left: str\n"
-                    "    right: str\n\n"
-                    "def unpack(box: Box[int]):\n"
-                    "    return (box.left, box.right)\n"
+                    + "from typing import Generic, TypeVar\n\n"
+                    + "T = TypeVar('T')\n\n"
+                    + "@dataclass(frozen=True)\n"
+                    + "class Box(Generic[T]):\n"
+                    + "    left: str\n"
+                    + "    right: str\n\n"
+                    + "def unpack(box: Box[int]):\n"
+                    + "    return (box.left, box.right)\n"
                 ),
             }
         )
@@ -273,12 +273,12 @@ class TestRecordConservativeGuards:
             ),
             pytest.param(
                 "class Holder[Record]:\n    pass\n\n"
-                "def unpack(item: Record):\n    return (item.first, item.second)\n",
+                + "def unpack(item: Record):\n    return (item.first, item.second)\n",
                 id="class-type-param-binds-record-name",
             ),
             pytest.param(
                 "type Alias[Record] = list[Record]\n\n"
-                "def unpack(item: Record):\n    return (item.first, item.second)\n",
+                + "def unpack(item: Record):\n    return (item.first, item.second)\n",
                 id="type-alias-param-binds-record-name",
             ),
         ],
@@ -290,11 +290,11 @@ class TestRecordConservativeGuards:
             {
                 "models.py": (
                     "from dataclasses import dataclass\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class Record:\n"
-                    "    first: str\n"
-                    "    second: str\n\n"
-                    f"{pep695_def}"
+                    + "@dataclass(frozen=True)\n"
+                    + "class Record:\n"
+                    + "    first: str\n"
+                    + "    second: str\n\n"
+                    + f"{pep695_def}"
                 ),
             }
         )
@@ -306,21 +306,21 @@ class TestRecordConservativeGuards:
         [
             pytest.param(
                 "    if isinstance(item, SubRecord):\n"
-                "        return (item.first, item.second)\n"
-                "    return None\n",
+                + "        return (item.first, item.second)\n"
+                + "    return None\n",
                 id="isinstance-narrows-receiver",
             ),
             pytest.param(
                 "    if type(item) is SubRecord:\n"
-                "        return (item.first, item.second)\n"
-                "    return None\n",
+                + "        return (item.first, item.second)\n"
+                + "    return None\n",
                 id="type-call-narrows-receiver",
             ),
             pytest.param(
                 "    match item:\n"
-                "        case SubRecord():\n"
-                "            return (item.first, item.second)\n"
-                "    return None\n",
+                + "        case SubRecord():\n"
+                + "            return (item.first, item.second)\n"
+                + "    return None\n",
                 id="match-subject-narrows-receiver",
             ),
         ],
@@ -332,15 +332,15 @@ class TestRecordConservativeGuards:
             {
                 "models.py": (
                     "from dataclasses import dataclass\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class Record:\n"
-                    "    first: str\n"
-                    "    second: str\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class SubRecord(Record):\n"
-                    "    third: str\n\n"
-                    "def unpack(item: Record):\n"
-                    f"{body}"
+                    + "@dataclass(frozen=True)\n"
+                    + "class Record:\n"
+                    + "    first: str\n"
+                    + "    second: str\n\n"
+                    + "@dataclass(frozen=True)\n"
+                    + "class SubRecord(Record):\n"
+                    + "    third: str\n\n"
+                    + "def unpack(item: Record):\n"
+                    + f"{body}"
                 ),
             }
         )
@@ -352,22 +352,22 @@ class TestRecordConservativeGuards:
         [
             pytest.param(
                 "    assert isinstance(item.first, str)\n"
-                "    return (item.first, item.second)\n",
+                + "    return (item.first, item.second)\n",
                 10,
                 id="isinstance-on-attribute-does-not-silence",
             ),
             pytest.param(
                 "    if type(item.first) is str:\n"
-                "        return (item.first, item.second)\n"
-                "    return None\n",
+                + "        return (item.first, item.second)\n"
+                + "    return None\n",
                 10,
                 id="type-on-attribute-does-not-silence",
             ),
             pytest.param(
                 "    match item.first:\n"
-                "        case 'a':\n"
-                "            return (item.first, item.second)\n"
-                "    return None\n",
+                + "        case 'a':\n"
+                + "            return (item.first, item.second)\n"
+                + "    return None\n",
                 11,
                 id="match-on-attribute-does-not-silence",
             ),
@@ -380,12 +380,12 @@ class TestRecordConservativeGuards:
             {
                 "models.py": (
                     "from dataclasses import dataclass\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class Record:\n"
-                    "    first: str\n"
-                    "    second: str\n\n"
-                    "def unpack(item: Record):\n"
-                    f"{body}"
+                    + "@dataclass(frozen=True)\n"
+                    + "class Record:\n"
+                    + "    first: str\n"
+                    + "    second: str\n\n"
+                    + "def unpack(item: Record):\n"
+                    + f"{body}"
                 ),
             }
         )
@@ -442,12 +442,12 @@ class TestRecordConservativeGuards:
             {
                 "models.py": (
                     "from dataclasses import dataclass\n\n"
-                    "@dataclass(frozen=True)\n"
-                    "class Record:\n"
-                    "    first: str\n"
-                    "    second: str\n\n"
-                    "def use(item: Record, other):\n"
-                    f"{body}"
+                    + "@dataclass(frozen=True)\n"
+                    + "class Record:\n"
+                    + "    first: str\n"
+                    + "    second: str\n\n"
+                    + "def use(item: Record, other):\n"
+                    + f"{body}"
                 ),
             }
         )

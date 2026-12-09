@@ -77,7 +77,7 @@ def function_scope(function: FunctionNode) -> ScopeBindings:
     body = body_bindings(function)
     non_local = body.declared_global | body.declared_nonlocal
     names = ((params.all_names | body.rebound) - non_local) - RECEIVER_NAMES
-    kwarg = (
+    kwarg: frozenset[str] = (
         frozenset({function.args.kwarg.arg})
         if function.args.kwarg is not None
         else frozenset()

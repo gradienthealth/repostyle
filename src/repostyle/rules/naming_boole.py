@@ -7,9 +7,9 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._shared import (
-    _has_decorator,
-    _parse_python,
-    _walk_tree,
+    has_decorator,
+    parse_python,
+    walk_tree,
 )
 from repostyle.rules._violation import (
     RS_BOOLEAN_PREFIX_REQUIRED,
@@ -76,10 +76,10 @@ def check_no_negated_boolean(path: Path, source: str) -> Iterator[Violation]:
     CapWords word, so `is_notable` and `is_north` (where `not` or `no` is
     merely a leading substring) are left alone.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         for name, lineno, col_offset in _negated_boolean_named_targets(node):
             yield from _negated_boolean_violations(name, lineno, col_offset)
 
@@ -96,10 +96,10 @@ def check_boolean_prefix_required(path: Path, source: str) -> Iterator[Violation
     `suppresses`) is the idiomatic name for one. Advisory: it marks names to
     reconsider rather than failing the run.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         for name, lineno, col_offset in _boolean_prefix_named_targets(node):
             yield from _boolean_prefix_violations(name, lineno, col_offset)
 
@@ -121,10 +121,10 @@ def check_predicate_function_naming(path: Path, source: str) -> Iterator[Violati
     unannotated or union-returning function is left alone.
     Advisory: it marks a name to reconsider rather than failing the run.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             yield from _predicate_naming_violation(node)
 
@@ -156,7 +156,7 @@ def _boolean_prefix_violations(
             col_offset + 1,
             RS_BOOLEAN_PREFIX_REQUIRED,
             f"boolean '{name}' should read as a yes/no question; prefix it "
-            f"with is, has, can, or should",
+            + "with is, has, can, or should",
         )
 
 
@@ -200,7 +200,7 @@ def _negated_boolean_violations(
             col_offset + 1,
             RS_NO_NEGATED_BOOLEAN,
             f"boolean '{name}' embeds '{negation}'; name the positive "
-            f"and negate at the call site",
+            + "and negate at the call site",
         )
 
 
@@ -213,7 +213,7 @@ def _predicate_naming_violation(
     if (
         _is_dunder(node.name)
         or _is_property_setter(node)
-        or _has_decorator(node, _PREDICATE_ESCAPE_DECORATORS)
+        or has_decorator(node, _PREDICATE_ESCAPE_DECORATORS)
     ):
         return
     word = node.name.lstrip("_")
@@ -226,7 +226,7 @@ def _predicate_naming_violation(
         node.col_offset + 1,
         RS_PREDICATE_FUNCTION_NAMING,
         f"boolean function '{node.name}' reads as a state, not a yes/no "
-        f"question; prefix it with is, has, can, or should (e.g. 'is_{word}')",
+        + f"question; prefix it with is, has, can, or should (e.g. 'is_{word}')",
     )
 
 

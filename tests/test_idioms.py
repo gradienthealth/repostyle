@@ -94,10 +94,10 @@ class TestCheckDeletedParameter:
             ),
             pytest.param(
                 "def outer(a):\n"
-                "    del a\n"
-                "    def inner(b):\n"
-                "        del b\n"
-                "    return inner\n",
+                + "    del a\n"
+                + "    def inner(b):\n"
+                + "        del b\n"
+                + "    return inner\n",
                 [(2, 9, "a"), (4, 13, "b")],
                 id="outer-and-nested",
             ),
@@ -162,9 +162,9 @@ class TestCheckDeletedParameter:
             ),
             pytest.param(
                 "class C:\n"
-                "    def m(self, key):\n"
-                "        del self.cache[key]\n"
-                "        del key\n",
+                + "    def m(self, key):\n"
+                + "        del self.cache[key]\n"
+                + "        del key\n",
                 id="after-subscript-delete",
             ),
             pytest.param(
@@ -228,14 +228,14 @@ class TestCheckRangeLenReindex:
             ),
             pytest.param(
                 "async def f():\n"
-                "    async for i in range(len(rows)):\n"
-                "        process(rows[i])\n",
+                + "    async for i in range(len(rows)):\n"
+                + "        process(rows[i])\n",
                 id="async-for",
             ),
             pytest.param(
                 "for j in range(len(items)):\n"
-                "    for i in range(len(rows)):\n"
-                "        process(rows[i])\n",
+                + "    for i in range(len(rows)):\n"
+                + "        process(rows[i])\n",
                 id="nested-inner",
             ),
         ],

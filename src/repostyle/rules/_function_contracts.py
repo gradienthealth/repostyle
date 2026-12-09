@@ -7,7 +7,7 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import _has_decorator, _is_test_file, _parse_python, _walk_tree
+from repostyle._shared import has_decorator, is_test_file, parse_python, walk_tree
 from repostyle.rules._docstring_entries import (
     internal_entries,
     internal_group_by_section,
@@ -118,17 +118,17 @@ def internal_public_functions(
     function is neither underscore- nor `test_`-prefixed nor an `@overload`
     stub -- the shared subject both documentation-value rules inspect.
     """
-    if _is_test_file(path):
+    if is_test_file(path):
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         if node.name.startswith(("_", "test_")):
             continue
-        if _has_decorator(node, {"overload"}):
+        if has_decorator(node, {"overload"}):
             continue
         yield node
 

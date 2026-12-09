@@ -6,7 +6,7 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import _parse_python, _walk_tree
+from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._doc_value_analysis import (
     internal_describes_field_as_subject,
 )
@@ -44,10 +44,10 @@ def check_field_described_in_class_docstring(
     resolve a project's own base classes. An `Attributes:` block is left to
     RS004.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if isinstance(node, ast.ClassDef) and _is_record_class(node):
             yield from _fields_described_in_class_docstring(node)
 

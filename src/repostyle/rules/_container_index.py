@@ -79,7 +79,7 @@ class RepoClassIndex:
     """Module-level first-party import facts keyed by path."""
     stdlib_imports: dict[Path, StdlibImports]
     """Verified module-level stdlib imports keyed by path."""
-    _known_bases: dict[_ClassKey, bool] = field(default_factory=dict)
+    _known_bases: dict[_ClassKey, bool] = field(default_factory=dict[_ClassKey, bool])
 
     def has_only_known_bases(self, start: ClassEntry) -> bool:
         """Reports whether every ancestor of `start` is in-repo or ignored."""

@@ -15,17 +15,19 @@ import re
 from typing import Final
 
 from repostyle.rules._imperative_data import (
-    _ES_CONJUGATION_SUFFIXES,
-    _IRREGULAR_CONJUGATIONS,
-    IMPERATIVE_VERBS,
+    ES_CONJUGATION_SUFFIXES,
+    IRREGULAR_CONJUGATIONS,
+)
+from repostyle.rules._imperative_data import (
+    IMPERATIVE_VERBS as IMPERATIVE_VERBS,
 )
 
 
 def conjugate(verb: str) -> str:
     """Conjugates a bare-infinitive `verb` to third-person singular."""
-    if verb in _IRREGULAR_CONJUGATIONS:
-        return _IRREGULAR_CONJUGATIONS[verb]
-    if verb.endswith(_ES_CONJUGATION_SUFFIXES):
+    if verb in IRREGULAR_CONJUGATIONS:
+        return IRREGULAR_CONJUGATIONS[verb]
+    if verb.endswith(ES_CONJUGATION_SUFFIXES):
         return f"{verb}es"
     if len(verb) > 1 and verb.endswith("y") and verb[-2].lower() not in "aeiou":
         return f"{verb[:-1]}ies"

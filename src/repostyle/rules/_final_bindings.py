@@ -100,9 +100,11 @@ def is_type_alias_annotation(annotation: ast.expr, bindings: TypingBindings) -> 
 class _BindingAccumulator:
     """Mutable accumulator for one module's typing and non-typing bindings."""
 
-    typing_symbols: dict[str, set[_SymbolTarget]] = field(default_factory=dict)
-    typing_modules: dict[str, set[str]] = field(default_factory=dict)
-    non_typing: set[str] = field(default_factory=set)
+    typing_symbols: dict[str, set[_SymbolTarget]] = field(
+        default_factory=dict[str, set[_SymbolTarget]]
+    )
+    typing_modules: dict[str, set[str]] = field(default_factory=dict[str, set[str]])
+    non_typing: set[str] = field(default_factory=set[str])
 
     def freeze(self) -> TypingBindings:
         """Builds an immutable `TypingBindings` snapshot."""

@@ -16,7 +16,8 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import _parse_python, _walk_tree
+from repostyle._ast_helpers import is_type_alias
+from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._record_imports import count_bindings, module_level_statements
 from repostyle.rules._violation import RS_DEEPLY_NESTED_TYPE, Violation
 
@@ -32,11 +33,6 @@ _TYPE_NESTING_LIMIT = 2
 # assignment's value, not its annotation, so the value is inspected when the
 # annotation is this marker rather than a real type.
 _TYPE_ALIAS_MARKER = "TypeAlias"
-
-# `type X = <type>`, the PEP 695 spelling, parses to this node only on Python
-# 3.12+; it is absent from the 3.11 `ast` module, so it is resolved by name and
-# skipped where the running interpreter has no such node.
-_TYPE_ALIAS_NODE = getattr(ast, "TypeAlias", None)
 
 _TYPING_MODULES = frozenset({"typing", "typing_extensions"})
 
@@ -55,7 +51,7 @@ def check_deeply_nested_type(path: Path, source: str) -> Iterator[Violation]:
     is to name the buried type as a `TypeAlias`, `NamedTuple`, or dataclass and
     reference the name instead.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
     final_names, typing_modules = _unique_final_imports(tree)
@@ -69,14 +65,14 @@ def check_deeply_nested_type(path: Path, source: str) -> Iterator[Violation]:
                 annotation.col_offset + 1,
                 RS_DEEPLY_NESTED_TYPE,
                 f"type annotation nests subscripts {depth} levels deep; over "
-                f"the limit of {_TYPE_NESTING_LIMIT}, extract a named type (a "
-                "TypeAlias, NamedTuple, or dataclass)",
+                + f"the limit of {_TYPE_NESTING_LIMIT}, extract a named type (a "
+                + "TypeAlias, NamedTuple, or dataclass)",
             )
 
 
 def _annotation_roots(tree: ast.AST) -> Iterator[ast.expr]:
     """Yields the top-level type expression of each annotated position."""
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         yield from _node_annotation_roots(node)
 
 
@@ -91,7 +87,7 @@ def _node_annotation_roots(node: ast.AST) -> Iterator[ast.expr]:
         root = _alias_value_or_annotation(node)
         if root is not None:
             yield root
-    elif _TYPE_ALIAS_NODE is not None and isinstance(node, _TYPE_ALIAS_NODE):
+    elif is_type_alias(node):
         yield node.value
 
 

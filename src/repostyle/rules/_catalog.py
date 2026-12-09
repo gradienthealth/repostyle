@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import tomllib
+from collections.abc import Mapping
 from importlib.resources import files
-from typing import Any, Final
+from typing import Final
 
+from repostyle._config_values import is_object_list, is_str_list, is_str_mapping
 from repostyle.rules._catalog_types import ABBREVIATION_EXPANSIONS, Example, RuleDoc
 
 __all__ = [
@@ -25,7 +27,7 @@ def _load_catalog() -> dict[str, RuleDoc]:
         records = tomllib.load(catalog_file)
     catalog: dict[str, RuleDoc] = {}
     for rule_id, value in records.items():
-        if not isinstance(value, dict):
+        if not is_str_mapping(value):
             message = f"catalog entry {rule_id} must be a table"
             raise TypeError(message)
         catalog[rule_id] = RuleDoc(
@@ -39,23 +41,28 @@ def _load_catalog() -> dict[str, RuleDoc]:
     return catalog
 
 
-def _examples(record: dict[str, Any], rule_id: str) -> tuple[Example, ...]:
+def _examples(record: Mapping[str, object], rule_id: str) -> tuple[Example, ...]:
     """Returns validated examples from one catalog record."""
     value = record.get("examples")
-    if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
+    if not is_object_list(value):
         message = f"catalog entry {rule_id} has invalid `examples`"
         raise TypeError(message)
-    return tuple(
-        Example(
-            bad=_string(item, "bad", rule_id),
-            good=_string(item, "good", rule_id),
-            note=_string(item, "note", rule_id),
+    examples: list[Example] = []
+    for item in value:
+        if not is_str_mapping(item):
+            message = f"catalog entry {rule_id} has invalid `examples`"
+            raise TypeError(message)
+        examples.append(
+            Example(
+                bad=_string(item, "bad", rule_id),
+                good=_string(item, "good", rule_id),
+                note=_string(item, "note", rule_id),
+            )
         )
-        for item in value
-    )
+    return tuple(examples)
 
 
-def _string(record: dict[str, Any], field: str, rule_id: str) -> str:
+def _string(record: Mapping[str, object], field: str, rule_id: str) -> str:
     """Returns a required string from one catalog record."""
     value = record.get(field)
     if not isinstance(value, str):
@@ -64,10 +71,10 @@ def _string(record: dict[str, Any], field: str, rule_id: str) -> str:
     return value
 
 
-def _strings(record: dict[str, Any], field: str, rule_id: str) -> tuple[str, ...]:
+def _strings(record: Mapping[str, object], field: str, rule_id: str) -> tuple[str, ...]:
     """Returns a required string array from one catalog record."""
     value = record.get(field)
-    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+    if not is_str_list(value):
         message = f"catalog entry {rule_id} has invalid `{field}`"
         raise TypeError(message)
     return tuple(value)

@@ -10,11 +10,11 @@ from pathlib import Path
 from typing import Final
 
 from repostyle._shared import (
-    _has_decorator,
-    _is_test_file,
-    _parse_python,
-    _walk_tree,
     find_config_file,
+    has_decorator,
+    is_test_file,
+    parse_python,
+    walk_tree,
 )
 from repostyle.rules._file_assertion_analysis import (
     internal_module_helpers,
@@ -45,9 +45,9 @@ def check_file_literal_restatement(path: Path, source: str) -> Iterator[Violatio
     more files, one comparing a value it derived to another derived value, and
     one asserting a property across every entry it read.
     """
-    if not _is_test_file(path):
+    if not is_test_file(path):
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     scope = _resolved_scope(path, tree)
@@ -136,7 +136,7 @@ def _exercises_code(names: AbstractSet[str], scope: _ResolvedScope) -> bool:
         (
             bound in names
             for tree in scope.trees
-            for node in _walk_tree(tree)
+            for node in walk_tree(tree)
             for root, bound in _import_bindings(node)
             if root not in FILE_PARSER_MODULES
         )
@@ -217,7 +217,7 @@ def _fixture_scopes(tree: ast.AST) -> dict[tuple[str, str], InternalTestFunction
     return {
         (owner, function.name): function
         for owner, function in internal_scoped_functions(tree)
-        if _has_decorator(function, _FIXTURE_DECORATORS)
+        if has_decorator(function, _FIXTURE_DECORATORS)
     }
 
 

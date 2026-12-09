@@ -15,7 +15,7 @@ import builtins
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from repostyle._shared import _parse_python, _walk_tree
+from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import RS_OVER_BROAD_EXCEPT, Violation
 
 _STRUCTURAL_BUILTINS = frozenset(
@@ -78,10 +78,10 @@ def check_over_broad_except(path: Path, source: str) -> Iterator[Violation]:
     An `except*` group is read the same way, since the reasoning about a
     blanketed block holds whether or not the failures arrive grouped.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if isinstance(node, ast.ExceptHandler):
             yield from _over_broad_violation(node)
 

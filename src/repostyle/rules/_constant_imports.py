@@ -264,7 +264,7 @@ def _unconditional_final_imports(
                 }
                 for arm in arms
             ]
-            common = set.intersection(*arm_sets)
+            common = arm_sets[0].intersection(*arm_sets[1:])
             found.extend(
                 (end_line, 1 if name == "Final" else 3, name) for name in sorted(common)
             )

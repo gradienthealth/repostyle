@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import TypeAlias
 
 from repostyle._shared import (
-    _is_test_file,
-    _parse_python,
-    _repostyle_table,
     find_config_file,
+    is_test_file,
+    parse_python,
+    repostyle_table,
 )
 from repostyle.rules._violation import (
     RS_SOURCE_MODULE_SIZE,
@@ -39,9 +39,9 @@ def check_source_module_size(path: Path, source: str) -> Iterator[Violation]:
     docstrings do not count. Test modules use their independent RS062 limit
     instead.
     """
-    if path.suffix != ".py" or _is_test_file(path):
+    if path.suffix != ".py" or is_test_file(path):
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     limit = _max_file_lines(
@@ -55,7 +55,7 @@ def check_source_module_size(path: Path, source: str) -> Iterator[Violation]:
         1,
         RS_SOURCE_MODULE_SIZE,
         f"source module has {len(code_lines)} code lines (limit: {limit}); split "
-        f"distinct responsibilities into cohesive modules",
+        + "distinct responsibilities into cohesive modules",
     )
 
 
@@ -67,9 +67,9 @@ def check_test_module_size(path: Path, source: str) -> Iterator[Violation]:
     code lines. Blank lines, comment-only lines, module, class, and function
     docstrings, and field docstrings do not count.
     """
-    if not _is_test_file(path):
+    if not is_test_file(path):
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     limit = _max_file_lines(
@@ -83,13 +83,13 @@ def check_test_module_size(path: Path, source: str) -> Iterator[Violation]:
         1,
         RS_TEST_MODULE_SIZE,
         f"test module has {len(code_lines)} code lines (limit: {limit}); review "
-        f"responsibility boundaries and split tests into cohesive modules",
+        + "responsibility boundaries and split tests into cohesive modules",
     )
 
 
 def _max_file_lines(path: Path, key: str, default: int) -> int:
     """Returns the positive module line limit configured under `key`."""
-    table = _repostyle_table(find_config_file(path))
+    table = repostyle_table(find_config_file(path))
     configured = table.get(key, default)
     if (
         not isinstance(configured, int)

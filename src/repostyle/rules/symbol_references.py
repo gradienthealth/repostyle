@@ -6,10 +6,11 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._shared import (
-    _join_source_lines,
-    _parse_python,
-    _standalone_comment_blocks,
+    EMPTY_LINES,
     find_config_file,
+    join_source_lines,
+    parse_python,
+    standalone_comment_blocks,
 )
 from repostyle.rules._doc_blocks import internal_doc_blocks
 from repostyle.rules._docstring_edits import (
@@ -57,7 +58,7 @@ def check_unbackticked_sibling_symbol(path: Path, source: str) -> Iterator[Viola
     statement. A name the module binds is left to RS036, which flags it whether
     or not a sibling is backticked, so the two rules never fire on one token.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     symbols = internal_sibling_symbol_evidence(tree)
@@ -100,14 +101,14 @@ def check_unbackticked_sibling_symbol_in_comments(
     RS036's. Only Python is scanned, since the string-literal proof is read
     from the file's own AST.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     symbols = internal_sibling_symbol_evidence(tree)
     if not symbols:
         return
     source_lines = source.splitlines()
-    for block in _standalone_comment_blocks(path, source):
+    for block in standalone_comment_blocks(path, source):
         unit = internal_comment_prose_unit(block)
         if not internal_backticks_a_code_symbol([unit]):
             continue
@@ -145,7 +146,7 @@ def check_acronym_casing_in_docstrings(path: Path, source: str) -> Iterator[Viol
 
 
 def fix_acronym_casing_in_docstrings(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Rewrites each miscased acronym in docstring prose, the RS049 fix.
 
@@ -169,7 +170,7 @@ def fix_acronym_casing_in_docstrings(
                 line[:offset] + canonical + line[offset + len(found) :]
             )
             changed = True
-    return _join_source_lines(source, source_lines) if changed else source
+    return join_source_lines(source, source_lines) if changed else source
 
 
 def _doc_acronym_faults(path: Path, source: str) -> Iterator[tuple[int, int, str, str]]:

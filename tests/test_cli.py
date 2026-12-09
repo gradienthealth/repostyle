@@ -26,14 +26,14 @@ class TestMain:
         git: Callable[..., None],
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        (git_repo / "pyproject.toml").write_text(
+        _ = (git_repo / "pyproject.toml").write_text(
             '[tool.repostyle]\nselect = ["RS001"]\n', encoding="utf-8"
         )
         target = git_repo / "x.py"
-        target.write_text("class FhirClient: ...\n", encoding="utf-8")
+        _ = target.write_text("class FhirClient: ...\n", encoding="utf-8")
         git("add", "x.py", "pyproject.toml")
         git("commit", "-m", "base")
-        target.write_text(
+        _ = target.write_text(
             "class FhirClient: ...\nclass JsonThing: ...\n", encoding="utf-8"
         )
         exit_code = main(["--diff", str(target)])
@@ -47,11 +47,11 @@ class TestMain:
         git_repo: Path,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        (git_repo / "pyproject.toml").write_text(
+        _ = (git_repo / "pyproject.toml").write_text(
             '[tool.repostyle]\nselect = ["RS001"]\n', encoding="utf-8"
         )
         target = git_repo / "x.py"
-        target.write_text("class FhirClient: ...\n", encoding="utf-8")
+        _ = target.write_text("class FhirClient: ...\n", encoding="utf-8")
         exit_code = main(["--diff", "--diff-base", "no-such-ref", str(target)])
         captured = capsys.readouterr()
         assert exit_code == 2
@@ -78,15 +78,15 @@ class TestMain:
     def test_DirectoryArgumentWithNestedPyproject_ResolvesRootConfig(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        (tmp_path / "pyproject.toml").write_text(
+        _ = (tmp_path / "pyproject.toml").write_text(
             '[tool.repostyle]\nselect = ["RS001"]\n', encoding="utf-8"
         )
         nested = tmp_path / "aaa_sub"
         nested.mkdir()
-        (nested / "pyproject.toml").write_text(
+        _ = (nested / "pyproject.toml").write_text(
             '[tool.repostyle]\nselect = ["RS002"]\n', encoding="utf-8"
         )
-        (nested / "x.py").write_text(_ACRONYM_SOURCE, encoding="utf-8")
+        _ = (nested / "x.py").write_text(_ACRONYM_SOURCE, encoding="utf-8")
         exit_code = main([str(tmp_path)])
         out = capsys.readouterr().out
         assert exit_code == 1
@@ -102,14 +102,14 @@ class TestMain:
     def test_ExcludedFile_ProducesNoFindings(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        (tmp_path / "pyproject.toml").write_text(
+        _ = (tmp_path / "pyproject.toml").write_text(
             '[tool.repostyle]\nselect = ["RS001"]\nexclude = ["_grpc/*.py"]\n',
             encoding="utf-8",
         )
         generated = tmp_path / "_grpc"
         generated.mkdir()
         stub = generated / "stub.py"
-        stub.write_text(_ACRONYM_SOURCE, encoding="utf-8")
+        _ = stub.write_text(_ACRONYM_SOURCE, encoding="utf-8")
         exit_code = main([str(tmp_path)])
         assert exit_code == 0
         assert capsys.readouterr().out == ""
@@ -264,7 +264,7 @@ class TestFix:
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         target = _write_project(tmp_path, _UNDERWRAPPED_DOCSTRING, '["RS009"]')
-        main(["--fix", str(target)])
+        _ = main(["--fix", str(target)])
         assert target.read_text(encoding="utf-8") != _UNDERWRAPPED_DOCSTRING
         assert "RS009" not in capsys.readouterr().out
 
@@ -297,7 +297,7 @@ class TestExplain:
 
     def test_NoRuleId_ExitsWithUsageError(self) -> None:
         with pytest.raises(SystemExit) as raised:
-            main(["explain"])
+            _ = main(["explain"])
         assert raised.value.code == 2
 
 
@@ -315,7 +315,7 @@ class TestDiscoveryHint:
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         target = _write_project(tmp_path, "def f(cfg): ...\n", '["RS010"]')
-        main(["--no-explain-hint", str(target)])
+        _ = main(["--no-explain-hint", str(target)])
         assert "explain RS010" not in capsys.readouterr().err
 
     def test_FindingWithoutGuidance_PrintsNoHint(
@@ -323,7 +323,7 @@ class TestDiscoveryHint:
     ) -> None:
         source = 'class C:\n    """Doc.\n\n    Attributes:\n        a: int.\n    """\n'
         target = _write_project(tmp_path, source, '["RS004"]')
-        main([str(target)])
+        _ = main([str(target)])
         assert "explain" not in capsys.readouterr().err
 
 
@@ -336,7 +336,7 @@ class TestBaseline:
     ) -> None:
         target = _write_project(tmp_path, _TWO_ACRONYM_CLASSES, '["RS001"]')
         assert main(["--write-baseline", str(tmp_path)]) == 0
-        capsys.readouterr()
+        _ = capsys.readouterr()
         exit_code = main([str(target)])
         assert exit_code == 0
         assert capsys.readouterr().out == ""
@@ -344,10 +344,9 @@ class TestBaseline:
     def test_FindingBeyondTheBaseline_StillFails(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        target = _write_project(tmp_path, _TWO_ACRONYM_CLASSES, '["RS001"]')
-        main(["--write-baseline", str(tmp_path)])
-        capsys.readouterr()
-        target.write_text(
+        target = _write_baselined_project(tmp_path)
+        _ = capsys.readouterr()
+        _ = target.write_text(
             _TWO_ACRONYM_CLASSES + "class JwtThing: ...\n", encoding="utf-8"
         )
         exit_code = main([str(target)])
@@ -357,9 +356,8 @@ class TestBaseline:
     def test_NoBaselineFlag_ReportsTheGrandfatheredFindings(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        target = _write_project(tmp_path, _TWO_ACRONYM_CLASSES, '["RS001"]')
-        main(["--write-baseline", str(tmp_path)])
-        capsys.readouterr()
+        target = _write_baselined_project(tmp_path)
+        _ = capsys.readouterr()
         exit_code = main(["--no-baseline", str(target)])
         assert exit_code == 1
         assert capsys.readouterr().out.count("RS001") == 2
@@ -367,12 +365,11 @@ class TestBaseline:
     def test_UpdateBaseline_DropsFindingsSinceFixed(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        target = _write_project(tmp_path, _TWO_ACRONYM_CLASSES, '["RS001"]')
-        main(["--write-baseline", str(tmp_path)])
-        target.write_text("class FHIRClient: ...\nclass JsonThing: ...\n", "utf-8")
-        main(["--update-baseline", str(tmp_path)])
-        capsys.readouterr()
-        target.write_text(_TWO_ACRONYM_CLASSES, encoding="utf-8")
+        target = _write_baselined_project(tmp_path)
+        _ = target.write_text("class FHIRClient: ...\nclass JsonThing: ...\n", "utf-8")
+        _ = main(["--update-baseline", str(tmp_path)])
+        _ = capsys.readouterr()
+        _ = target.write_text(_TWO_ACRONYM_CLASSES, encoding="utf-8")
         exit_code = main([str(target)])
         assert exit_code == 1
         assert capsys.readouterr().out.count("RS001") == 1
@@ -380,13 +377,12 @@ class TestBaseline:
     def test_UpdateBaseline_RefusesToGrandfatherNewFindings(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        target = _write_project(tmp_path, _TWO_ACRONYM_CLASSES, '["RS001"]')
-        main(["--write-baseline", str(tmp_path)])
-        target.write_text(
+        target = _write_baselined_project(tmp_path)
+        _ = target.write_text(
             _TWO_ACRONYM_CLASSES + "class JwtThing: ...\n", encoding="utf-8"
         )
-        main(["--update-baseline", str(tmp_path)])
-        capsys.readouterr()
+        _ = main(["--update-baseline", str(tmp_path)])
+        _ = capsys.readouterr()
         exit_code = main([str(target)])
         assert exit_code == 1
         assert capsys.readouterr().out.count("RS001") == 1
@@ -395,7 +391,9 @@ class TestBaseline:
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         target = _write_project(tmp_path, _TWO_ACRONYM_CLASSES, '["RS001"]')
-        (tmp_path / ".repostyle-baseline.json").write_text("{oops", encoding="utf-8")
+        _ = (tmp_path / ".repostyle-baseline.json").write_text(
+            "{oops", encoding="utf-8"
+        )
         exit_code = main([str(target)])
         captured = capsys.readouterr()
         assert exit_code == 1
@@ -407,7 +405,7 @@ class TestBaselineOptOut:
     def test_WriteBaseline_RefusesAndWritesNothing(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        _write_opted_out_project(tmp_path, "false")
+        _ = _write_opted_out_project(tmp_path, "false")
         exit_code = main(["--write-baseline", str(tmp_path)])
         assert exit_code == 2
         assert "baseline = false" in capsys.readouterr().err
@@ -416,9 +414,9 @@ class TestBaselineOptOut:
     def test_UpdateBaseline_LeavesTheExistingFileUntouched(
         self, tmp_path: Path
     ) -> None:
-        _write_opted_out_project(tmp_path, "false")
+        _ = _write_opted_out_project(tmp_path, "false")
         stale = tmp_path / ".repostyle-baseline.json"
-        stale.write_text("{}\n", encoding="utf-8")
+        _ = stale.write_text("{}\n", encoding="utf-8")
         exit_code = main(["--update-baseline", str(tmp_path)])
         assert exit_code == 2
         assert stale.read_text(encoding="utf-8") == "{}\n"
@@ -488,40 +486,46 @@ class TestDiffDeprecation:
         git: Callable[..., None],
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        (git_repo / "pyproject.toml").write_text(
+        _ = (git_repo / "pyproject.toml").write_text(
             '[tool.repostyle]\nselect = ["RS001"]\n', encoding="utf-8"
         )
         target = git_repo / "x.py"
-        target.write_text("class FhirClient: ...\n", encoding="utf-8")
+        _ = target.write_text("class FhirClient: ...\n", encoding="utf-8")
         git("add", "x.py", "pyproject.toml")
         git("commit", "-m", "base")
-        main(["--diff", "--diff-base", "HEAD", str(target)])
+        _ = main(["--diff", "--diff-base", "HEAD", str(target)])
         assert "--diff is deprecated" in capsys.readouterr().err
 
     def test_WithoutDiffFlag_SaysNothing(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         target = _write_project(tmp_path, _ACRONYM_SOURCE, '["RS001"]')
-        main([str(target)])
+        _ = main([str(target)])
         assert "deprecated" not in capsys.readouterr().err
 
 
+def _write_baselined_project(tmp_path: Path) -> Path:
+    target = _write_project(tmp_path, _TWO_ACRONYM_CLASSES, '["RS001"]')
+    _ = main(["--write-baseline", str(tmp_path)])
+    return target
+
+
 def _write_opted_out_project(tmp_path: Path, setting: str) -> Path:
-    (tmp_path / "pyproject.toml").write_text(
+    _ = (tmp_path / "pyproject.toml").write_text(
         f'[tool.repostyle]\nselect = ["RS001"]\nbaseline = {setting}\n',
         encoding="utf-8",
     )
     target = tmp_path / "x.py"
-    target.write_text(_TWO_ACRONYM_CLASSES, encoding="utf-8")
+    _ = target.write_text(_TWO_ACRONYM_CLASSES, encoding="utf-8")
     return target
 
 
 def _write_project(tmp_path: Path, source: str, select: str) -> Path:
-    (tmp_path / "pyproject.toml").write_text(
+    _ = (tmp_path / "pyproject.toml").write_text(
         f"[tool.repostyle]\nselect = {select}\n", encoding="utf-8"
     )
     target = tmp_path / "x.py"
-    target.write_text(source, encoding="utf-8")
+    _ = target.write_text(source, encoding="utf-8")
     return target
 
 
@@ -534,10 +538,10 @@ def _write_promotion_project(
     should_treat_warnings_as_errors: bool = False,
 ) -> Path:
     switch = f"warnings-as-errors = {str(should_treat_warnings_as_errors).lower()}\n"
-    (tmp_path / "pyproject.toml").write_text(
+    _ = (tmp_path / "pyproject.toml").write_text(
         f"[tool.repostyle]\nselect = {select}\nerror = {error}\n{switch}",
         encoding="utf-8",
     )
     target = tmp_path / "x.py"
-    target.write_text(source, encoding="utf-8")
+    _ = target.write_text(source, encoding="utf-8")
     return target

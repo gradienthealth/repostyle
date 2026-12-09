@@ -25,16 +25,16 @@ _REQUIRES_PEP695 = pytest.mark.skipif(
 
 _ATTRIBUTES_BLOCK_HEADER = (
     "class Demographics:\n"
-    '    """Patient demographics.\n'
-    "\n"
-    "    Attributes:\n"
-    "        name: full name.\n"
-    '    """\n'
+    + '    """Patient demographics.\n'
+    + "\n"
+    + "    Attributes:\n"
+    + "        name: full name.\n"
+    + '    """\n'
 )
 _ATTRIBUTES_NO_BLOCK = 'class Demographics:\n    """Patient demographics."""\n'
 _ATTRIBUTES_INLINE_PROSE = (
     "class Demographics:\n"
-    '    """Mentions Attributes: inline but not as section header."""\n'
+    + '    """Mentions Attributes: inline but not as section header."""\n'
 )
 
 
@@ -201,15 +201,15 @@ class TestCheckDocFill:
             ),
             (
                 'def f():\n    """Summary.\n\n'
-                "    Args:\n        alpha: Word\n            more text.\n"
-                '    """',
+                + "    Args:\n        alpha: Word\n            more text.\n"
+                + '    """',
                 "under-wrapped",
             ),
             (
                 'def f():\n    """Summary.\n\n'
-                "    Args:\n        alpha: Word.\n\n"
-                "    aaa\n    bbb\n"
-                '    """',
+                + "    Args:\n        alpha: Word.\n\n"
+                + "    aaa\n    bbb\n"
+                + '    """',
                 "under-wrapped",
             ),
             (
@@ -280,10 +280,10 @@ class TestCheckDocFill:
             'def f():\n    """Summary.\n\n    ' + "a" * 72 + "\n    bbbb\n" + '    """',
             '"""' + "abcde " * 13 + 'end."""',
             '"""Summary line that runs well past the seventy-two column limit xxxx\n\n'
-            'body.\n"""',
+            + 'body.\n"""',
             'def f():\n    """Summary.\n\n'
-            "    Args:\n        alpha: Short.\n        beta: Short.\n"
-            '    """',
+            + "    Args:\n        alpha: Short.\n        beta: Short.\n"
+            + '    """',
             '"""Summary.\n\n- aaa\n- bbb\n"""',
             '"""Slug.\n\nRevision ID: abc\nRevises: def\n"""',
             '"""Summary.\n\nSee https://example.com/' + "a" * 60 + '\n"""',
@@ -296,7 +296,7 @@ class TestCheckDocFill:
             '"""Summary.\n\n+---+\n| x |\n+---+\n"""',
             "# curl --proxy http://proxy:3128 \\\n#     https://example.com\nx = 1",
             "# RELEASE_URI   where the workflow publishes\n"
-            "# COMPOSE_DIR   where the compose file lives\nx = 1",
+            + "# COMPOSE_DIR   where the compose file lives\nx = 1",
             "# aaa\n#\n# bbb\nx = 1",
             "# aaa\nx = 1\n# bbb\ny = 2",
             "# aaa  # noqa: E501 a very long suppression explanation here\nx = 1",
@@ -406,7 +406,7 @@ def _port_scope_target(tmp_path: Path, globs_value: str, relative: str) -> Path:
     never written, since `check_port_no_implementation` takes the source
     separately.
     """
-    (tmp_path / "pyproject.toml").write_text(
+    _ = (tmp_path / "pyproject.toml").write_text(
         f"[tool.repostyle]\nport-path-globs = {globs_value}\n", encoding="utf-8"
     )
     return tmp_path / relative

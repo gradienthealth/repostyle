@@ -16,7 +16,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._shared import _parse_python
+from repostyle._shared import parse_python
 from repostyle.languages import JAVA, PYTHON, language_for
 from repostyle.rules._docstring_edits import internal_blank_outside_docstring
 from repostyle.rules._docstring_source import (
@@ -68,7 +68,7 @@ def internal_doc_blocks(path: Path, source: str) -> tuple[InternalDocBlock, ...]
 
 def _python_blocks(path: Path, source: str) -> Iterator[InternalDocBlock]:
     """Yields the docstring block of each owner in a Python `source`."""
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     source_lines = source.splitlines()

@@ -13,7 +13,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._shared import _is_test_file, _parse_python
+from repostyle._shared import is_test_file, parse_python
 from repostyle.rules._mutation_scope import (
     RECEIVER_NAMES,
     BodyBindings,
@@ -83,9 +83,9 @@ def check_argument_mutation(path: Path, source: str) -> Iterator[Violation]:
     a rebinding, `global` and inner parameters stop closure lookup, and nested
     definitions' decorators and defaults are checked in the defining scope.
     """
-    if _is_test_file(path) or path.name == "conftest.py":
+    if is_test_file(path) or path.name == "conftest.py":
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
     yield from _walk_nested_functions(tree.body, (), module_bound_names(tree))
@@ -160,7 +160,7 @@ def _check_function(
                 site.col_offset + 1,
                 RS_ARGUMENT_MUTATION,
                 f"mutates {kind} '{name}' via {operation}; return a new value "
-                "or keep mutable state on a class",
+                + "or keep mutable state on a class",
             )
 
 

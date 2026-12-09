@@ -65,7 +65,7 @@ def check_java_no_mock_library(source: str) -> Iterator[Violation]:
                 imported.column + 1,
                 RS_NO_MOCK_PATCH,
                 f"`{root}` rejected; implement a fake of the collaborator's "
-                f"interface instead",
+                + "interface instead",
             )
 
 
@@ -96,7 +96,7 @@ def check_java_conditional_test_logic(path: Path, source: str) -> Iterator[Viola
                     keyword.column + 1,
                     RS_CONDITIONAL_TEST_LOGIC,
                     f"test '{test.name}' wraps an assertion in control flow; "
-                    f"keep the asserted path straight-line",
+                    + "keep the asserted path straight-line",
                 )
 
 
@@ -124,7 +124,7 @@ def check_java_sleepy_test(path: Path, source: str) -> Iterator[Violation]:
                     code[index - 2].column + 1,
                     RS_SLEEPY_TEST,
                     f"`{receiver}.sleep(...)` in a test is slow and flaky; wait "
-                    f"on a condition or use a fake clock",
+                    + "on a condition or use a fake clock",
                 )
 
 

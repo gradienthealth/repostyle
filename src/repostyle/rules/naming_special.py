@@ -10,10 +10,10 @@ from typing import Final
 
 from repostyle._shared import (
     TEST_CLASS_PATTERN,
-    _blank_prose_spans,
-    _is_test_file,
-    _parse_python,
-    _walk_tree,
+    blank_prose_spans,
+    is_test_file,
+    parse_python,
+    walk_tree,
 )
 from repostyle.rules._violation import (
     RS_DISCOURAGED_CLASS_SUFFIX,
@@ -69,10 +69,10 @@ def check_discouraged_class_suffix(path: Path, source: str) -> Iterator[Violatio
     pytest-style test class (`Test` followed by a capitalized word, as in
     `TestContextManager`) is exempt, since it is named for the unit under test.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if not isinstance(node, ast.ClassDef) or TEST_CLASS_PATTERN.match(node.name):
             continue
         for suffix in DISCOURAGED_CLASS_SUFFIXES:
@@ -82,7 +82,7 @@ def check_discouraged_class_suffix(path: Path, source: str) -> Iterator[Violatio
                     node.col_offset + 1,
                     RS_DISCOURAGED_CLASS_SUFFIX,
                     f"class '{node.name}' ends in '{suffix}'; name the "
-                    f"responsibility, not a vague agent role",
+                    + "responsibility, not a vague agent role",
                 )
                 break
 
@@ -96,10 +96,10 @@ def check_exception_alias(path: Path, source: str) -> Iterator[Violation]:
     `ex`, and `err` are rejected. A bare `except X:` binding no name is left
     alone.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if not isinstance(node, ast.ExceptHandler) or node.name is None:
             continue
         name = node.name
@@ -113,7 +113,7 @@ def check_exception_alias(path: Path, source: str) -> Iterator[Violation]:
             node.col_offset + 1,
             RS_EXCEPTION_ALIAS,
             f"exception alias '{name}' is non-descriptive; use 'exc', "
-            f"'exc2' for a nested handler, or a descriptive name",
+            + "'exc2' for a nested handler, or a descriptive name",
         )
 
 
@@ -128,12 +128,12 @@ def check_no_make_in_production(path: Path, source: str) -> Iterator[Violation]:
     The `make_` prefix must be a whole word, so `makedirs` and a bare `make` (a
     builder's terminal method) are not flagged.
     """
-    if _is_test_file(path) or path.name == "conftest.py":
+    if is_test_file(path) or path.name == "conftest.py":
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if isinstance(
             node, ast.FunctionDef | ast.AsyncFunctionDef
         ) and node.name.startswith("make_"):
@@ -142,8 +142,8 @@ def check_no_make_in_production(path: Path, source: str) -> Iterator[Violation]:
                 node.col_offset + 1,
                 RS_NO_MAKE_IN_PRODUCTION,
                 f"'{node.name}' uses the fixture-only verb 'make_' in "
-                f"production; use 'build_' (in-memory) or 'create_' "
-                f"(side-effecting)",
+                + "production; use 'build_' (in-memory) or 'create_' "
+                + "(side-effecting)",
             )
 
 
@@ -162,10 +162,10 @@ def check_gcp_bare_identifier(path: Path, source: str) -> Iterator[Violation]:
     with review, per `docs/judgment-conventions.md`. A repo with no Google
     Cloud resources drops the rule through `ignore`.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         for arg in _function_parameters(node):
@@ -175,7 +175,7 @@ def check_gcp_bare_identifier(path: Path, source: str) -> Iterator[Violation]:
                     arg.col_offset + 1,
                     RS_GCP_BARE_IDENTIFIER,
                     f"parameter '{arg.arg}' holds a bare Google Cloud resource "
-                    f"identifier; name it '{arg.arg}_id'",
+                    + f"identifier; name it '{arg.arg}_id'",
                 )
 
 
@@ -193,7 +193,7 @@ def disfavored_gcp_terms_in_prose(text: str) -> Iterator[tuple[int, str, str]]:
     rewriting in place applies the triples in reverse offset order. Shared by
     RS050's docstring and comment checks.
     """
-    masked = _blank_prose_spans(text)
+    masked = blank_prose_spans(text)
     for match in _GCP_TERM_PATTERN.finditer(masked):
         found = match.group()
         normalized = re.sub(r"\s+", " ", found).upper()

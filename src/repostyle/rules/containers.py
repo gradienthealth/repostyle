@@ -170,7 +170,7 @@ def _check_frozen_fields(
             member.annotation.col_offset + 1,
             RS_MUTABLE_CONTAINER_EXPOSURE,
             f"frozen dataclass field '{node.name}.{member.target.id}' exposes "
-            f"mutable container '{container.name}'; use {container.replacement}",
+            + f"mutable container '{container.name}'; use {container.replacement}",
         )
 
 
@@ -213,7 +213,7 @@ def _return_violation(
         func.returns.col_offset + 1,
         RS_MUTABLE_CONTAINER_EXPOSURE,
         f"{label} returns mutable container '{container.name}'; "
-        f"use {container.replacement}",
+        + f"use {container.replacement}",
     )
 
 

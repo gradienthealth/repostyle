@@ -62,7 +62,7 @@ class TestCheckFinalConstantFlags:
             ),
             pytest.param(
                 "LIMIT = 3\ndef outer():\n    global LIMIT\n"
-                "    def inner():\n        LIMIT = 4\n",
+                + "    def inner():\n        LIMIT = 4\n",
                 id="inner-local-does-not-inherit-global",
             ),
         ],
@@ -141,15 +141,15 @@ class TestCheckFinalConstantRecognizedForms:
             ),
             pytest.param(
                 "from __future__ import annotations\n"
-                "from typing import TYPE_CHECKING\n"
-                "if TYPE_CHECKING:\n    from typing import Final\n"
-                "LIMIT: Final = 3\n",
+                + "from typing import TYPE_CHECKING\n"
+                + "if TYPE_CHECKING:\n    from typing import Final\n"
+                + "LIMIT: Final = 3\n",
                 id="type-checking-final-recognized",
             ),
             pytest.param(
                 "try:\n    from typing import Final\n"
-                "except ImportError:\n    from typing_extensions import Final\n"
-                "LIMIT: Final = 3\n",
+                + "except ImportError:\n    from typing_extensions import Final\n"
+                + "LIMIT: Final = 3\n",
                 id="try-except-fallback-final",
             ),
             pytest.param(
@@ -172,7 +172,7 @@ class TestCheckFinalConstantExemptions:
             pytest.param("class C:\n    LIMIT = 3\n", id="class-body"),
             pytest.param(
                 "from dataclasses import dataclass\n"
-                "@dataclass\nclass C:\n    LIMIT: int = 3\n",
+                + "@dataclass\nclass C:\n    LIMIT: int = 3\n",
                 id="dataclass-field",
             ),
             pytest.param(
@@ -215,7 +215,7 @@ class TestCheckFinalConstantExemptions:
             ),
             pytest.param(
                 "LIMIT = 3\ntry:\n    from backend import X as LIMIT\n"
-                "except ImportError:\n    pass\n",
+                + "except ImportError:\n    pass\n",
                 id="try-import-alias-rebind",
             ),
             pytest.param(
@@ -257,7 +257,7 @@ class TestCheckFinalConstantExemptions:
             ),
             pytest.param(
                 "LIMIT = 3\nclass C:\n    def reset(self):\n"
-                "        global LIMIT\n        LIMIT = 0\n",
+                + "        global LIMIT\n        LIMIT = 0\n",
                 id="global-write-in-method",
             ),
             pytest.param(
@@ -340,7 +340,7 @@ class TestCheckFinalConstantExemptions:
             ),
             pytest.param(
                 "from typing_extensions import TypeAliasType\n"
-                'ALIAS = TypeAliasType("ALIAS", int)\n',
+                + 'ALIAS = TypeAliasType("ALIAS", int)\n',
                 id="typealiastype",
             ),
             pytest.param(
@@ -361,7 +361,7 @@ class TestCheckFinalConstantExemptions:
             ),
             pytest.param(
                 "from factories import NewType, TypeVar\n"
-                'ID = NewType("ID", int)\nT = TypeVar("T")\n',
+                + 'ID = NewType("ID", int)\nT = TypeVar("T")\n',
                 id="reexported-typing-factories",
             ),
             pytest.param("X = type(obj)\n", id="type-call"),
@@ -375,9 +375,9 @@ class TestCheckFinalConstantExemptions:
             ),
             pytest.param(
                 'CODE = IntEnum("CODE", ["A"])\n'
-                'STATUS = StrEnum("STATUS", ["OK"])\n'
-                'BITS = Flag("BITS", ["R"])\n'
-                'MASK = IntFlag("MASK", ["R"])\n',
+                + 'STATUS = StrEnum("STATUS", ["OK"])\n'
+                + 'BITS = Flag("BITS", ["R"])\n'
+                + 'MASK = IntFlag("MASK", ["R"])\n',
                 id="enum-subclass-factories",
             ),
             pytest.param(

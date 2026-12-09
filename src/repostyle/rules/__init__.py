@@ -1,28 +1,41 @@
 """Repo-style lint rules not covered by off-the-shelf tools.
 
-The package resolves its broad compatibility API lazily. Rule implementations
-stay in focused modules while existing imports from `repostyle.rules` continue
-to work.
+The package re-exports its public rule API from focused internal export modules
+so callers can import any rule symbol from `repostyle.rules`.
 """
 
-from importlib import import_module
+from repostyle.rules import (
+    _exports_code_checks,
+    _exports_fixes,
+    _exports_ids,
+    _exports_prose_checks,
+)
 
-from repostyle.rules._exports import EXPORT_MODULES, EXPORTED_NAMES
+_EXPORT_MODULES = (
+    _exports_ids,
+    _exports_prose_checks,
+    _exports_code_checks,
+    _exports_fixes,
+)
 
-__all__ = EXPORTED_NAMES
+__all__: list[str] = []
+__all__ += _exports_ids.__all__
+__all__ += _exports_prose_checks.__all__
+__all__ += _exports_code_checks.__all__
+__all__ += _exports_fixes.__all__
 
 
 def __getattr__(name: str) -> object:
-    """Loads and caches a public rule symbol from its owning module."""
-    module_name = EXPORT_MODULES.get(name)
-    if module_name is None:
-        message = f"module {__name__!r} has no attribute {name!r}"
-        raise AttributeError(message)
-    value = getattr(import_module(module_name), name)
-    globals()[name] = value
-    return value
+    """Resolves a public rule symbol from its owning export module."""
+    for module in _EXPORT_MODULES:
+        if name in module.__all__:
+            value: object = getattr(module, name)
+            globals()[name] = value
+            return value
+    message = f"module {__name__!r} has no attribute {name!r}"
+    raise AttributeError(message)
 
 
 def __dir__() -> list[str]:
-    """Lists the package's lazy public API alongside its loaded globals."""
+    """Lists the package's public API alongside its loaded globals."""
     return sorted(set(globals()) | set(__all__))

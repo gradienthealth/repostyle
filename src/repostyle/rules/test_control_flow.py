@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-from repostyle._shared import _is_test_file, _parse_python
+from repostyle._shared import is_test_file, parse_python
 from repostyle.rules._fixture_resolution import internal_test_functions
 from repostyle.rules._violation import (
     RS_CONDITIONAL_TEST_LOGIC,
@@ -17,13 +17,14 @@ from repostyle.rules._violation import (
 
 SLEEP_MODULES: Final = frozenset({"time", "asyncio"})
 _BRANCH_STATEMENTS = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try)
+_BranchStatement = ast.If | ast.For | ast.AsyncFor | ast.While | ast.Try
 
 
 def check_conditional_test_logic(path: Path, source: str) -> Iterator[Violation]:
     """Rejects an assertion wrapped in test control flow."""
-    if not _is_test_file(path):
+    if not is_test_file(path):
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     for function in internal_test_functions(tree):
@@ -39,9 +40,9 @@ def check_conditional_test_logic(path: Path, source: str) -> Iterator[Violation]
 
 def check_sleepy_test(path: Path, source: str) -> Iterator[Violation]:
     """Rejects a nonzero real sleep in a test."""
-    if not _is_test_file(path):
+    if not is_test_file(path):
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
     for function in internal_test_functions(tree):
@@ -62,9 +63,9 @@ def check_sleepy_test(path: Path, source: str) -> Iterator[Violation]:
                 )
 
 
-def _branch_asserts_directly(node: ast.stmt) -> bool:
+def _branch_asserts_directly(node: _BranchStatement) -> bool:
     """Reports whether a branch or loop statement asserts in its own body."""
-    bodies: list[list[ast.stmt]] = [node.body, getattr(node, "orelse", [])]
+    bodies: list[list[ast.stmt]] = [node.body, node.orelse]
     if isinstance(node, ast.Try):
         bodies.append(node.finalbody)
         bodies.extend(handler.body for handler in node.handlers)

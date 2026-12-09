@@ -13,14 +13,14 @@ class TestCheckArgumentMutation:
         [
             pytest.param(
                 "def add(items: list[int], value: int) -> None:\n"
-                "    items.append(value)\n",
+                + "    items.append(value)\n",
                 2,
                 "mutates parameter 'items' via 'items.append()'",
                 id="list-method",
             ),
             pytest.param(
                 "def merge(target: dict[str, int], key: str, value: int) -> None:\n"
-                "    target.setdefault(key, value)\n",
+                + "    target.setdefault(key, value)\n",
                 2,
                 "mutates parameter 'target' via 'target.setdefault()'",
                 id="dict-method",
@@ -45,41 +45,41 @@ class TestCheckArgumentMutation:
             ),
             pytest.param(
                 "import collections\n"
-                "def bump(counts: collections.Counter[str]) -> None:\n"
-                "    counts.subtract(['a'])\n",
+                + "def bump(counts: collections.Counter[str]) -> None:\n"
+                + "    counts.subtract(['a'])\n",
                 3,
                 "mutates parameter 'counts' via 'counts.subtract()'",
                 id="qualified-counter-method",
             ),
             pytest.param(
                 "from collections import deque\n"
-                "def take(queue: deque[int]) -> int:\n"
-                "    return queue.popleft()\n",
+                + "def take(queue: deque[int]) -> int:\n"
+                + "    return queue.popleft()\n",
                 3,
                 "mutates parameter 'queue' via 'queue.popleft()'",
                 id="deque-method",
             ),
             pytest.param(
                 "from collections.abc import MutableMapping\n"
-                "def drop(mapping: MutableMapping[str, int]) -> None:\n"
-                "    mapping.clear()\n",
+                + "def drop(mapping: MutableMapping[str, int]) -> None:\n"
+                + "    mapping.clear()\n",
                 3,
                 "mutates parameter 'mapping' via 'mapping.clear()'",
                 id="mutable-mapping-method",
             ),
             pytest.param(
                 "def push(items: list[int] | None) -> None:\n"
-                "    if items is not None:\n"
-                "        items.append(1)\n",
+                + "    if items is not None:\n"
+                + "        items.append(1)\n",
                 3,
                 "mutates parameter 'items' via 'items.append()'",
                 id="optional-union-pipe-list",
             ),
             pytest.param(
                 "from typing import Optional\n"
-                "def push(items: Optional[list[int]]) -> None:\n"
-                "    if items is not None:\n"
-                "        items.sort()\n",
+                + "def push(items: Optional[list[int]]) -> None:\n"
+                + "    if items is not None:\n"
+                + "        items.sort()\n",
                 4,
                 "mutates parameter 'items' via 'items.sort()'",
                 id="typing-optional-list",
@@ -122,7 +122,7 @@ class TestCheckArgumentMutation:
             ),
             pytest.param(
                 "def configure(namespace, value):\n"
-                "    setattr(namespace, 'flag', value)\n",
+                + "    setattr(namespace, 'flag', value)\n",
                 2,
                 "mutates parameter 'namespace' via 'setattr()'",
                 id="setattr-call",
@@ -135,29 +135,29 @@ class TestCheckArgumentMutation:
             ),
             pytest.param(
                 "def trim(seen: set[str], other: set[str]) -> None:\n"
-                "    seen.difference_update(other)\n",
+                + "    seen.difference_update(other)\n",
                 2,
                 "mutates parameter 'seen' via 'seen.difference_update()'",
                 id="set-difference-update",
             ),
             pytest.param(
                 "def narrow(seen: set[str], other: set[str]) -> None:\n"
-                "    seen.intersection_update(other)\n",
+                + "    seen.intersection_update(other)\n",
                 2,
                 "mutates parameter 'seen' via 'seen.intersection_update()'",
                 id="set-intersection-update",
             ),
             pytest.param(
                 "def xor(seen: set[str], other: set[str]) -> None:\n"
-                "    seen.symmetric_difference_update(other)\n",
+                + "    seen.symmetric_difference_update(other)\n",
                 2,
                 "mutates parameter 'seen' via 'seen.symmetric_difference_update()'",
                 id="set-symmetric-difference-update",
             ),
             pytest.param(
                 "from collections import deque\n"
-                "def shift(queue: deque[int]) -> None:\n"
-                "    queue.rotate(1)\n",
+                + "def shift(queue: deque[int]) -> None:\n"
+                + "    queue.rotate(1)\n",
                 3,
                 "mutates parameter 'queue' via 'queue.rotate()'",
                 id="deque-rotate",
@@ -170,7 +170,7 @@ class TestCheckArgumentMutation:
             ),
             pytest.param(
                 "def drop(mapping: dict[str, int]) -> None:\n"
-                "    mapping.__delitem__('k')\n",
+                + "    mapping.__delitem__('k')\n",
                 2,
                 "mutates parameter 'mapping' via 'mapping.__delitem__()'",
                 id="dunder-delitem",
@@ -183,7 +183,7 @@ class TestCheckArgumentMutation:
             ),
             pytest.param(
                 "def merge(mapping: dict[str, int]) -> None:\n"
-                "    mapping.__ior__({'a': 1})\n",
+                + "    mapping.__ior__({'a': 1})\n",
                 2,
                 "mutates parameter 'mapping' via 'mapping.__ior__()'",
                 id="dunder-ior",
@@ -224,54 +224,54 @@ class TestCheckArgumentMutation:
         [
             pytest.param(
                 "def add(items: list[int], value: int) -> list[int]:\n"
-                "    items = list(items)\n"
-                "    items.append(value)\n"
-                "    return items\n",
+                + "    items = list(items)\n"
+                + "    items.append(value)\n"
+                + "    return items\n",
                 id="rebound-list-parameter",
             ),
             pytest.param(
                 "def tag(arguments):\n"
-                "    arguments = copy_args(arguments)\n"
-                "    arguments.flag = True\n"
-                "    return arguments\n",
+                + "    arguments = copy_args(arguments)\n"
+                + "    arguments.flag = True\n"
+                + "    return arguments\n",
                 id="rebound-attribute-parameter",
             ),
             pytest.param(
                 "def update_digest(digest, chunk: bytes) -> None:\n"
-                "    digest.update(chunk)\n",
+                + "    digest.update(chunk)\n",
                 id="unannotated-method-call",
             ),
             pytest.param(
                 "def update_digest(digest: Hasher, chunk: bytes) -> None:\n"
-                "    digest.update(chunk)\n",
+                + "    digest.update(chunk)\n",
                 id="non-collection-annotation-method-call",
             ),
             pytest.param(
                 "from collections.abc import Mapping\n"
-                "def inspect(data: Mapping[str, list[int]]) -> None:\n"
-                "    data.update({})\n",
+                + "def inspect(data: Mapping[str, list[int]]) -> None:\n"
+                + "    data.update({})\n",
                 id="immutable-outer-annotation-with-mutable-inner-arg",
             ),
             pytest.param(
                 "class Holder:\n"
-                "    def set_value(self, value: int) -> None:\n"
-                "        self.value = value\n"
-                "    @classmethod\n"
-                "    def configure(cls, value: int) -> None:\n"
-                "        cls.default = value\n"
-                "    def __new__(mcs, name, bases, ns):\n"
-                "        mcs.last = name\n",
+                + "    def set_value(self, value: int) -> None:\n"
+                + "        self.value = value\n"
+                + "    @classmethod\n"
+                + "    def configure(cls, value: int) -> None:\n"
+                + "        cls.default = value\n"
+                + "    def __new__(mcs, name, bases, ns):\n"
+                + "        mcs.last = name\n",
                 id="self-cls-mcs-excluded",
             ),
             pytest.param(
                 "def forward(**kwargs: object) -> object:\n"
-                "    kwargs['extra'] = 1\n"
-                "    return kwargs\n",
+                + "    kwargs['extra'] = 1\n"
+                + "    return kwargs\n",
                 id="kwargs-excluded",
             ),
             pytest.param(
                 "def collect(items: list[int], groups: list[list[int]]) -> list[None]:\n"
-                "    return [items.append(1) for items in groups]\n",
+                + "    return [items.append(1) for items in groups]\n",
                 id="comprehension-shadowed-target",
             ),
             pytest.param(
@@ -280,16 +280,16 @@ class TestCheckArgumentMutation:
             ),
             pytest.param(
                 "def grow(items: list[int]) -> list[int]:\n"
-                "    items += [1]\n"
-                "    items.append(2)\n"
-                "    return items\n",
+                + "    items += [1]\n"
+                + "    items.append(2)\n"
+                + "    return items\n",
                 id="bare-augassign-counts-as-rebinding",
             ),
             pytest.param(
                 "def copy_write(items: list[list[int]]) -> None:\n"
-                "    items[:][0] = 0\n"
-                "    items[:].attr = 1\n"
-                "    setattr(items[:], 'attr', 1)\n",
+                + "    items[:][0] = 0\n"
+                + "    items[:].attr = 1\n"
+                + "    setattr(items[:], 'attr', 1)\n",
                 id="slice-stops-root-name-tracing",
             ),
             pytest.param(
@@ -298,13 +298,13 @@ class TestCheckArgumentMutation:
             ),
             pytest.param(
                 "def configure(obj):\n"
-                "    delattr = custom_del\n"
-                "    delattr(obj, 'flag')\n",
+                + "    delattr = custom_del\n"
+                + "    delattr(obj, 'flag')\n",
                 id="local-binding-shadows-delattr",
             ),
             pytest.param(
                 "def setattr(obj, key, value):\n    return (obj, key, value)\n"
-                "def configure(obj):\n    setattr(obj, 'flag', True)\n",
+                + "def configure(obj):\n    setattr(obj, 'flag', True)\n",
                 id="module-def-shadows-setattr",
             ),
             pytest.param(
@@ -313,7 +313,7 @@ class TestCheckArgumentMutation:
             ),
             pytest.param(
                 "def fill(obj, values):\n"
-                "    return [0 for obj[0] in values], [0 for obj.attr in values]\n",
+                + "    return [0 for obj[0] in values], [0 for obj.attr in values]\n",
                 id="comprehension-non-plain-target-skipped",
             ),
             pytest.param(
@@ -345,9 +345,9 @@ class TestCheckArgumentMutation:
 
     def test_InlineSuppression_SilencesFinding(self, tmp_path: Path) -> None:
         target = tmp_path / "formatter.py"
-        target.write_text(
+        _ = target.write_text(
             "def format_record(record):\n"
-            f"    record.extra = 1  # style: ignore[{RS_ARGUMENT_MUTATION}]\n",
+            + f"    record.extra = 1  # style: ignore[{RS_ARGUMENT_MUTATION}]\n",
             encoding="utf-8",
         )
 

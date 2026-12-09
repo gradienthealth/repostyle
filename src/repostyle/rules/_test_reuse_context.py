@@ -9,7 +9,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-_TestFunction = ast.AsyncFunctionDef | ast.FunctionDef
+TestFunction = ast.AsyncFunctionDef | ast.FunctionDef
 _BUILTINS = frozenset(dir(builtins))
 _DYNAMIC_NAMES = frozenset({"eval", "exec", "globals", "locals", "vars"})
 _UNSUPPORTED_REUSE_NODES = (
@@ -26,7 +26,7 @@ _UNSUPPORTED_REUSE_NODES = (
 
 
 @dataclass(frozen=True)
-class _ImportContext:
+class ImportContext:
     """Carries the external identities visible to one module."""
 
     imports: Mapping[str, str]
@@ -53,13 +53,13 @@ class _ImportContext:
 
 
 @dataclass(frozen=True)
-class _ReuseFunction:
+class ReuseFunction:
     """Pairs one candidate function with its module identities."""
 
-    node: _TestFunction
+    node: TestFunction
     path: Path
     scope: str
-    context: _ImportContext
+    context: ImportContext
 
     @property
     def qualified_name(self) -> str:
@@ -67,13 +67,13 @@ class _ReuseFunction:
         return f"{self.scope}.{self.node.name}" if self.scope else self.node.name
 
 
-def _import_context(tree: ast.Module, path: Path) -> _ImportContext:
+def import_context(tree: ast.Module, path: Path) -> ImportContext:
     """Returns the conservative module identities visible from `path`."""
     imports = _direct_imports(tree, path)
     rebound_names = _rebound_module_names(tree)
     for name in rebound_names:
-        imports.pop(name, None)
-    return _ImportContext(
+        _ = imports.pop(name, None)
+    return ImportContext(
         imports,
         frozenset(_module_bindings(tree)),
         frozenset(rebound_names),
@@ -121,7 +121,7 @@ def _import_from_origin(statement: ast.ImportFrom, path: Path) -> str:
     return ".".join(package)
 
 
-class _ModuleBindingCollector(ast.NodeVisitor):
+class _ModuleBindingCollector:
     """Collects module bindings without entering nested scopes."""
 
     def __init__(self) -> None:
@@ -129,57 +129,49 @@ class _ModuleBindingCollector(ast.NodeVisitor):
         self.counts: Counter[str] = Counter()
         self.has_wildcard_import = False
 
-    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
-        """Records the async definition name without entering its scope."""
-        self._record(node.name)
+    def visit(self, node: ast.AST) -> None:
+        """Walks `node` and records module-level bindings."""
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            self._record(node.name)
+            return
+        if isinstance(node, ast.Import | ast.ImportFrom):
+            self._record_import(node)
+            return
+        if isinstance(node, ast.Name):
+            if isinstance(node.ctx, ast.Store | ast.Del):
+                self._record(node.id)
+            return
+        if isinstance(node, ast.MatchStar):
+            if node.name:
+                self._record(node.name)
+            return
+        self._record_pattern(node)
+        for child in ast.iter_child_nodes(node):
+            self.visit(child)
 
-    def visit_ClassDef(self, node: ast.ClassDef) -> None:
-        """Records the class name without entering its scope."""
-        self._record(node.name)
+    def _record(self, name: str) -> None:
+        """Records one module binding occurrence."""
+        self.names.add(name)
+        self.counts[name] += 1
 
-    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-        """Records the definition name without entering its scope."""
-        self._record(node.name)
-
-    def visit_Import(self, node: ast.Import) -> None:
-        """Records imports nested in module control flow."""
-        for alias in node.names:
-            self._record(alias.asname or alias.name.split(".", 1)[0])
-
-    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
-        """Records imports nested in module control flow."""
+    def _record_import(self, node: ast.Import | ast.ImportFrom) -> None:
+        """Records bindings from an import nested in module control flow."""
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                self._record(alias.asname or alias.name.split(".", 1)[0])
+            return
         for alias in node.names:
             if alias.name == "*":
                 self.has_wildcard_import = True
             else:
                 self._record(alias.asname or alias.name)
 
-    def visit_MatchAs(self, node: ast.MatchAs) -> None:
-        """Records a pattern capture and visits its nested pattern."""
-        if node.name:
+    def _record_pattern(self, node: ast.AST) -> None:
+        """Records capture names on a pattern before visiting its children."""
+        if isinstance(node, ast.MatchAs) and node.name:
             self._record(node.name)
-        self.generic_visit(node)
-
-    def visit_MatchMapping(self, node: ast.MatchMapping) -> None:
-        """Records a mapping rest capture and visits nested patterns."""
-        if node.rest:
+        elif isinstance(node, ast.MatchMapping) and node.rest:
             self._record(node.rest)
-        self.generic_visit(node)
-
-    def visit_MatchStar(self, node: ast.MatchStar) -> None:
-        """Records a starred pattern capture."""
-        if node.name:
-            self._record(node.name)
-
-    def visit_Name(self, node: ast.Name) -> None:
-        """Records assignment targets."""
-        if isinstance(node.ctx, ast.Store | ast.Del):
-            self._record(node.id)
-
-    def _record(self, name: str) -> None:
-        """Records one module binding occurrence."""
-        self.names.add(name)
-        self.counts[name] += 1
 
 
 def _has_wildcard_import(tree: ast.Module) -> bool:
@@ -231,7 +223,7 @@ def _module_binding_collector(tree: ast.Module) -> _ModuleBindingCollector:
     return collector
 
 
-def _unsupported_reuse(function: _ReuseFunction) -> bool:
+def unsupported_reuse(function: ReuseFunction) -> bool:
     """Reports whether a function exceeds conservative matching boundaries."""
     if any(
         isinstance(child, ast.Name)
@@ -255,7 +247,7 @@ def _unsupported_reuse(function: _ReuseFunction) -> bool:
     return False
 
 
-def _definition_time_expressions(node: _TestFunction) -> Iterator[ast.expr]:
+def _definition_time_expressions(node: TestFunction) -> Iterator[ast.expr]:
     """Yields expressions evaluated while a function is defined."""
     yield from node.decorator_list
     if node.returns is not None:
@@ -276,7 +268,7 @@ def _definition_time_expressions(node: _TestFunction) -> Iterator[ast.expr]:
     yield from (item for item in arguments.kw_defaults if item is not None)
 
 
-def _dynamic_namespace_reference(expression: ast.expr, context: _ImportContext) -> bool:
+def _dynamic_namespace_reference(expression: ast.expr, context: ImportContext) -> bool:
     """Reports a callable reference that can inspect dynamic namespaces."""
     if isinstance(expression, ast.Name):
         if not isinstance(expression.ctx, ast.Load):
@@ -291,7 +283,7 @@ def _dynamic_namespace_reference(expression: ast.expr, context: _ImportContext) 
     return any(identity == f"builtins.{name}" for name in _DYNAMIC_NAMES)
 
 
-def _is_fixture(node: _TestFunction, context: _ImportContext) -> bool:
+def is_fixture(node: TestFunction, context: ImportContext) -> bool:
     """Reports whether a function carries a fixture decorator."""
     return any(
         _decorator_tail(decorator) == "fixture"
@@ -301,7 +293,7 @@ def _is_fixture(node: _TestFunction, context: _ImportContext) -> bool:
     )
 
 
-def _is_parametrized(node: _TestFunction, context: _ImportContext) -> bool:
+def is_parametrized(node: TestFunction, context: ImportContext) -> bool:
     """Reports whether a test already carries parametrization."""
     return any(
         _decorator_tail(decorator) == "parametrize"
@@ -311,7 +303,7 @@ def _is_parametrized(node: _TestFunction, context: _ImportContext) -> bool:
     )
 
 
-def _decorator_name(node: ast.expr, context: _ImportContext) -> str:
+def _decorator_name(node: ast.expr, context: ImportContext) -> str:
     """Returns a straightforward qualified expression identity."""
     expression = node.func if isinstance(node, ast.Call) else node
     if isinstance(expression, ast.Name):

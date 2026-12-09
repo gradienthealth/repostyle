@@ -17,7 +17,7 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import _parse_python, _walk_tree
+from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import RS_EQ_HASH_PAIRING, Violation
 
 # A class decorated with one of these synthesizes both `__eq__` and `__hash__`
@@ -43,10 +43,10 @@ def check_eq_hash_pairing(path: Path, source: str) -> Iterator[Violation]:
     half always fires regardless of bases, because overriding `__eq__` nulls
     `__hash__` whatever a base defined.
     """
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if isinstance(node, ast.ClassDef):
             yield from _pairing_violation(node)
 
@@ -64,8 +64,8 @@ def _pairing_violation(node: ast.ClassDef) -> Iterator[Violation]:
             node.col_offset + 1,
             RS_EQ_HASH_PAIRING,
             f"class '{node.name}' defines `__eq__` but not `__hash__`; Python "
-            f"sets `__hash__` to None, making instances unhashable -- define "
-            f"`__hash__` too, or set `__hash__ = None` to opt out explicitly",
+            + "sets `__hash__` to None, making instances unhashable -- define "
+            + "`__hash__` too, or set `__hash__ = None` to opt out explicitly",
         )
     elif has_hash and not has_eq and not _has_non_object_base(node):
         yield Violation(
@@ -73,7 +73,7 @@ def _pairing_violation(node: ast.ClassDef) -> Iterator[Violation]:
             node.col_offset + 1,
             RS_EQ_HASH_PAIRING,
             f"class '{node.name}' defines `__hash__` but not `__eq__`; define "
-            f"`__eq__` too so equality and hashing agree",
+            + "`__eq__` too so equality and hashing agree",
         )
 
 

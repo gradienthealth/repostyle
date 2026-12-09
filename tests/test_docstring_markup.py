@@ -27,16 +27,16 @@ _REQUIRES_PEP695 = pytest.mark.skipif(
 
 _ATTRIBUTES_BLOCK_HEADER = (
     "class Demographics:\n"
-    '    """Patient demographics.\n'
-    "\n"
-    "    Attributes:\n"
-    "        name: full name.\n"
-    '    """\n'
+    + '    """Patient demographics.\n'
+    + "\n"
+    + "    Attributes:\n"
+    + "        name: full name.\n"
+    + '    """\n'
 )
 _ATTRIBUTES_NO_BLOCK = 'class Demographics:\n    """Patient demographics."""\n'
 _ATTRIBUTES_INLINE_PROSE = (
     "class Demographics:\n"
-    '    """Mentions Attributes: inline but not as section header."""\n'
+    + '    """Mentions Attributes: inline but not as section header."""\n'
 )
 
 
@@ -109,12 +109,12 @@ class TestCheckUnbacktickedCodeReference:
             ),
             (
                 "from x import HttpClient\n\n\n"
-                'def f():\n    """Builds a HttpClient."""\n',
+                + 'def f():\n    """Builds a HttpClient."""\n',
                 "HttpClient",
             ),
             (
                 'def f(node):\n    """Reads node col_offset."""\n'
-                "    return node.col_offset\n",
+                + "    return node.col_offset\n",
                 "col_offset",
             ),
             (
@@ -123,7 +123,7 @@ class TestCheckUnbacktickedCodeReference:
             ),
             (
                 'def f(skip_lines):\n    """Does it.\n\n'
-                '    - drops skip_lines.\n    """\n',
+                + '    - drops skip_lines.\n    """\n',
                 "skip_lines",
             ),
         ],
@@ -156,15 +156,15 @@ class TestCheckUnbacktickedCodeReference:
             'def f() -> None:\n    """Does it.\n\n    >>> f() is None\n    """\n',
             'def f(count):\n    """Returns the retry_budget as a count."""\n',
             'def f(skip_lines):\n    """Does it.\n\n'
-            "    Args:\n        skip_lines: The lines to skip.\n    "
-            '"""\n',
+            + "    Args:\n        skip_lines: The lines to skip.\n    "
+            + '"""\n',
             'def f(config_path):\n    """Does it.\n\n'
-            "    Args:\n        config_path (str): the path.\n    "
-            '"""\n',
+            + "    Args:\n        config_path (str): the path.\n    "
+            + '"""\n',
             'WARNING = 1\n\n\ndef f():\n    """Does it. WARNING resets state."""\n',
             'A = 1\n\n\ndef f():\n    """A result is returned."""\n',
             "class Note:\n    pass\n\n\n"
-            'def f():\n    """Returns it. Please Note the order."""\n',
+            + 'def f():\n    """Returns it. Please Note the order."""\n',
             'def f() -> None:\n    """See https://x.com/api/None here."""\n',
             'def f(skip_lines):\n    """Writes gs://bucket/skip_lines out."""\n',
         ],
@@ -197,13 +197,13 @@ class TestCheckUnbacktickedSiblingSymbol:
     def test_TableAndColumnBesideBacktickedClass_FlagsBoth(self) -> None:
         source = (
             '"""Bumps rows below the new floor.\n\n'
-            "`ContinuousDiscoverySettings` now rejects a value, so a remote_aes\n"
-            "row with continuous_min_study_age below it fails to construct; the\n"
-            "remote_aes rows are bumped to the new floor.\n"
-            '"""\n'
-            "op.execute(\n"
-            '    "UPDATE remote_aes SET continuous_min_study_age = 1"\n'
-            ")\n"
+            + "`ContinuousDiscoverySettings` now rejects a value, so a remote_aes\n"
+            + "row with continuous_min_study_age below it fails to construct; the\n"
+            + "remote_aes rows are bumped to the new floor.\n"
+            + '"""\n'
+            + "op.execute(\n"
+            + '    "UPDATE remote_aes SET continuous_min_study_age = 1"\n'
+            + ")\n"
         )
         violations = list(check_unbackticked_sibling_symbol(Path("src/x.py"), source))
         # `remote_aes` is named twice in the prose but flagged once, so the two
@@ -219,9 +219,9 @@ class TestCheckUnbacktickedSiblingSymbol:
     def test_BoundNameSibling_LeftToRS036(self) -> None:
         source = (
             '"""Backticks `min_study_age`. Reads col_offset and remote_aes."""\n'
-            "def f():\n"
-            "    col_offset = 1\n"
-            '    return f"UPDATE remote_aes SET min_study_age = {col_offset}"\n'
+            + "def f():\n"
+            + "    col_offset = 1\n"
+            + '    return f"UPDATE remote_aes SET min_study_age = {col_offset}"\n'
         )
         violations = list(check_unbackticked_sibling_symbol(Path("src/x.py"), source))
         assert len(violations) == 1
@@ -232,19 +232,19 @@ class TestCheckUnbacktickedSiblingSymbol:
         [
             '"""Updates the remote_aes table."""\nx = "UPDATE remote_aes SET y = 1"\n',
             '"""Uses `remote_aes`. The status column drives it."""\n'
-            'x = "UPDATE remote_aes SET status = 1"\n',
+            + 'x = "UPDATE remote_aes SET status = 1"\n',
             '"""Uses `remote_aes` and `continuous_min_study_age`."""\n'
-            'x = "UPDATE remote_aes SET continuous_min_study_age = 1"\n',
+            + 'x = "UPDATE remote_aes SET continuous_min_study_age = 1"\n',
             '"""Uses `remote_aes`. Mentions some_other_field too."""\n'
-            'x = "UPDATE remote_aes SET y = 1"\n',
+            + 'x = "UPDATE remote_aes SET y = 1"\n',
             '"""Uses `status` here. Updates remote_aes too."""\n'
-            'x = "UPDATE remote_aes SET y = 1"\n',
+            + 'x = "UPDATE remote_aes SET y = 1"\n',
             '"""Bumps rows below the new floor.\n\n'
-            "The remote_aes rows shift.\n\n"
-            "Example:\n"
-            "    x = `HttpClient`\n"
-            '"""\n'
-            'x = "UPDATE remote_aes SET y = 1"\n',
+            + "The remote_aes rows shift.\n\n"
+            + "Example:\n"
+            + "    x = `HttpClient`\n"
+            + '"""\n'
+            + 'x = "UPDATE remote_aes SET y = 1"\n',
             '"""Imports study UIDs via `HttpClient`."""\nx = "load study UIDs"\n',
         ],
         ids=[
@@ -269,8 +269,8 @@ class TestCheckUnbacktickedSiblingSymbolInComments:
     def test_TableBesideBacktickedClassInBlock_Flags(self) -> None:
         source = (
             "# `ContinuousDiscoverySettings` now rejects a value, so a\n"
-            "# remote_aes row below the floor fails to load.\n"
-            'op.execute("UPDATE remote_aes SET a = 1")\n'
+            + "# remote_aes row below the floor fails to load.\n"
+            + 'op.execute("UPDATE remote_aes SET a = 1")\n'
         )
         violations = list(
             check_unbackticked_sibling_symbol_in_comments(Path("src/x.py"), source)
@@ -283,9 +283,9 @@ class TestCheckUnbacktickedSiblingSymbolInComments:
     def test_BoundNameSibling_LeftToRS036(self) -> None:
         source = (
             "# Backticks `min_study_age`. Reads col_offset and remote_aes.\n"
-            "def f():\n"
-            "    col_offset = 1\n"
-            '    return f"UPDATE remote_aes SET min_study_age = {col_offset}"\n'
+            + "def f():\n"
+            + "    col_offset = 1\n"
+            + '    return f"UPDATE remote_aes SET min_study_age = {col_offset}"\n'
         )
         violations = list(
             check_unbackticked_sibling_symbol_in_comments(Path("src/x.py"), source)
@@ -298,7 +298,7 @@ class TestCheckUnbacktickedSiblingSymbolInComments:
         [
             '# Updates the remote_aes table.\nx = "UPDATE remote_aes SET y = 1"\n',
             "# Uses `remote_aes` and `min_study_age`.\n"
-            'x = "UPDATE remote_aes SET min_study_age = 1"\n',
+            + 'x = "UPDATE remote_aes SET min_study_age = 1"\n',
         ],
         ids=[
             "no-backticked-trigger",
@@ -400,12 +400,12 @@ class TestCheckGluedCodeSpanInDocstrings:
         # check also excludes a fence.
         source = (
             "def f():\n"
-            '    """Doc.\n'
-            "\n"
-            "    ```\n"
-            "    xs = `Observation`s\n"
-            "    ```\n"
-            '    """\n'
+            + '    """Doc.\n'
+            + "\n"
+            + "    ```\n"
+            + "    xs = `Observation`s\n"
+            + "    ```\n"
+            + '    """\n'
         )
         assert list(check_glued_code_span_in_docstrings(Path("src/x.py"), source)) == []
 
@@ -414,11 +414,11 @@ class TestCheckGluedCodeSpanInDocstrings:
         # fenced; the segmenter excludes it as it does for the other doc rules.
         source = (
             "def f():\n"
-            '    """Parses input.\n'
-            "\n"
-            "    Example:\n"
-            "        result = `parse`d output\n"
-            '    """\n'
+            + '    """Parses input.\n'
+            + "\n"
+            + "    Example:\n"
+            + "        result = `parse`d output\n"
+            + '    """\n'
         )
         assert list(check_glued_code_span_in_docstrings(Path("src/x.py"), source)) == []
 
@@ -442,12 +442,12 @@ class TestCheckGluedCodeSpanInDocstrings:
         # not the collapsed-mapping case; the fence stays blanked, unscanned.
         source = (
             "def f():\n"
-            '    """Doc.\\nmore.\n'
-            "\n"
-            "    ```\n"
-            "    y = `item`s\n"
-            "    ```\n"
-            '    """\n'
+            + '    """Doc.\\nmore.\n'
+            + "\n"
+            + "    ```\n"
+            + "    y = `item`s\n"
+            + "    ```\n"
+            + '    """\n'
         )
         assert list(check_glued_code_span_in_docstrings(Path("src/x.py"), source)) == []
 

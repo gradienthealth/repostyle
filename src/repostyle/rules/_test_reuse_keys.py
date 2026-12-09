@@ -3,19 +3,21 @@
 from __future__ import annotations
 
 import ast
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
+from repostyle._config_values import is_object_list
 from repostyle.rules._test_reuse_context import (
-    _ImportContext,
-    _ReuseFunction,
-    _TestFunction,
+    ImportContext,
+    ReuseFunction,
+    TestFunction,
 )
 
 _SCALAR_TYPES = (type(None), bool, int, float, complex, str, bytes)
 
 
-def _function_key(
-    function: _ReuseFunction, *, should_preserve_parameter_names: bool
+def function_key(
+    function: ReuseFunction, *, should_preserve_parameter_names: bool
 ) -> object:
     """Returns a binding-aware key for a helper or fixture."""
     bindings = _function_bindings(
@@ -39,13 +41,17 @@ def _function_key(
         definition_state.node_key(function.node.returns),
         tuple(
             body_state.node_key(statement)
-            for statement in _without_docstring(function.node.body)
+            for statement in without_docstring(function.node.body)
         ),
     )
 
 
-def _parametrization_key(function: _ReuseFunction) -> tuple[object, tuple[str, ...]]:
-    """Returns the literal-abstracted test key and encountered values."""
+def parametrization_key(function: ReuseFunction) -> tuple[object, tuple[str, ...]]:
+    """Returns the literal-abstracted test key and encountered values.
+
+    Returns:
+        The normalized syntax key and the tuple of abstracted scalar literals.
+    """
     bindings = _function_bindings(function.node, should_preserve_parameter_names=True)
     signature_state = _NormalizationState(function.context, bindings)
     definition_state = _NormalizationState(function.context, {})
@@ -68,7 +74,7 @@ def _parametrization_key(function: _ReuseFunction) -> tuple[object, tuple[str, .
         definition_state.node_key(function.node.returns),
         tuple(
             body_state.node_key(statement)
-            for statement in _without_docstring(function.node.body)
+            for statement in without_docstring(function.node.body)
         ),
     )
     return key, tuple(body_state.literal_values)
@@ -102,13 +108,18 @@ def _arguments_key(
     )
 
 
-def _setup_prefix(function: _ReuseFunction) -> tuple[tuple[object, ...], int | None]:
-    """Returns leading assignment keys and the first call-bearing value."""
+def setup_prefix(function: ReuseFunction) -> tuple[tuple[object, ...], int | None]:
+    """Returns leading assignment keys and the first call-bearing value.
+
+    Returns:
+        The tuple of leading assignment keys and the 1-based index of the first
+        assignment containing a call, or `None` when none contains a call.
+    """
     bindings = _function_bindings(function.node, should_preserve_parameter_names=True)
     state = _NormalizationState(function.context, bindings)
     prefix: list[object] = []
     first_call_assignment: int | None = None
-    for statement in _without_docstring(function.node.body):
+    for statement in without_docstring(function.node.body):
         value = _simple_assignment_value(statement)
         if value is None:
             break
@@ -121,7 +132,7 @@ def _setup_prefix(function: _ReuseFunction) -> tuple[tuple[object, ...], int | N
 
 
 def _function_bindings(
-    node: _TestFunction, *, should_preserve_parameter_names: bool
+    node: TestFunction, *, should_preserve_parameter_names: bool
 ) -> dict[str, str]:
     """Assigns stable identities to parameters and local bindings."""
     bindings: dict[str, str] = {}
@@ -163,57 +174,54 @@ def _simple_assignment_value(statement: ast.stmt) -> ast.expr | None:
     return None
 
 
-def _without_docstring(statements: list[ast.stmt]) -> list[ast.stmt]:
+def without_docstring(statements: Sequence[ast.stmt]) -> tuple[ast.stmt, ...]:
     """Returns body statements after an optional leading docstring."""
     if statements and isinstance(statements[0], ast.Expr):
         value = statements[0].value
         if isinstance(value, ast.Constant) and isinstance(value.value, str):
-            return statements[1:]
-    return statements
+            return tuple(statements[1:])
+    return tuple(statements)
 
 
-class _BindingCollector(ast.NodeVisitor):
+class _BindingCollector:
     """Collects function-local names in source traversal order."""
 
     def __init__(self, bindings: dict[str, str]) -> None:
         self.bindings = bindings
 
-    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
-        """Stops at a nested async scope."""
-
-    def visit_ClassDef(self, node: ast.ClassDef) -> None:
-        """Stops at a nested class scope."""
-
-    def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
-        """Records an exception target before visiting its body."""
-        if node.name and node.name not in self.bindings:
-            self.bindings[node.name] = f"local:{len(self.bindings)}"
-        self.generic_visit(node)
-
-    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-        """Stops at a nested scope."""
-
-    def visit_Name(self, node: ast.Name) -> None:
-        """Records a stored name once."""
-        if isinstance(node.ctx, ast.Store | ast.Del) and node.id not in self.bindings:
-            self.bindings[node.id] = f"local:{len(self.bindings)}"
+    def visit(self, node: ast.AST) -> None:
+        """Records local bindings in `node` without entering nested scopes."""
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            return
+        if isinstance(node, ast.ExceptHandler):
+            if node.name and node.name not in self.bindings:
+                self.bindings[node.name] = f"local:{len(self.bindings)}"
+        elif isinstance(node, ast.Name):
+            if (
+                isinstance(node.ctx, ast.Store | ast.Del)
+                and node.id not in self.bindings
+            ):
+                self.bindings[node.id] = f"local:{len(self.bindings)}"
+            return
+        for child in ast.iter_child_nodes(node):
+            self.visit(child)
 
 
 @dataclass
 class _NormalizationState:
     """Carries name bindings and literal collection through one syntax key."""
 
-    context: _ImportContext
+    context: ImportContext
     bindings: dict[str, str]
     should_abstract_literals: bool = False
     is_inside_joined_string: bool = False
-    literal_values: list[str] = field(default_factory=list)
+    literal_values: list[str] = field(default_factory=list[str])
 
     def node_key(self, node: object) -> object:
         """Returns a hashable syntax key without source positions."""
         if node is None or isinstance(node, str | int | float | complex | bytes | bool):
             return node
-        if isinstance(node, list):
+        if is_object_list(node):
             return tuple(self.node_key(item) for item in node)
         if isinstance(node, ast.AST):
             return self._ast_node_key(node)
@@ -265,5 +273,8 @@ class _NormalizationState:
 
 def _is_multiline_string(value: object) -> bool:
     """Reports whether a literal carries structured, multi-line test input."""
-    newline = b"\n" if isinstance(value, bytes) else "\n"
-    return isinstance(value, str | bytes) and newline in value
+    if isinstance(value, str):
+        return "\n" in value
+    if isinstance(value, bytes):
+        return b"\n" in value
+    return False

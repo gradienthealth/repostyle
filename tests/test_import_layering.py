@@ -111,8 +111,8 @@ def _ban(source: str) -> str:
 def _target(
     tmp_path: Path, relative: str, source: str, table: str = _BANNED_TABLE
 ) -> Path:
-    (tmp_path / "pyproject.toml").write_text(table, encoding="utf-8")
+    _ = (tmp_path / "pyproject.toml").write_text(table, encoding="utf-8")
     target = tmp_path / relative
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(source, encoding="utf-8")
+    _ = target.write_text(source, encoding="utf-8")
     return target

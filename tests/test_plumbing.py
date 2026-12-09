@@ -40,17 +40,17 @@ class TestCheckForwardedCollaborator:
         [
             _FORWARDING_JUDGE,
             "from pkg.questions import Questions\n\n\n"
-            "class Judge:\n"
-            "    def __init__(self, workers: int, backoff: float) -> None:\n"
-            "        self._questions = Questions(workers=workers, backoff=backoff)\n",
+            + "class Judge:\n"
+            + "    def __init__(self, workers: int, backoff: float) -> None:\n"
+            + "        self._questions = Questions(workers=workers, backoff=backoff)\n",
             "from pkg.questions import Questions\n\n\n"
-            "class Judge:\n"
-            "    def __init__(self, workers: int, backoff: float) -> None:\n"
-            "        self._questions = Questions(workers, backoff)\n",
+            + "class Judge:\n"
+            + "    def __init__(self, workers: int, backoff: float) -> None:\n"
+            + "        self._questions = Questions(workers, backoff)\n",
             "from pkg import questions\n\n\n"
-            "class Judge:\n"
-            "    def __init__(self, workers: int, backoff: float) -> None:\n"
-            "        self._questions = questions.Questions(workers, backoff)\n",
+            + "class Judge:\n"
+            + "    def __init__(self, workers: int, backoff: float) -> None:\n"
+            + "        self._questions = questions.Questions(workers, backoff)\n",
         ],
         ids=[
             "through-self-attribute",
@@ -76,9 +76,9 @@ class TestCheckForwardedCollaborator:
     def test_ForwardedThroughTwoClasses_ReportsChainDepth(self, tmp_path: Path) -> None:
         runner = (
             "from pkg.judge import Judge\n\n\n"
-            "class Runner:\n"
-            "    def __init__(self, workers: int, backoff: float) -> None:\n"
-            "        self._judge = Judge(workers=workers, backoff=backoff)\n"
+            + "class Runner:\n"
+            + "    def __init__(self, workers: int, backoff: float) -> None:\n"
+            + "        self._judge = Judge(workers=workers, backoff=backoff)\n"
         )
         files = _pkg(
             tmp_path,
@@ -94,12 +94,12 @@ class TestCheckForwardedCollaborator:
     def test_ForwardingCycle_ReportsEqualDepths(self, tmp_path: Path) -> None:
         cycle = (
             "from pkg.{other} import {target}\n\n\n"
-            "class {name}:\n"
-            "    def __init__(self, workers: int, backoff: float) -> None:\n"
-            "        self._workers = workers\n"
-            "        self._backoff = backoff\n\n"
-            "    def build(self) -> object:\n"
-            "        return {target}(workers=self._workers, backoff=self._backoff)\n"
+            + "class {name}:\n"
+            + "    def __init__(self, workers: int, backoff: float) -> None:\n"
+            + "        self._workers = workers\n"
+            + "        self._backoff = backoff\n\n"
+            + "    def build(self) -> object:\n"
+            + "        return {target}(workers=self._workers, backoff=self._backoff)\n"
         )
         files = _pkg(
             tmp_path,
@@ -118,12 +118,12 @@ class TestCheckForwardedCollaborator:
         [
             {
                 "budget.py": "class CostBudget:\n"
-                "    def __init__(self, ceiling: float) -> None:\n"
-                "        self.ceiling = ceiling\n",
+                + "    def __init__(self, ceiling: float) -> None:\n"
+                + "        self.ceiling = ceiling\n",
                 "judge.py": "from pkg.budget import CostBudget\n\n\n"
-                "class Judge:\n"
-                "    def __init__(self, ceiling: float) -> None:\n"
-                "        self._budget = CostBudget(ceiling)\n",
+                + "class Judge:\n"
+                + "    def __init__(self, ceiling: float) -> None:\n"
+                + "        self._budget = CostBudget(ceiling)\n",
             },
             {
                 "questions.py": _QUESTIONS,
@@ -143,15 +143,15 @@ class TestCheckForwardedCollaborator:
             {
                 "questions.py": _QUESTIONS,
                 "judge.py": "import dataclasses\n\n"
-                "from pkg.questions import Questions\n\n\n"
-                "@dataclasses.dataclass\n"
-                "class Judge:\n"
-                "    workers: int\n"
-                "    backoff: float\n\n"
-                "    def check(self) -> int:\n"
-                "        return Questions(\n"
-                "            workers=self.workers, backoff=self.backoff\n"
-                "        ).ask()\n",
+                + "from pkg.questions import Questions\n\n\n"
+                + "@dataclasses.dataclass\n"
+                + "class Judge:\n"
+                + "    workers: int\n"
+                + "    backoff: float\n\n"
+                + "    def check(self) -> int:\n"
+                + "        return Questions(\n"
+                + "            workers=self.workers, backoff=self.backoff\n"
+                + "        ).ask()\n",
             },
             {
                 "questions.py": _QUESTIONS,
@@ -168,29 +168,31 @@ class TestCheckForwardedCollaborator:
             },
             {
                 "questions.py": _QUESTIONS,
-                "judge.py": "try:\n    from vendor import Questions\n"
-                "except ImportError:\n    Questions = None\n\n\n"
+                "judge.py": (
+                    "try:\n    from vendor import Questions\n"
+                    + "except ImportError:\n    Questions = None\n\n\n"
+                )
                 + _FORWARDING_JUDGE.split("\n", 3)[3],
             },
             {
                 "errors.py": "class TimeoutError(Exception):\n"
-                "    def __init__(self, operation: str, seconds: float) -> None:\n"
-                "        super().__init__(operation, seconds)\n",
+                + "    def __init__(self, operation: str, seconds: float) -> None:\n"
+                + "        super().__init__(operation, seconds)\n",
                 "judge.py": "class Judge:\n"
-                "    def __init__(self, operation: str, seconds: float) -> None:\n"
-                "        self._operation = operation\n"
-                "        self._seconds = seconds\n\n"
-                "    def check(self) -> None:\n"
-                "        raise TimeoutError(self._operation, self._seconds)\n",
+                + "    def __init__(self, operation: str, seconds: float) -> None:\n"
+                + "        self._operation = operation\n"
+                + "        self._seconds = seconds\n\n"
+                + "    def check(self) -> None:\n"
+                + "        raise TimeoutError(self._operation, self._seconds)\n",
             },
             {
                 "questions.py": _QUESTIONS,
                 "judge.py": "from pkg.questions import Questions\n\n\n"
-                "class Judge:\n"
-                "    def __init__(self, workers: int, backoff: float) -> None:\n"
-                "        self._make = lambda workers, backoff: Questions(\n"
-                "            workers=workers, backoff=backoff\n"
-                "        )\n",
+                + "class Judge:\n"
+                + "    def __init__(self, workers: int, backoff: float) -> None:\n"
+                + "        self._make = lambda workers, backoff: Questions(\n"
+                + "            workers=workers, backoff=backoff\n"
+                + "        )\n",
             },
             {
                 "questions.py": _QUESTIONS,
@@ -230,7 +232,7 @@ def _build(pairs: int, name: str = "Settings") -> str:
     keywords = "".join(f"    k{i}=arguments.k{i},\n" for i in range(pairs))
     return (
         f"from pkg.settings import {name}\n\n\n"
-        f"def build(arguments):\n    return {name}(\n{keywords}    )\n"
+        + f"def build(arguments):\n    return {name}(\n{keywords}    )\n"
     )
 
 
@@ -305,16 +307,16 @@ def _pkg(
     package: str = "pkg",
 ) -> list[tuple[Path, str]]:
     """Writes `modules` into a package under `tmp_path/src`, returning them."""
-    (tmp_path / "pyproject.toml").write_text(pyproject, encoding="utf-8")
+    _ = (tmp_path / "pyproject.toml").write_text(pyproject, encoding="utf-8")
     directory = tmp_path / "src" / package
     directory.mkdir(parents=True)
     for parent in [directory, *directory.parents]:
         if parent == tmp_path / "src":
             break
-        (parent / "__init__.py").write_text("", encoding="utf-8")
+        _ = (parent / "__init__.py").write_text("", encoding="utf-8")
     files: list[tuple[Path, str]] = []
     for name, source in modules.items():
         path = directory / name
-        path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding="utf-8")
         files.append((path, source))
     return files

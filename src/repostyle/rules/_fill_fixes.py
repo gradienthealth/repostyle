@@ -6,9 +6,10 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._shared import (
-    _join_source_lines,
-    _parse_python,
-    _walk_tree,
+    EMPTY_LINES,
+    join_source_lines,
+    parse_python,
+    walk_tree,
 )
 from repostyle.languages import COMMENT_SUFFIXES
 from repostyle.rules._comment_paragraphs import (
@@ -33,7 +34,7 @@ from repostyle.rules._violation import (
 
 
 def fix_doc_fill(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Rewraps docstring and comment paragraphs to their language's column.
 
@@ -53,7 +54,7 @@ def fix_doc_fill(
     """
     if path.suffix not in COMMENT_SUFFIXES:
         return source
-    if path.suffix == ".py" and _parse_python(path, source) is None:
+    if path.suffix == ".py" and parse_python(path, source) is None:
         return source
     source_lines = source.splitlines()
     replacements: list[_Replacement] = []
@@ -74,7 +75,7 @@ def fix_doc_fill(
         return source
     for start, stop, rewrapped in sorted(replacements, reverse=True):
         source_lines[start - 1 : stop] = rewrapped
-    return _join_source_lines(source, source_lines)
+    return join_source_lines(source, source_lines)
 
 
 _Replacement = tuple[int, int, tuple[str, ...]]
@@ -89,7 +90,7 @@ def check_double_space_after_period(path: Path, source: str) -> Iterator[Violati
     """
     if path.suffix not in COMMENT_SUFFIXES:
         return
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if path.suffix == ".py" and tree is None:
         return
     source_lines = source.splitlines()
@@ -105,7 +106,7 @@ def check_double_space_after_period(path: Path, source: str) -> Iterator[Violati
 
 
 def fix_double_space_in_docstrings(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Collapses each flagged double space outside comments, RS061's doc fix.
 
@@ -138,15 +139,15 @@ def fix_double_space_in_docstrings(
         changed = True
     if not changed:
         return source
-    return _join_source_lines(source, source_lines)
+    return join_source_lines(source, source_lines)
 
 
 def _docstring_linenos(path: Path, source: str) -> Iterator[int]:
     """Yields every line a Python string-literal statement occupies."""
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is None:
         return
-    for node in _walk_tree(tree):
+    for node in walk_tree(tree):
         if not internal_is_bare_string_literal_statement(node):
             continue
         start = node.value.lineno

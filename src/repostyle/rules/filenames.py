@@ -17,14 +17,15 @@ for any further fixed-name file rather than renaming it.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Final
 
 from repostyle._shared import (
-    _matches_config_glob,
-    _repostyle_table,
     find_config_file,
+    is_str_mapping,
+    matches_config_glob,
+    repostyle_table,
 )
 from repostyle.languages import language_for
 from repostyle.rules._violation import RS_FILENAME_CONVENTION, Violation
@@ -92,7 +93,7 @@ def check_filename_extension(path: Path) -> Iterator[Violation]:
         1,
         RS_FILENAME_CONVENTION,
         f"'{path.name}' uses the '{path.suffix}' extension; rename to "
-        f"'{path.stem}{preferred}'",
+        + f"'{path.stem}{preferred}'",
     )
 
 
@@ -124,18 +125,18 @@ def check_filename_casing(path: Path) -> Iterator[Violation]:
     )
 
 
-def _extension_map(table: dict[str, object]) -> dict[str, str]:
+def _extension_map(table: Mapping[str, object]) -> dict[str, str]:
     configured = table.get("filename-extensions", _DEFAULT_EXTENSION_MAP)
-    if not isinstance(configured, dict):
+    if not is_str_mapping(configured):
         return {}
-    return {str(key).lower(): str(value) for key, value in configured.items()}
+    return {key.lower(): str(value) for key, value in configured.items()}
 
 
-def _filename_case(table: dict[str, object]) -> str:
+def _filename_case(table: Mapping[str, object]) -> str:
     return str(table.get("filename-case", _DEFAULT_FILENAME_CASE)).lower()
 
 
-def _resolve_table(path: Path) -> dict[str, object] | None:
+def _resolve_table(path: Path) -> Mapping[str, object] | None:
     """Returns the `[tool.repostyle]` table for `path`, or `None` if exempt."""
     language = language_for(path)
     if language is not None and language.has_identifier_filenames:
@@ -143,14 +144,16 @@ def _resolve_table(path: Path) -> dict[str, object] | None:
     if path.name in DEFAULT_EXEMPT_FILENAMES:
         return None
     pyproject = find_config_file(path)
-    table = _repostyle_table(pyproject)
+    table = repostyle_table(pyproject)
     if _is_ignored(path, pyproject, table):
         return None
     return table
 
 
-def _is_ignored(path: Path, pyproject: Path | None, table: dict[str, object]) -> bool:
-    return _matches_config_glob(path, pyproject, table, "filename-ignore")
+def _is_ignored(
+    path: Path, pyproject: Path | None, table: Mapping[str, object]
+) -> bool:
+    return matches_config_glob(path, pyproject, table, "filename-ignore")
 
 
 def _name_segments(stem: str) -> list[str]:

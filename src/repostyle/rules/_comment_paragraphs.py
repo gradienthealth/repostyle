@@ -7,10 +7,11 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._shared import (
-    _DIRECTIVE_COMMENT_PATTERN,
-    _join_source_lines,
-    _parse_python,
-    _walk_tree,
+    DIRECTIVE_COMMENT_PATTERN,
+    EMPTY_LINES,
+    join_source_lines,
+    parse_python,
+    walk_tree,
 )
 from repostyle.languages import (
     COMMENT_SUFFIXES,
@@ -38,7 +39,7 @@ from repostyle.rules._violation import (
 
 
 def fix_double_space_in_comments(
-    path: Path, source: str, skip_lines: frozenset[int] = frozenset()
+    path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
     """Collapses sentence-ending double spaces in comments.
 
@@ -62,7 +63,7 @@ def fix_double_space_in_comments(
             changed = True
     if not changed:
         return source
-    return _join_source_lines(source, source_lines)
+    return join_source_lines(source, source_lines)
 
 
 def internal_fill_columns(path: Path) -> int:
@@ -82,9 +83,9 @@ def internal_fillable_units(
     folded block scalars.
     """
     source_lines = source.splitlines()
-    tree = _parse_python(path, source)
+    tree = parse_python(path, source)
     if tree is not None:
-        for node in _walk_tree(tree):
+        for node in walk_tree(tree):
             if internal_is_bare_string_literal_statement(node):
                 end = node.value.end_lineno
                 if end is None or end == node.value.lineno:
@@ -137,7 +138,7 @@ def _is_comment_directive(lineno: int, comment: str) -> bool:
     """Reports whether `comment` on `lineno` is a directive or PEP 263 line."""
     if lineno <= 2 and _PEP263_CODING_PATTERN.match(comment):
         return True
-    return _DIRECTIVE_COMMENT_PATTERN.match(comment_text(comment)) is not None
+    return DIRECTIVE_COMMENT_PATTERN.match(comment_text(comment)) is not None
 
 
 _PEP263_CODING_PATTERN = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*[-_.a-zA-Z0-9]+")
