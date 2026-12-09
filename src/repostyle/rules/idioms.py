@@ -27,26 +27,11 @@ from repostyle.rules._violation import (
 
 
 def check_deleted_parameter(path: Path, source: str) -> Iterator[Violation]:
-    """Flags parameters discarded with a leading `del` statement.
+    """Flags parameters discarded by a `del` that opens a function body.
 
-    Ruff ARG and pylint W0613 both count `del param` as a use, so a leading
-    `del` silences unused-argument checks instead of removing the dead
-    parameter or marking an interface-required one with a leading underscore.
-    Reports each bare parameter name deleted by a `del` statement that comes
-    before any other statement in a function or method body, with only an
-    optional docstring allowed ahead of it. Consecutive leading `del`
-    statements that delete only bare parameters of that function are all
-    checked; a `del` targeting anything else (such as an attribute, a
-    subscript, or a non-parameter name) ends the leading run after reporting
-    any bare parameter targets in that statement.
-
-    Covers single- and multi-target `del` statements (including parenthesized
-    tuples and lists), positional-only, positional-or-keyword, keyword-only,
-    and variadic (`*args`, `**kwargs`) parameters, methods (including `self`
-    and `cls`), `async def`, nested functions, and test files. Resolves names
-    against the function's own parameter list only, ignoring attribute and
-    subscript targets (`del self.x`, `del d[k]`) and any `del` that follows
-    another statement in the body.
+    Ruff ARG and pylint W0613 count `del param` as a use, so the `del` hides an
+    unused parameter. Only `del` statements ahead of any other statement, after
+    an optional docstring, are checked; a later `del` usually frees memory.
     """
     tree = _parse_python(path, source)
     if tree is None:
