@@ -1,9 +1,12 @@
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from repostyle.rules import RS_DUPLICATE_TYPE_NAME, check_duplicate_type_name
+
+_TreeWriter = Callable[..., list[tuple[Path, str]]]
 
 # A `type` statement is a SyntaxError before 3.12, so no module holds one there
 _REQUIRES_PEP695 = pytest.mark.skipif(
@@ -30,9 +33,9 @@ class TestCheckDuplicateTypeName:
         ids=["classes", "type-statements", "type-alias-annotations", "class-and-alias"],
     )
     def test_NameDefinedInTwoModules_FlagsBoth(
-        self, tmp_path: Path, first: str, second: str
+        self, write_tree: _TreeWriter, first: str, second: str
     ) -> None:
-        files = _tree(tmp_path, {"pkg/a.py": first, "pkg/sub/b.py": second})
+        files = write_tree({"pkg/a.py": first, "pkg/sub/b.py": second})
         findings = sorted(
             (path.name, v.rule) for path, v in check_duplicate_type_name(files)
         )
@@ -41,9 +44,10 @@ class TestCheckDuplicateTypeName:
             ("b.py", RS_DUPLICATE_TYPE_NAME),
         ]
 
-    def test_NameDefinedInTwoModules_NamesTheOtherSite(self, tmp_path: Path) -> None:
-        files = _tree(
-            tmp_path,
+    def test_NameDefinedInTwoModules_NamesTheOtherSite(
+        self, write_tree: _TreeWriter
+    ) -> None:
+        files = write_tree(
             {
                 "pkg/a.py": "class Clock:\n    pass\n",
                 "pkg/b.py": "\n\nclass Clock: ...\n",
@@ -54,10 +58,10 @@ class TestCheckDuplicateTypeName:
         assert "src/pkg/a.py:1;" in messages["b.py"]
 
     def test_NameDefinedInFiveModules_ListsThreeAndCountsTheRest(
-        self, tmp_path: Path
+        self, write_tree: _TreeWriter
     ) -> None:
         modules = {f"pkg/m{n}.py": "class Clock: ...\n" for n in range(5)}
-        files = _tree(tmp_path, modules)
+        files = write_tree(modules)
         messages = {p.name: v.message for p, v in check_duplicate_type_name(files)}
         assert ", and 1 more;" in messages["m0.py"]
 
@@ -127,18 +131,19 @@ class TestCheckDuplicateTypeName:
         ],
     )
     def test_NameDefinedOnceInScope_NoViolation(
-        self, tmp_path: Path, modules: dict[str, str], pyproject: str
+        self, write_tree: _TreeWriter, modules: dict[str, str], pyproject: str
     ) -> None:
-        files = _tree(tmp_path, modules, pyproject)
+        files = write_tree(modules, pyproject)
         assert list(check_duplicate_type_name(files)) == []
 
-    def test_NestedConfigSortsFirst_EachModuleReadsItsOwn(self, tmp_path: Path) -> None:
+    def test_NestedConfigSortsFirst_EachModuleReadsItsOwn(
+        self, tmp_path: Path, write_tree: _TreeWriter
+    ) -> None:
         modules = {
             "components/one/a.py": "class InputData: ...\n",
             "components/two/b.py": "class InputData: ...\n",
         }
-        files = _tree(
-            tmp_path,
+        files = write_tree(
             modules,
             '[tool.repostyle]\ntype-name-scopes = ["src/components/*"]\n',
         )
@@ -157,22 +162,3 @@ class TestCheckDuplicateTypeName:
             _ = path.write_text("class Clock: ...\n", encoding="utf-8")
             files.append((path, "class Clock: ...\n"))
         assert list(check_duplicate_type_name(files)) == []
-
-
-def _tree(
-    tmp_path: Path, modules: dict[str, str], pyproject: str = ""
-) -> list[tuple[Path, str]]:
-    """Writes `modules` under `tmp_path/src` as packages, returning them."""
-    _ = (tmp_path / "pyproject.toml").write_text(pyproject, encoding="utf-8")
-    src = tmp_path / "src"
-    files: list[tuple[Path, str]] = []
-    for name, source in modules.items():
-        path = src / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        for parent in path.parents:
-            if parent == src:
-                break
-            (parent / "__init__.py").touch()
-        _ = path.write_text(source, encoding="utf-8")
-        files.append((path, source))
-    return files

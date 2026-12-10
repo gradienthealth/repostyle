@@ -114,6 +114,9 @@ from repostyle.rules.naming.naming import (
 from repostyle.rules.naming.naming import (
     check_predicate_function_naming as check_predicate_function_naming,
 )
+from repostyle.rules.naming.type_definitions import (
+    check_duplicate_type_definition as check_duplicate_type_definition,
+)
 from repostyle.rules.naming.type_names import (
     check_duplicate_type_name as check_duplicate_type_name,
 )

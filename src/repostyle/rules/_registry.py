@@ -30,6 +30,7 @@ from repostyle.rules._violation import (
     RS_DOCSTRING_SECTION_ORDER,
     RS_DOUBLE_SPACE_AFTER_PERIOD,
     RS_DUPLICATE_DOCSTRING_SECTION,
+    RS_DUPLICATE_TYPE_DEFINITION,
     RS_DUPLICATE_TYPE_NAME,
     RS_ELEMENT_ORDER,
     RS_EMPTY_CATCH_REASON,
@@ -81,6 +82,7 @@ from repostyle.rules._violation import (
     Violation,
 )
 from repostyle.rules.java import RULES as JAVA_RULES
+from repostyle.rules.naming.type_definitions import check_duplicate_type_definition
 from repostyle.rules.naming.type_names import check_duplicate_type_name
 from repostyle.rules.records.containers import check_mutable_container_exposure
 from repostyle.rules.records.plumbing import (
@@ -123,6 +125,7 @@ PACKAGE_RULES: Final[dict[str, tuple[PackageCheck, ...]]] = {
     RS_FORWARDED_COLLABORATOR: (check_forwarded_collaborator,),
     RS_PARALLEL_CONSTRUCTION: (check_parallel_construction,),
     RS_DUPLICATE_TYPE_NAME: (check_duplicate_type_name,),
+    RS_DUPLICATE_TYPE_DEFINITION: (check_duplicate_type_definition,),
     RS_TEST_ONLY_NAME: (check_test_only_name,),
     RS_RECORD_UNPACKED_TO_TUPLE: (check_record_unpacked_to_tuple,),
     RS_MUTABLE_CONTAINER_EXPOSURE: (check_mutable_container_exposure,),
@@ -146,6 +149,7 @@ RULE_SEVERITY: Final[dict[str, Severity]] = {
     RS_FORWARDED_COLLABORATOR: Severity.WARNING,
     RS_PARALLEL_CONSTRUCTION: Severity.WARNING,
     RS_DUPLICATE_TYPE_NAME: Severity.WARNING,
+    RS_DUPLICATE_TYPE_DEFINITION: Severity.WARNING,
     RS_DOC_VALUE_SIGNAL: Severity.WARNING,
     RS_ELEMENT_ORDER: Severity.WARNING,
     RS_SUMMARY_COMMENT_AS_DOCSTRING: Severity.WARNING,

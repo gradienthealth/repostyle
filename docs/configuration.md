@@ -160,7 +160,7 @@ parallel-construction-min-pairs = 8
 type-name-scopes = ["components/*"]
 ```
 
-RS075 compares type names within a scope, by default each top-level package. Each directory inside a package that matches a `type-name-scopes` glob is a scope of its own, so a repository whose subpackages ship independently can reuse a name such as `InputData` in each.
+RS075 compares type names, and RS086 enum and type alias bodies, within a scope, by default each top-level package. Each directory inside a package that matches a `type-name-scopes` glob is a scope of its own, so a repository whose subpackages ship independently can reuse a name such as `InputData` in each.
 
 ## Suppress a finding
 
