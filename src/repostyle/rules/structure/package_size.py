@@ -7,6 +7,7 @@ from pathlib import Path
 
 from repostyle._shared import (
     find_config_file,
+    matches_config_glob,
     positive_int,
     relative_to_pyproject,
     repostyle_table,
@@ -22,14 +23,14 @@ def check_package_module_count(
 ) -> Iterator[tuple[Path, Violation]]:
     """Warns on each module of a directory holding too many direct modules.
 
-    A directory's direct `.py` modules are counted, leaving out `__init__.py`
-    and the modules of its subdirectories. A directory without `__init__.py`,
-    such as `tests/`, counts the same way. When the count exceeds
-    `package-module-limit` (default 30), every module in the directory is
-    reported at its first line, so a change that touches or adds one of them
-    sees the finding. A wide flat package hides its structure; subpackages
-    grouped by concept make the boundaries visible and enforceable with import
-    contracts.
+    A directory's direct `.py` modules are counted, leaving out `__init__.py`,
+    modules an `exclude` glob matches, and the modules of its subdirectories. A
+    directory without `__init__.py`, such as `tests/`, counts the same way.
+    When the count exceeds `package-module-limit` (default 30), every module in
+    the directory is reported at its first line, so a change that touches or
+    adds one of them sees the finding. A wide flat package hides its structure;
+    subpackages grouped by concept make the boundaries visible and enforceable
+    with import contracts.
     """
     for directory, modules in _modules_by_directory(files).items():
         config = find_config_file(modules[0])
@@ -52,9 +53,19 @@ def check_package_module_count(
 def _modules_by_directory(
     files: Sequence[tuple[Path, str]],
 ) -> dict[Path, list[Path]]:
-    """Groups the non-`__init__` Python modules by their parent directory."""
+    """Groups the counted Python modules by their parent directory."""
     grouped: dict[Path, list[Path]] = {}
     for path, _ in files:
-        if path.suffix == ".py" and path.name != "__init__.py":
+        if (
+            path.suffix == ".py"
+            and path.name != "__init__.py"
+            and not _is_excluded(path)
+        ):
             grouped.setdefault(path.parent, []).append(path)
     return grouped
+
+
+def _is_excluded(path: Path) -> bool:
+    """Reports whether a `[tool.repostyle] exclude` glob matches `path`."""
+    config = find_config_file(path)
+    return matches_config_glob(path, config, repostyle_table(config), "exclude")

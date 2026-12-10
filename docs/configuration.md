@@ -142,7 +142,7 @@ RS062 and RS066 count physical code lines. Blank lines, comment-only lines, modu
 package-module-limit = 30
 ```
 
-RS085 counts each directory's direct `.py` modules, leaving out `__init__.py` and subpackage modules, and warns on every module of a directory over the limit. The value must be a positive integer.
+RS085 counts each directory's direct `.py` modules, leaving out `__init__.py`, excluded modules, and subpackage modules, and warns on every module of a directory over the limit. The value must be a positive integer.
 
 ## Configure parallel construction
 

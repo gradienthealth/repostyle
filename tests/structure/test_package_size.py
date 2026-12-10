@@ -49,13 +49,18 @@ class TestCheckPackageModuleCount:
 
     @pytest.mark.parametrize(
         "extra",
-        [("__init__.py",), ("sub/module_a.py", "sub/module_b.py")],
-        ids=["init-module", "subpackage-modules"],
+        [
+            ("__init__.py",),
+            ("sub/module_a.py", "sub/module_b.py"),
+            ("stub_pb2.py", "other_pb2.py"),
+        ],
+        ids=["init-module", "subpackage-modules", "excluded-modules"],
     )
     def test_ModulesOutsideDirectCount_AreNotCounted(
         self, tmp_path: Path, extra: tuple[str, ...]
     ) -> None:
-        files = _write_modules(tmp_path, "src/wren", 3, _LIMITED)
+        pyproject = _LIMITED + 'exclude = ["*_pb2.py"]\n'
+        files = _write_modules(tmp_path, "src/wren", 3, pyproject)
         for name in extra:
             path = tmp_path / "src" / "wren" / name
             path.parent.mkdir(parents=True, exist_ok=True)
