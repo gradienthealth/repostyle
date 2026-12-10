@@ -51,6 +51,9 @@ from repostyle.rules._violation import (
 from repostyle.rules._violation import (
     RS_DUPLICATE_DOCSTRING_SECTION as RS_DUPLICATE_DOCSTRING_SECTION,
 )
+from repostyle.rules._violation import (
+    RS_DUPLICATE_TYPE_DEFINITION as RS_DUPLICATE_TYPE_DEFINITION,
+)
 from repostyle.rules._violation import RS_DUPLICATE_TYPE_NAME as RS_DUPLICATE_TYPE_NAME
 from repostyle.rules._violation import (
     RS_DURATION_AS_TIMEDELTA as RS_DURATION_AS_TIMEDELTA,

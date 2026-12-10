@@ -10,22 +10,20 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from fnmatch import fnmatch
 from pathlib import Path
 
-from repostyle._ast_helpers import is_type_alias
 from repostyle._shared import (
     find_config_file,
     is_test_file,
     parse_python,
     relative_to_pyproject,
-    repostyle_table,
-    string_list,
 )
 from repostyle.rules._violation import RS_DUPLICATE_TYPE_NAME, Violation
-
-_TYPE_NAME_SCOPES_KEY = "type-name-scopes"
-_LISTED_SITES = 3
+from repostyle.rules.naming._type_scopes import (
+    listed_sites,
+    type_alias_name,
+    type_scope,
+)
 
 
 def check_duplicate_type_name(
@@ -69,7 +67,7 @@ def _definitions_by_name(
         tree = parse_python(path, source)
         if not isinstance(tree, ast.Module) or is_test_file(Path(relative)):
             continue
-        scope = _scope(path, config)
+        scope = type_scope(path, config)
         if scope is None:
             continue
         for node in tree.body:
@@ -93,10 +91,10 @@ class _Definition:
 
     def violation(self, name: str, others: list[_Definition]) -> Violation:
         """Builds the finding on this definition, naming the others."""
-        sites = [f"{other.relative}:{other.node.lineno}" for other in others]
-        listed = ", ".join(sites[:_LISTED_SITES])
-        if len(sites) > _LISTED_SITES:
-            listed += f", and {len(sites) - _LISTED_SITES} more"
+        listed = listed_sites(
+            [f"{other.relative}:{other.node.lineno}" for other in others],
+            len(others),
+        )
         return Violation(
             self.node.lineno,
             self.node.col_offset + 1,
@@ -111,16 +109,7 @@ def _defined_type_name(node: ast.stmt) -> str | None:
     """Returns the type name a top-level statement defines, if any."""
     if isinstance(node, ast.ClassDef):
         return None if _extends_namesake(node) else node.name
-    if is_type_alias(node):
-        return node.name.id
-    if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-        note = node.annotation
-        note_name = note.attr if isinstance(note, ast.Attribute) else None
-        if isinstance(note, ast.Name):
-            note_name = note.id
-        if note_name == "TypeAlias":
-            return node.target.id
-    return None
+    return type_alias_name(node)
 
 
 def _extends_namesake(node: ast.ClassDef) -> bool:
@@ -133,38 +122,3 @@ def _extends_namesake(node: ast.ClassDef) -> bool:
         if isinstance(origin, ast.Attribute) and origin.attr == node.name:
             return True
     return False
-
-
-def _scope(path: Path, config: Path | None) -> Path | None:
-    """Returns the directory whose modules share type names, `None` for none.
-
-    The scope is the module's top-level package below the config file's
-    directory, or the shallowest directory inside that package, the package
-    included, that matches a `type-name-scopes` glob.
-    """
-    root = config.parent.resolve() if config is not None else None
-    package = _top_package(path, root)
-    if package is None:
-        return None
-    globs = string_list(repostyle_table(config), _TYPE_NAME_SCOPES_KEY)
-    inner = path.resolve().parent.relative_to(package)
-    for directory in [*reversed(inner.parents), inner]:
-        candidate = package / directory
-        relative = relative_to_pyproject(candidate, config)
-        if any(fnmatch(relative, glob) for glob in globs):
-            return candidate
-    return package
-
-
-def _top_package(path: Path, root: Path | None) -> Path | None:
-    """Returns the outermost package holding a module, below `root`, if any.
-
-    A repository root that carries an `__init__.py` is not itself a package
-    here, so each top-level directory under it stays its own scope.
-    """
-    top = path.resolve().parent
-    if top == root or not (top / "__init__.py").exists():
-        return None
-    while top.parent != root and (top.parent / "__init__.py").exists():
-        top = top.parent
-    return top
