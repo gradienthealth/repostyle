@@ -18,13 +18,19 @@ from repostyle.rules._violation import (
 from repostyle.rules.structure.module_size import (
     check_test_module_size,
 )
-from repostyle.rules.testing.testing import (
-    check_behavior_verification_only,
-    check_conditional_test_logic,
-    check_excessive_mocking,
+from repostyle.rules.testing.file_assertions import (
     check_file_literal_restatement,
+)
+from repostyle.rules.testing.mocks import (
+    check_behavior_verification_only,
+    check_excessive_mocking,
     check_no_mock_patch,
+)
+from repostyle.rules.testing.test_control_flow import (
+    check_conditional_test_logic,
     check_sleepy_test,
+)
+from repostyle.rules.testing.test_naming import (
     check_test_naming,
 )
 from repostyle.rules.testing.testing_reuse import (

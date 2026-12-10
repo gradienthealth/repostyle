@@ -17,30 +17,6 @@ from repostyle.rules._violation import (
     RS_BANNED_ABBREVIATION,
     Violation,
 )
-from repostyle.rules.naming.naming_special import (
-    DISCOURAGED_CLASS_SUFFIXES as DISCOURAGED_CLASS_SUFFIXES,
-)
-from repostyle.rules.naming.naming_special import (
-    DISFAVORED_GCP_TERMS as DISFAVORED_GCP_TERMS,
-)
-from repostyle.rules.naming.naming_special import (
-    GCP_COLLECTION_NOUNS as GCP_COLLECTION_NOUNS,
-)
-from repostyle.rules.naming.naming_special import (
-    check_discouraged_class_suffix as check_discouraged_class_suffix,
-)
-from repostyle.rules.naming.naming_special import (
-    check_exception_alias as check_exception_alias,
-)
-from repostyle.rules.naming.naming_special import (
-    check_gcp_bare_identifier as check_gcp_bare_identifier,
-)
-from repostyle.rules.naming.naming_special import (
-    check_no_make_in_production as check_no_make_in_production,
-)
-from repostyle.rules.naming.naming_special import (
-    disfavored_gcp_terms_in_prose as disfavored_gcp_terms_in_prose,
-)
 
 CAPWORDS_WORD_PATTERN: Final = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+")
 

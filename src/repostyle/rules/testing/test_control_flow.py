@@ -15,7 +15,7 @@ from repostyle.rules._violation import (
 )
 from repostyle.rules.testing._fixture_resolution import internal_test_functions
 
-SLEEP_MODULES: Final = frozenset({"time", "asyncio"})
+_SLEEP_MODULES: Final = frozenset({"time", "asyncio"})
 _BRANCH_STATEMENTS = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try)
 _BranchStatement = ast.If | ast.For | ast.AsyncFor | ast.While | ast.Try
 
@@ -52,7 +52,7 @@ def check_sleepy_test(path: Path, source: str) -> Iterator[Violation]:
                 and isinstance(node.func, ast.Attribute)
                 and node.func.attr == "sleep"
                 and isinstance(node.func.value, ast.Name)
-                and node.func.value.id in SLEEP_MODULES
+                and node.func.value.id in _SLEEP_MODULES
                 and not _is_zero_sleep(node)
             ):
                 yield Violation(

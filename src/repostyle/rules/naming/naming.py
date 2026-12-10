@@ -45,15 +45,6 @@ from repostyle.rules.naming.naming_boole import (
     check_predicate_function_naming as check_predicate_function_naming,
 )
 from repostyle.rules.naming.naming_special import (
-    DISCOURAGED_CLASS_SUFFIXES as DISCOURAGED_CLASS_SUFFIXES,
-)
-from repostyle.rules.naming.naming_special import (
-    DISFAVORED_GCP_TERMS as DISFAVORED_GCP_TERMS,
-)
-from repostyle.rules.naming.naming_special import (
-    GCP_COLLECTION_NOUNS as GCP_COLLECTION_NOUNS,
-)
-from repostyle.rules.naming.naming_special import (
     check_discouraged_class_suffix as check_discouraged_class_suffix,
 )
 from repostyle.rules.naming.naming_special import (

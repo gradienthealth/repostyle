@@ -1,8 +1,5 @@
 """Rules that require docstrings to explain their values in prose."""
 
-from repostyle.rules.contracts._doc_value_analysis import (
-    DOC_VALUE_COMPLEXITY_FLOOR as DOC_VALUE_COMPLEXITY_FLOOR,
-)
 from repostyle.rules.contracts._doc_value_checks import (
     check_arg_described_in_prose as check_arg_described_in_prose,
 )

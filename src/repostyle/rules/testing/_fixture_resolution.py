@@ -84,7 +84,7 @@ def _requested_fixtures(
     arguments = function.args
     requested: list[InternalTestFunction] = []
     for argument in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs):
-        if argument.arg in _SELF_ARGUMENTS or argument.arg in INERT_PYTEST_FIXTURES:
+        if argument.arg in _SELF_ARGUMENTS or argument.arg in _INERT_PYTEST_FIXTURES:
             continue
         fixture = scopes.get((owner, argument.arg)) or scopes.get(("", argument.arg))
         if fixture is None:
@@ -93,7 +93,7 @@ def _requested_fixtures(
     return requested
 
 
-INERT_PYTEST_FIXTURES: Final = frozenset(
+_INERT_PYTEST_FIXTURES: Final = frozenset(
     {
         "capfd",
         "capfdbinary",

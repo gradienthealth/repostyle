@@ -27,8 +27,8 @@ from repostyle.rules._violation import (
     Violation,
 )
 
-DEFAULT_TAGS: Final = ("TODO", "FIXME", "NOTE", "HACK")
-DEFAULT_TICKET_PATTERN: Final = r"[A-Z]+-\d+|NO-ISSUE"
+_DEFAULT_TAGS: Final = ("TODO", "FIXME", "NOTE", "HACK")
+_DEFAULT_TICKET_PATTERN: Final = r"[A-Z]+-\d+|NO-ISSUE"
 _KNOWN_ALIASES = frozenset({"XXX", "BUG", "TBD", "OPTIMIZE", "REVIEW", "WIP"})
 _LEADING_TOKEN_PATTERN = re.compile(
     rf"^(?:{MARKER_PATTERN.pattern})\s*([A-Za-z]+)([(:]?)"
@@ -157,7 +157,7 @@ def _resolve_config(path: Path) -> tuple[tuple[str, ...], str]:
     """Returns the allowed tags and ticket pattern for the repo of `path`."""
     pyproject = find_config_file(path)
     if pyproject is None:
-        return DEFAULT_TAGS, DEFAULT_TICKET_PATTERN
+        return _DEFAULT_TAGS, _DEFAULT_TICKET_PATTERN
     return _comment_tag_config(pyproject)
 
 
@@ -170,6 +170,6 @@ def _comment_tag_config(pyproject: Path) -> tuple[tuple[str, ...], str]:
     """
     table = repostyle_table(pyproject)
     return (
-        comment_tags(table, DEFAULT_TAGS),
-        comment_ticket_pattern(table, DEFAULT_TICKET_PATTERN),
+        comment_tags(table, _DEFAULT_TAGS),
+        comment_ticket_pattern(table, _DEFAULT_TICKET_PATTERN),
     )

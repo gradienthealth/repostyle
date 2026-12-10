@@ -16,17 +16,17 @@ from repostyle.rules._violation import (
 )
 from repostyle.rules.testing._fixture_resolution import internal_test_functions
 
-EXCESSIVE_MOCK_LIMIT: Final = 3
-FAKES_PATH_FRAGMENT: Final = "tests/fakes/"
-FORBIDDEN_MOCK_MODULES: Final = frozenset({"unittest.mock", "mock"})
-MOCK_CONSTRUCTORS: Final = frozenset(
+_EXCESSIVE_MOCK_LIMIT: Final = 3
+_FAKES_PATH_FRAGMENT: Final = "tests/fakes/"
+_FORBIDDEN_MOCK_MODULES: Final = frozenset({"unittest.mock", "mock"})
+_MOCK_CONSTRUCTORS: Final = frozenset(
     {"Mock", "MagicMock", "AsyncMock", "NonCallableMock", "patch"}
 )
 
 
 def check_no_mock_patch(path: Path, source: str) -> Iterator[Violation]:
     """Rejects mock-library imports outside the fake implementation tree."""
-    if FAKES_PATH_FRAGMENT in posix(path):
+    if _FAKES_PATH_FRAGMENT in posix(path):
         return
     tree = parse_python(path, source)
     if tree is None:
@@ -60,12 +60,12 @@ def check_excessive_mocking(path: Path, source: str) -> Iterator[Violation]:
             for node in ast.walk(statement)
             if isinstance(node, ast.Call) and _mock_construct_name(node.func)
         )
-        if count > EXCESSIVE_MOCK_LIMIT:
+        if count > _EXCESSIVE_MOCK_LIMIT:
             yield Violation(
                 function.lineno,
                 function.col_offset + 1,
                 RS_EXCESSIVE_MOCKING,
-                f"test '{function.name}' builds {count} mocks; over {EXCESSIVE_MOCK_LIMIT} marks where to look, not that any one mock is wrong",
+                f"test '{function.name}' builds {count} mocks; over {_EXCESSIVE_MOCK_LIMIT} marks where to look, not that any one mock is wrong",
             )
 
 
@@ -111,13 +111,13 @@ def _is_mock_decorator(decorator: ast.expr) -> bool:
 def _mock_construct_name(function: ast.expr) -> str | None:
     """Returns the mock constructor a call target names, or `None`."""
     if isinstance(function, ast.Name):
-        return function.id if function.id in MOCK_CONSTRUCTORS else None
+        return function.id if function.id in _MOCK_CONSTRUCTORS else None
     if isinstance(function, ast.Attribute):
-        if function.attr in MOCK_CONSTRUCTORS:
+        if function.attr in _MOCK_CONSTRUCTORS:
             return function.attr
         if (
             isinstance(function.value, ast.Name)
-            and function.value.id in MOCK_CONSTRUCTORS
+            and function.value.id in _MOCK_CONSTRUCTORS
         ):
             return function.value.id
     return None
@@ -126,7 +126,7 @@ def _mock_construct_name(function: ast.expr) -> str | None:
 def _offending_mock_import(node: ast.AST) -> str | None:
     """Returns the forbidden mock import a node makes, or `None`."""
     if isinstance(node, ast.ImportFrom):
-        if node.module in FORBIDDEN_MOCK_MODULES:
+        if node.module in _FORBIDDEN_MOCK_MODULES:
             return f"from {node.module} import ..."
         if node.module == "unittest" and any(
             alias.name == "mock" for alias in node.names
@@ -135,7 +135,7 @@ def _offending_mock_import(node: ast.AST) -> str | None:
     if isinstance(node, ast.Import):
         for alias in node.names:
             if (
-                alias.name in FORBIDDEN_MOCK_MODULES
+                alias.name in _FORBIDDEN_MOCK_MODULES
                 or alias.name.split(".", 1)[0] == "mock"
             ):
                 return f"import {alias.name}"

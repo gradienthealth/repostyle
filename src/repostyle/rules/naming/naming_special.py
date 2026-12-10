@@ -23,7 +23,7 @@ from repostyle.rules._violation import (
     Violation,
 )
 
-DISFAVORED_GCP_TERMS: Final[dict[str, str]] = {
+_DISFAVORED_GCP_TERMS: Final[dict[str, str]] = {
     "Google Cloud Platform": "Google Cloud",
     "GCP": "Google Cloud",
     "GCS": "Cloud Storage",
@@ -36,18 +36,18 @@ DISFAVORED_GCP_TERMS: Final[dict[str, str]] = {
 }
 _GCP_TERM_REPLACEMENT: dict[str, str] = {
     re.sub(r"\s+", " ", term).upper(): preferred
-    for term, preferred in DISFAVORED_GCP_TERMS.items()
+    for term, preferred in _DISFAVORED_GCP_TERMS.items()
 }
 _GCP_TERM_PATTERN = re.compile(
     r"(?<![A-Za-z0-9_.-])(?:"
     + "|".join(
         r"\s+".join(re.escape(word) for word in term.split())
-        for term in sorted(DISFAVORED_GCP_TERMS, key=len, reverse=True)
+        for term in sorted(_DISFAVORED_GCP_TERMS, key=len, reverse=True)
     )
     + r")(?![A-Za-z0-9_-])(?!\.[A-Za-z0-9])",
     re.IGNORECASE,
 )
-GCP_COLLECTION_NOUNS: Final[frozenset[str]] = frozenset(
+_GCP_COLLECTION_NOUNS: Final[frozenset[str]] = frozenset(
     {"project", "bucket", "dataset", "topic", "subscription", "instance"}
 )
 DISCOURAGED_CLASS_SUFFIXES: Final[tuple[str, ...]] = (
@@ -169,7 +169,7 @@ def check_gcp_bare_identifier(path: Path, source: str) -> Iterator[Violation]:
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         for arg in _function_parameters(node):
-            if arg.arg in GCP_COLLECTION_NOUNS and _is_str_annotation(arg.annotation):
+            if arg.arg in _GCP_COLLECTION_NOUNS and _is_str_annotation(arg.annotation):
                 yield Violation(
                     arg.lineno,
                     arg.col_offset + 1,
@@ -183,7 +183,7 @@ def disfavored_gcp_terms_in_prose(text: str) -> Iterator[tuple[int, str, str]]:
     """Yields each disfavored Google Cloud term in a run of prose text.
 
     Reports a `(offset, found, preferred)` triple for every whole-word match of
-    a term in `DISFAVORED_GCP_TERMS`, where `offset` is the match's 0-based
+    a term in `_DISFAVORED_GCP_TERMS`, where `offset` is the match's 0-based
     position in `text`, `found` is the text as written, and `preferred` is the
     current form to write, skipping a match already in its exact preferred
     form. Backtick code spans and URIs are blanked to equal-length whitespace

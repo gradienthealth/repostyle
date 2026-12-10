@@ -48,7 +48,7 @@ def check_no_attributes_block(path: Path, source: str) -> Iterator[Violation]:
         docstring = ast.get_docstring(node, clean=False)
         if docstring is None:
             continue
-        if ATTRIBUTES_SECTION_PATTERN.search(docstring) is None:
+        if _ATTRIBUTES_SECTION_PATTERN.search(docstring) is None:
             continue
         yield Violation(
             getattr(node, "lineno", 1),
@@ -58,7 +58,7 @@ def check_no_attributes_block(path: Path, source: str) -> Iterator[Violation]:
         )
 
 
-ATTRIBUTES_SECTION_PATTERN: Final = re.compile("^\\s*Attributes:\\s*$", re.MULTILINE)
+_ATTRIBUTES_SECTION_PATTERN: Final = re.compile("^\\s*Attributes:\\s*$", re.MULTILINE)
 
 
 def check_invalid_docstring_section(path: Path, source: str) -> Iterator[Violation]:
