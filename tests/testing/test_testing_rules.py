@@ -89,8 +89,9 @@ class TestCheckConditionalTestLogic:
                 + "    with pytest.raises(ValueError):\n        run()\n"
             ),
             "def helper():\n    if cond:\n        assert thing\n",
+            "def testify():\n    if cond:\n        assert thing\n",
         ],
-        ids=["straight_line", "raises_context", "non_test_function"],
+        ids=["straight_line", "raises_context", "non_test_function", "no_underscore"],
     )
     def test_StraightLineOrNonTest_NoViolation(self, source: str) -> None:
         assert list(check_conditional_test_logic(_TEST_PATH, source)) == []
