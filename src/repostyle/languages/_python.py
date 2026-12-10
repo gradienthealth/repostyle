@@ -10,6 +10,7 @@ import tokenize
 from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
 from repostyle.languages._model import CommentToken
 
@@ -53,19 +54,32 @@ def python_block_spans(source: str) -> Iterator[tuple[int, int]]:
         yield (start, node.end_lineno or node.lineno)
 
 
-@lru_cache(maxsize=128)
+class ParseFailure(NamedTuple):
+    """Where a Python source stops parsing."""
+
+    line: int
+    """1-based line of the fault, or 1 when the parser gives none."""
+    col: int
+    """1-based column of the fault, or 1 when the parser gives none."""
+
+
 def parse_python(source: str) -> ast.Module | None:
     """Returns the parsed module of `source`, or `None` when it does not parse.
 
     A source parses only when its scopes also resolve, so `def f(a, a): ...`,
-    which `ast.parse` accepts and `symtable` rejects, does not. The cache is
-    shared by every rule and the suppression parser, so a file is parsed once
-    however many readers it has.
+    which `ast.parse` accepts and `symtable` rejects, does not; nor does one
+    too deeply nested for the parser's recursion limit. The result is cached
+    and shared by every rule and the suppression parser, so a file is parsed
+    once however many readers it has.
     """
-    try:
-        return _parse(source)
-    except SyntaxError:
-        return None
+    outcome = _parse_outcome(source)
+    return outcome if isinstance(outcome, ast.Module) else None
+
+
+def python_parse_failure(source: str) -> ParseFailure | None:
+    """Returns where `source` stops parsing, or `None` when it parses."""
+    outcome = _parse_outcome(source)
+    return outcome if isinstance(outcome, ParseFailure) else None
 
 
 def python_symbol_table(source: str) -> symtable.SymbolTable:
@@ -77,19 +91,16 @@ def python_symbol_table(source: str) -> symtable.SymbolTable:
     return _symbol_table(source)
 
 
-def python_syntax_error(source: str) -> SyntaxError | None:
-    """Returns why `source` does not parse, or `None` when it parses."""
+@lru_cache(maxsize=128)
+def _parse_outcome(source: str) -> ast.Module | ParseFailure:
+    """Parses `source` and resolves its scopes, or locates the failure."""
     try:
-        _ = _parse(source)
+        tree = ast.parse(source)
+        _ = _symbol_table(source)
     except SyntaxError as exc:
-        return exc
-    return None
-
-
-def _parse(source: str) -> ast.Module:
-    """Parses `source` and resolves its scopes, or raises `SyntaxError`."""
-    tree = ast.parse(source)
-    _ = _symbol_table(source)
+        return ParseFailure(exc.lineno or 1, exc.offset or 1)
+    except RecursionError:
+        return ParseFailure(1, 1)
     return tree
 
 

@@ -26,7 +26,7 @@ from repostyle._shared import (
     find_config_file as find_config_file,
 )
 from repostyle.baseline import DEFAULT_BASELINE_NAME
-from repostyle.languages import LANGUAGES, parse_python, python_syntax_error
+from repostyle.languages import LANGUAGES, python_parse_failure
 from repostyle.rules import (
     ALL_RULE_IDS,
     ASSERTION_LIBRARIES,
@@ -284,6 +284,39 @@ def _rule_id_set(config: Mapping[str, object], key: str) -> frozenset[str]:
     return frozenset(raw)
 
 
+def baseline_findings(
+    paths: Iterable[Path],
+    enabled: AbstractSet[str],
+    package: Mapping[Path, Sequence[Violation]],
+) -> Mapping[Path, Sequence[Violation]]:
+    """Returns every finding a baseline over `paths` would record, by path.
+
+    Args:
+        paths: The files the baseline covers.
+        enabled: The resolved rule set.
+        package: The whole-package findings, keyed by resolved path.
+
+    Raises:
+        ValueError: A file does not parse, so its rule findings are unknown and
+            recording none would erase its grandfathered counts.
+    """
+    findings = {
+        path: sorted(
+            set(lint_path(path, enabled)) | set(package.get(path.resolve(), []))
+        )
+        for path in paths
+    }
+    unparsed = [
+        str(path)
+        for path, violations in findings.items()
+        if any(violation.rule == PARSE_FAILURE for violation in violations)
+    ]
+    if unparsed:
+        message = f"{', '.join(unparsed)} does not parse, so no baseline was written"
+        raise ValueError(message)
+    return findings
+
+
 def lint_path(path: Path, enabled: AbstractSet[str]) -> Sequence[Violation]:
     """Lints one file with the enabled rules.
 
@@ -312,17 +345,15 @@ def _parse_failure(source: str) -> Violation | None:
 
     The message leaves out the parser's own text, which can quote the source.
     """
-    if parse_python(source) is not None:
-        return None
-    exc = python_syntax_error(source)
-    if exc is None:
+    failure = python_parse_failure(source)
+    if failure is None:
         return None
     version = f"{sys.version_info.major}.{sys.version_info.minor}"
     message = (
         f"file does not parse under Python {version}, so syntax-tree rules "
         + "skipped it"
     )
-    return Violation(exc.lineno or 1, exc.offset or 1, PARSE_FAILURE, message)
+    return Violation(failure.line, failure.col, PARSE_FAILURE, message)
 
 
 def lint_package(

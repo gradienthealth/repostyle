@@ -400,17 +400,31 @@ class TestBaseline:
         assert "unreadable baseline" in captured.err
         assert captured.out.count("RS001") == 2
 
-    def test_WrittenBaseline_LeavesAParseFailureReported(
+    @pytest.mark.parametrize("flag", ["--write-baseline", "--update-baseline"])
+    def test_UnparsableFile_RefusesToWriteTheBaseline(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], flag: str
+    ) -> None:
+        _ = _write_baselined_project(tmp_path)
+        written = (tmp_path / ".repostyle-baseline.json").read_text(encoding="utf-8")
+        _ = (tmp_path / "broken.py").write_text("def broken(:\n", encoding="utf-8")
+        _ = capsys.readouterr()
+        exit_code = main([flag, str(tmp_path)])
+        assert exit_code == 2
+        assert "does not parse, so no baseline was written" in capsys.readouterr().err
+        on_disk = (tmp_path / ".repostyle-baseline.json").read_text(encoding="utf-8")
+        assert on_disk == written
+
+    def test_BaselineCountingAParseFailure_StillReportsIt(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         target = _write_project(tmp_path, "def broken(:\n", '["RS001"]')
-        assert main(["--write-baseline", str(tmp_path)]) == 0
-        _ = capsys.readouterr()
+        baseline.save(
+            tmp_path / ".repostyle-baseline.json",
+            Baseline(rules=frozenset({"RS001"}), counts={"x.py": {"parse-error": 1}}),
+        )
         exit_code = main([str(target)])
-        out = capsys.readouterr().out
         assert exit_code == 1
-        assert f"{target}:1:" in out
-        assert "error: parse-error file does not parse" in out
+        assert "error: parse-error file does not parse" in capsys.readouterr().out
 
 
 class TestBaselineOptOut:

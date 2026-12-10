@@ -22,7 +22,7 @@ from repostyle.rules import (
     severity_of,
 )
 from repostyle.runner import (
-    PARSE_FAILURE,
+    baseline_findings,
     baseline_opted_out,
     expand_paths,
     fix_path,
@@ -39,7 +39,7 @@ def main(argv: list[str] | None = None) -> int:
 
     Dispatches to the `explain` subcommand when it leads the arguments;
     otherwise lints. Linting returns 2 when a path does not exist, the rule set
-    cannot be resolved, or the repo refuses a baseline write; 1 when an
+    cannot be resolved, or a baseline write is refused; 1 when an
     error-severity finding remains or a file was fixed; and 0 otherwise.
     `explain` returns 2 for an unknown id and 0 otherwise.
     """
@@ -298,11 +298,11 @@ def _write_baseline(
 ) -> int:
     """Records the scanned tree's findings as grandfathered and reports where.
 
-    A file that does not parse is left out, so a later run still reports it.
-
     Returns 2 when no `repostyle.toml` or `pyproject.toml` marks the repo root,
     since a baseline whose keys are relative to a guessed root would not match
-    the keys a later run computes.
+    the keys a later run computes. Returns 2 as well when a scanned file does
+    not parse, since its rule findings are unknown and recording none would
+    erase its counts.
     """
     path = resolve_baseline_path(scope.roots) or _default_baseline_path(scope.roots)
     if path is None:
@@ -313,13 +313,11 @@ def _write_baseline(
         )
         return 2
     root = repo_root(scope.roots)
-    findings = {
-        scanned: sorted(
-            {v for v in lint_path(scanned, scope.enabled) if v.rule != PARSE_FAILURE}
-            | set(package.get(scanned.resolve(), []))
-        )
-        for scanned in scope.paths
-    }
+    try:
+        findings = baseline_findings(scope.paths, scope.enabled, package)
+    except ValueError as error:
+        print(f"repostyle: {error}", file=sys.stderr)
+        return 2
     current = baseline_file.build(findings, root, frozenset(scope.enabled))
     existing = baseline_file.load(path) if path.is_file() else None
     written = (

@@ -22,9 +22,10 @@ from repostyle.languages._model import (
     comment_text,
 )
 from repostyle.languages._python import (
+    ParseFailure,
     parse_python,
+    python_parse_failure,
     python_symbol_table,
-    python_syntax_error,
 )
 from repostyle.languages._registry import (
     COMMENT_SUFFIXES,
@@ -61,6 +62,7 @@ __all__ = [
     "JavaParameter",
     "JavaToken",
     "Language",
+    "ParseFailure",
     "block_spans",
     "comment_at",
     "comment_marker",
@@ -73,6 +75,6 @@ __all__ = [
     "language_for",
     "lex_java",
     "parse_python",
+    "python_parse_failure",
     "python_symbol_table",
-    "python_syntax_error",
 ]

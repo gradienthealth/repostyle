@@ -227,6 +227,13 @@ class TestLintPathParseFailure:
         violations = lint_path(target, set(ALL_RULE_IDS))
         assert [(v.line, v.rule) for v in violations] == [(1, PARSE_FAILURE)]
 
+    def test_TooDeeplyNestedForTheParser_ReportsParseFailure(
+        self, tmp_path: Path
+    ) -> None:
+        target = tmp_path / "x.py"
+        _ = target.write_text("x = " + " + ".join(["1"] * 100_000) + "\n", "utf-8")
+        assert [v.rule for v in lint_path(target, set(ALL_RULE_IDS))] == [PARSE_FAILURE]
+
     def test_NoRulesEnabled_StillReportsTheParseFailure(self, tmp_path: Path) -> None:
         target = tmp_path / "x.py"
         _ = target.write_text("def broken(:\n", encoding="utf-8")
