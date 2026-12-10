@@ -1,3 +1,5 @@
+import threading
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -242,6 +244,39 @@ class TestPackageLayout:
         before = list(check_forwarded_collaborator(files))
         (directory / "__init__.py").touch()
         after = list(check_forwarded_collaborator(files))
+        assert before == []
+        assert [(p.name, v.rule) for p, v in after] == [
+            ("judge.py", RS_FORWARDED_COLLABORATOR)
+        ]
+
+    def test_ScanOpenOnAnotherThread_DoesNotHideTheNewLayout(
+        self, tmp_path: Path
+    ) -> None:
+        """Another thread's open package scan keeps its cache to itself."""
+        opened, release = threading.Event(), threading.Event()
+
+        def held_paths() -> Iterator[Path]:
+            opened.set()
+            _ = release.wait()
+            yield from ()
+
+        holder = threading.Thread(target=lint_package, args=(held_paths(), set[str]()))
+        holder.start()
+        _ = opened.wait()
+        _ = (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+        directory = tmp_path / "src" / "pkg"
+        directory.mkdir(parents=True)
+        files = [
+            (directory / "questions.py", _QUESTIONS),
+            (directory / "judge.py", _FORWARDING_JUDGE),
+        ]
+        for path, source in files:
+            _ = path.write_text(source, encoding="utf-8")
+        before = list(check_forwarded_collaborator(files))
+        (directory / "__init__.py").touch()
+        after = list(check_forwarded_collaborator(files))
+        release.set()
+        holder.join()
         assert before == []
         assert [(p.name, v.rule) for p, v in after] == [
             ("judge.py", RS_FORWARDED_COLLABORATOR)

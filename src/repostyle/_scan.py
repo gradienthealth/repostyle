@@ -1,11 +1,15 @@
 """Caches that last for one lint call, so repeated calls do not grow memory.
 
 A lint call -- one file's per-file pass, one package scan, or one fix -- opens
-a scan, and every function wrapped in `scan_cached` remembers its results until
-the outermost scan closes. Each package rule reads every file's tree, so within
-a scan a file is parsed and walked once however many rules read it; once the
-scan closes, nothing it parsed stays in memory. Outside a scan a wrapped
-function computes its result afresh on every call.
+a scan, and every function wrapped in `scan_cached` remembers its results in
+that scan's store until the scan closes. Each package rule reads every file's
+tree, so within a scan a file is parsed and walked once however many rules read
+it; once the scan closes, nothing it parsed stays in memory. Outside a scan a
+wrapped function computes its result afresh on every call.
+
+The current scan is a context variable, so a call made inside another call's
+scan shares its store, while a call on another thread keeps its own unless that
+thread started with a copy of the caller's context.
 """
 
 from __future__ import annotations
@@ -13,37 +17,27 @@ from __future__ import annotations
 import functools
 from collections.abc import Callable, Generator, Hashable
 from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import cast
 
-
-class _ScanState:
-    """Counts open scans and holds the stores the last one to close empties."""
-
-    def __init__(self) -> None:
-        self.depth = 0
-        self.clears: list[Callable[[], None]] = []
-
-    def close(self) -> None:
-        """Closes one scan, emptying every store when it was the outermost."""
-        self.depth -= 1
-        if not self.depth:
-            for clear in self.clears:
-                clear()
-
-
-_STATE = _ScanState()
+_CURRENT: ContextVar[_Store | None] = ContextVar("repostyle_scan", default=None)
 
 
 @contextmanager
 def scan() -> Generator[None]:
     """Opens a scan for the duration of the `with` block or decorated call.
 
-    Scans nest, and the stores empty only when the outermost one closes.
+    A scan opened inside another one joins it, so the store is dropped only
+    when the outermost scan closes.
     """
-    _STATE.depth += 1
+    if _CURRENT.get() is not None:
+        yield
+        return
+    token = _CURRENT.set(_Store())
     try:
         yield
     finally:
-        _STATE.close()
+        _CURRENT.reset(token)
 
 
 def scan_cached[K: Hashable, V](function: Callable[[K], V]) -> Callable[[K], V]:
@@ -57,18 +51,26 @@ def scan_cached[K: Hashable, V](function: Callable[[K], V]) -> Callable[[K], V]:
 
 
 class _ScanCached[K: Hashable, V]:
-    """A function whose results last until the outermost scan closes."""
+    """A function whose results last as long as the scan that computed them."""
 
     def __init__(self, function: Callable[[K], V]) -> None:
         self._function = function
-        self._results: dict[K, V] = {}
-        _STATE.clears.append(self._results.clear)
         _ = functools.update_wrapper(self, function)
 
     def __call__(self, key: K) -> V:
         """Returns the result for `key`, computing it once per scan."""
-        if not _STATE.depth:
+        store = _CURRENT.get()
+        if store is None:
             return self._function(key)
-        if key not in self._results:
-            self._results[key] = self._function(key)
-        return self._results[key]
+        results = store.results.setdefault(id(self), {})
+        if key not in results:
+            results[key] = self._function(key)
+        return cast("V", results[key])
+
+
+class _Store:
+    """The results one scan's cached functions have computed so far."""
+
+    def __init__(self) -> None:
+        self.results: dict[int, dict[Hashable, object]] = {}
+        """Per cached function, keyed by its identity, its results by key."""
