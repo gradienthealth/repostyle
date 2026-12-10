@@ -32,6 +32,8 @@ from repostyle.rules._violation import RS_TOO_MANY_POSITIONAL_ARGS, Violation
 MAX_POSITIONAL_ARGS: Final = 5
 
 _OVERRIDE_DECORATORS = frozenset({"override"})
+# The nodes a definition can sit under, since a definition is a statement
+_STATEMENT_HOLDERS = (ast.stmt, ast.excepthandler, ast.match_case)
 
 
 def check_too_many_positional_args(path: Path, source: str) -> Iterator[Violation]:
@@ -64,7 +66,7 @@ def _check_scope(node: ast.AST, *, is_within_class: bool) -> Iterator[Violation]
             yield from _check_scope(child, is_within_class=False)
         elif isinstance(child, ast.ClassDef):
             yield from _check_scope(child, is_within_class=True)
-        else:
+        elif isinstance(child, _STATEMENT_HOLDERS):
             yield from _check_scope(child, is_within_class=is_within_class)
 
 
