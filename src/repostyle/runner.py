@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from pathlib import Path
@@ -40,7 +39,7 @@ from repostyle.rules import (
 from repostyle.suppressions import filter_suppressed, suppressed_lines
 
 PARSE_FAILURE: Final = "parse-error"
-"""Labels the finding for a Python file the interpreter cannot parse.
+"""Labels the finding for a Python file that does not parse.
 
 It names no rule, so no config, suppression, or baseline can silence it.
 """
@@ -348,11 +347,7 @@ def _parse_failure(source: str) -> Violation | None:
     failure = python_parse_failure(source)
     if failure is None:
         return None
-    version = f"{sys.version_info.major}.{sys.version_info.minor}"
-    message = (
-        f"file does not parse under Python {version}, so syntax-tree rules "
-        + "skipped it"
-    )
+    message = "file does not parse, so syntax-tree rules skipped it"
     return Violation(failure.line, failure.col, PARSE_FAILURE, message)
 
 

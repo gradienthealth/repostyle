@@ -25,7 +25,6 @@ from repostyle.languages._python import (
     ParseFailure,
     parse_python,
     python_parse_failure,
-    python_symbol_table,
 )
 from repostyle.languages._registry import (
     COMMENT_SUFFIXES,
@@ -76,5 +75,4 @@ __all__ = [
     "lex_java",
     "parse_python",
     "python_parse_failure",
-    "python_symbol_table",
 ]

@@ -86,7 +86,7 @@ Prefer a test that survives a behavior-preserving refactor. Use fakes instead of
 
 ## Preserve compatibility
 
-The package is stdlib-only and supports Python 3.11 and later. Public imports from `repostyle.rules` are stable. A leading-underscore module or name is private to its package; code outside that package uses the public re-export.
+The package is stdlib-only and runs on Python 3.14 and later; the code it lints can target any Python 3 version the 3.14 parser accepts. Public imports from `repostyle.rules` are stable. A leading-underscore module or name is private to its package; code outside that package uses the public re-export.
 
 Do not edit the version in `pyproject.toml`. Release Please owns it.
 

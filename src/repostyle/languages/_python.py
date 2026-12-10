@@ -82,31 +82,17 @@ def python_parse_failure(source: str) -> ParseFailure | None:
     return outcome if isinstance(outcome, ParseFailure) else None
 
 
-def python_symbol_table(source: str) -> symtable.SymbolTable:
-    """Returns the module symbol table of a `source` that `parse_python` read.
-
-    Raises:
-        SyntaxError: `source` does not parse.
-    """
-    return _symbol_table(source)
-
-
 @lru_cache(maxsize=128)
 def _parse_outcome(source: str) -> ast.Module | ParseFailure:
     """Parses `source` and resolves its scopes, or locates the failure."""
     try:
         tree = ast.parse(source)
-        _ = _symbol_table(source)
+        _ = symtable.symtable(source, "<source>", "exec")
     except SyntaxError as exc:
         return ParseFailure(exc.lineno or 1, exc.offset or 1)
     except RecursionError:
         return ParseFailure(1, 1)
     return tree
-
-
-@lru_cache(maxsize=128)
-def _symbol_table(source: str) -> symtable.SymbolTable:
-    return symtable.symtable(source, "<source>", "exec")
 
 
 def is_python_test_file(path: Path) -> bool:

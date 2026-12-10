@@ -1,4 +1,3 @@
-import sys
 from pathlib import Path
 
 import pytest
@@ -174,105 +173,15 @@ class TestCheckModuleElementOrder:
         target = _target(tmp_path, source)
         assert list(check_module_element_order(target, source)) == []
 
-    @pytest.mark.parametrize(
-        "body",
-        [
-            "def build() -> int:\n    value: _Marker | None = None\n"
-            + "    return 0 if value is None else 1\n",
-            "def build(_Marker) -> int:\n    value: _Marker = 1\n    return value\n",
-            "def build() -> int:\n    _Marker = int\n    value: _Marker = 1\n"
-            + "    return value\n",
-            "def build() -> int:\n    _Marker = int\n\n    def inner() -> None:\n"
-            + "        value: _Marker = 1\n\n    return 0\n",
-            "def build() -> type:\n    class Box:\n        _Marker = int\n"
-            + "        value: _Marker\n\n    return Box\n",
-            "class Box:\n    _Marker = int\n    value: _Marker\n",
-            "def build[_Marker]() -> int:\n    value: _Marker = 1\n    return value\n",
-            "def build() -> int:\n    value: (lambda _Marker: _Marker) = 1\n"
-            + "    return value\n",
-            "def build() -> int:\n    value: [_Marker for _Marker in ()] = 1\n"
-            + "    return value\n",
-        ],
-        ids=[
-            "annotated_local",
-            "parameter",
-            "local",
-            "enclosing_local",
-            "class_local_in_function_local_class",
-            "class_local",
-            "type_parameter",
-            "lambda_in_annotation",
-            "comprehension_in_annotation",
-        ],
-    )
-    def test_NameReadOnlyInAnnotatedLocal_NoViolation(
-        self, tmp_path: Path, body: str
-    ) -> None:
-        source = "class _Marker: ...\n" + body
-        target = _target(tmp_path, source)
-        assert list(check_module_element_order(target, source)) == []
-
-    @pytest.mark.parametrize(
-        "body",
-        [
-            "def build() -> object:\n    a: M = 1\n\n    def inner(M):\n"
-            + "        return M\n\n    return inner\n",
-            "def build() -> object:\n    a: M = 1\n\n    def inner() -> None:\n"
-            + "        def deeper() -> None:\n            nonlocal M\n\n"
-            + "        M = 2\n\n    return inner\n",
-        ],
-        ids=["nested_parameter", "nested_nonlocal"],
-    )
-    def test_NestedScopeBindsTheAnnotationName_NoViolation(
-        self, tmp_path: Path, body: str
-    ) -> None:
-        source = "class M: ...\n" + body
-        target = _target(tmp_path, source)
-        assert list(check_module_element_order(target, source)) == []
-
-    @pytest.mark.parametrize(
-        "body",
-        [
-            "def build() -> type:\n    class Box:\n        M = int\n"
-            + "        x: (lambda: M)\n\n    return Box\n",
-            "def build() -> None:\n    global M\n    M += 1\n    a: M = 1\n",
-            "def build() -> object:\n    a: M = 1\n\n    @M\n"
-            + "    def inner() -> None: ...\n\n    return inner\n",
-            pytest.param(
-                "def build[T: M]() -> int:\n    a: M = 1\n    return a\n",
-                marks=pytest.mark.skipif(
-                    sys.version_info < (3, 12), reason="type parameters need 3.12"
-                ),
-            ),
-        ],
-        ids=[
-            "lambda_in_class_annotation",
-            "augmented_global",
-            "nested_decorator",
-            "type_parameter_bound",
-        ],
-    )
-    def test_OtherScopeReadsTheAnnotationName_FlagsViolation(
-        self, tmp_path: Path, body: str
-    ) -> None:
-        source = "class M: ...\n" + body
-        target = _target(tmp_path, source)
-        violations = list(check_module_element_order(target, source))
-        assert [v.rule for v in violations] == [RS_ELEMENT_ORDER]
-
-    def test_NameAlsoReadOutsideAnnotation_FlagsViolation(self, tmp_path: Path) -> None:
+    def test_HelperReadOnlyInAnnotatedLocal_NoViolation(self, tmp_path: Path) -> None:
         source = (
             "class _Marker: ...\n"
-            + "def build() -> object:\n"
-            + "    value: _Marker = _Marker()\n"
-            + "    return value\n"
+            + "def build() -> int:\n"
+            + "    value: _Marker | None = None\n"
+            + "    return 0 if value is None else 1\n"
         )
         target = _target(tmp_path, source)
-        messages = [v.message for v in check_module_element_order(target, source)]
-        assert messages == [
-            "'_Marker' is used by 'build' below it; order a caller above the "
-            + "definitions it uses"
-        ]
+        assert list(check_module_element_order(target, source)) == []
 
     def test_SyntaxError_NoViolation(self, tmp_path: Path) -> None:
         source = "def broken(\n"

@@ -39,7 +39,7 @@ repos:
         # being edited. A `repo: local` python hook can't install this package
         # (it builds a placeholder in its own temp dir), so `language: system`
         # reaches the working tree instead; being stdlib-only, the ambient
-        # `python3` (3.11+) needs nothing installed.
+        # `python3` (3.14+) needs nothing installed.
         entry: env PYTHONPATH=src python3 -m repostyle.cli
         language: system
         types_or: [python, markdown, toml, yaml, shell]

@@ -2,7 +2,7 @@
 
 `repostyle` ships 86 rules. Every rule has an `RSnnn` id and a default severity. Errors describe mechanical defects; warnings identify review points or newer checks whose false-positive rate still needs observation.
 
-A Python file that the running interpreter cannot parse gets one `parse-error` finding, and the rules that read its syntax tree skip it. The finding is an error, and no config, suppression, or baseline silences it.
+A Python file that does not parse gets one `parse-error` finding, and the rules that read its syntax tree skip it. The finding is an error, and no config, suppression, or baseline silences it.
 
 Run `repostyle explain RSnnn` for a rule's full contract, rationale, examples, and references. The check-function docstring under `src/repostyle/rules/` is the canonical implementation specification.
 

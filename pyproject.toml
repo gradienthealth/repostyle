@@ -8,7 +8,7 @@ description = "Shared repo-style lint rules for gradienthealth Python repos, plu
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-requires-python = ">=3.11"
+requires-python = ">=3.14"
 # Managed by release-please from Conventional-Commit PR titles; do not edit by
 # hand.
 version = "0.49.0"
@@ -85,14 +85,14 @@ warnings-as-errors = true
 enable_error_code = ["explicit-override", "exhaustive-match", "redundant-expr"]
 files = ["src", "tests"]
 mypy_path = "src"
-python_version = "3.11"
+python_version = "3.14"
 strict = true
 
 [tool.pyright]
 extraPaths = ["src"]
 include = ["src", "tests"]
 pythonPlatform = "All"
-pythonVersion = "3.11"
+pythonVersion = "3.14"
 reportCallInDefaultInitializer = "error"
 reportImplicitOverride = "error"
 reportImplicitStringConcatenation = "error"

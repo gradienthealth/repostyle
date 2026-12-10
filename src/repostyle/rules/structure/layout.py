@@ -20,13 +20,13 @@ from __future__ import annotations
 
 import ast
 import itertools
-from collections.abc import Iterator, Mapping
+import symtable
+from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import RS_ELEMENT_ORDER, Violation
 from repostyle.rules.structure._layout_names import is_dunder, is_test_class
-from repostyle.rules.structure._layout_references import body_references
 
 _ENUM_BASES = frozenset({"Enum", "IntEnum", "StrEnum", "Flag", "IntFlag", "ReprEnum"})
 
@@ -156,16 +156,37 @@ def check_module_element_order(path: Path, source: str) -> Iterator[Violation]:
     tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
-    body = body_references(source, tree, _top_level_names(tree.body))
+    body = _body_references(path, source, tree)
     forced = _forced_references(tree)
     reach = _reachability({name: body[name] | forced[name] for name in body})
     yield from _caller_precedes_callee(tree, body, forced, reach)
     yield from _local_alphabetical(tree, reach)
 
 
+def _body_references(
+    path: Path, source: str, tree: ast.Module
+) -> dict[str, frozenset[str]]:
+    """Maps each function or class to the module names its body reads.
+
+    `symtable` resolves names against their scope, so a deferred body call is
+    captured while a local that shadows a module name is not. A constant has no
+    body and maps to the empty set.
+    """
+    names = _top_level_names(tree.body)
+    children = {
+        child.get_name(): child
+        for child in symtable.symtable(source, str(path), "exec").get_children()
+    }
+    body: dict[str, frozenset[str]] = {}
+    for name, _stmt in names.items():
+        refs = _collect_global_refs(children[name]) if name in children else set[str]()
+        body[name] = frozenset(refs & names.keys()) - {name}
+    return body
+
+
 def _caller_precedes_callee(
     tree: ast.Module,
-    body: Mapping[str, frozenset[str]],
+    body: dict[str, frozenset[str]],
     forced: dict[str, frozenset[str]],
     reach: dict[str, set[str]],
 ) -> Iterator[Violation]:
@@ -198,6 +219,19 @@ def _caller_precedes_callee(
                     f"'{used}' is used by '{user}' below it; order a "
                     + "caller above the definitions it uses",
                 )
+
+
+def _collect_global_refs(table: symtable.SymbolTable) -> set[str]:
+    """Returns the module globals a symbol table and its nested scopes read.
+
+    `symtable` resolves each name against its scope, so a parameter or local
+    that shadows a module name is not reported -- only true global references
+    are, which keeps the dependency graph free of phantom edges.
+    """
+    names = {symbol.get_name() for symbol in table.get_symbols() if symbol.is_global()}
+    for child in table.get_children():
+        names |= _collect_global_refs(child)
+    return names
 
 
 def _forced_references(tree: ast.Module) -> dict[str, frozenset[str]]:

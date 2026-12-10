@@ -218,7 +218,7 @@ class TestLintPathParseFailure:
         _ = target.write_text("x = 1\ndef broken(:\n", encoding="utf-8")
         violations = lint_path(target, set(ALL_RULE_IDS))
         assert [(v.line, v.rule) for v in violations] == [(2, PARSE_FAILURE)]
-        assert "does not parse under Python" in violations[0].message
+        assert violations[0].message.startswith("file does not parse")
         assert "broken" not in violations[0].message
         assert severity_of(PARSE_FAILURE) is Severity.ERROR
 
