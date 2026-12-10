@@ -1,4 +1,4 @@
-"""Focused helpers extracted from a larger rule module."""
+"""Tag-comment rules: the `TODO`-style tag format and continuation indent."""
 
 from __future__ import annotations
 

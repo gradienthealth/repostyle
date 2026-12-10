@@ -1,4 +1,4 @@
-"""Focused helpers extracted from a larger module."""
+"""The banner-comment rule."""
 
 from __future__ import annotations
 

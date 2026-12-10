@@ -1,4 +1,4 @@
-"""Focused helpers extracted from a larger rule module."""
+"""Class-suffix, exception-alias, `make_`, and Google Cloud naming rules."""
 
 from __future__ import annotations
 

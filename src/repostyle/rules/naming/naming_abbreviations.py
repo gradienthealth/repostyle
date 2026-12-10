@@ -1,4 +1,4 @@
-"""Focused helpers extracted from a larger module."""
+"""Banned abbreviations, acronym casing in prose, and identifier words."""
 
 from __future__ import annotations
 
