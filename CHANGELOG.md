@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.50.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.49.0...repostyle-v0.50.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **PROC-4644:** repostyle and its pre-commit hooks now need `python3.14` on `PATH`.
+
+### Features
+
+* **PROC-4624:** flag duplicate enums and type aliases in a package ([#230](https://github.com/gradienthealth/repostyle/issues/230)) ([8ec7f06](https://github.com/gradienthealth/repostyle/commit/8ec7f0689ce7cddf94c7e9f77466c7cf3b594901))
+* **PROC-4644:** require Python 3.14 to run repostyle and report unparsable files ([#233](https://github.com/gradienthealth/repostyle/issues/233)) ([a838a80](https://github.com/gradienthealth/repostyle/commit/a838a807adbcd07276265537dedb9fec30a9c3b8))
+
+
+### Bug Fixes
+
+* **PROC-4642:** treat renamed and copied files as unchanged in --diff ([#229](https://github.com/gradienthealth/repostyle/issues/229)) ([7679763](https://github.com/gradienthealth/repostyle/commit/7679763a2fe43978150bdaebc493e537ef822b51))
+* **PROC-4643:** report invalid integer settings as config errors ([#228](https://github.com/gradienthealth/repostyle/issues/228)) ([333ea1b](https://github.com/gradienthealth/repostyle/commit/333ea1bd90c2a000f1a7317cb8f0cc364b21ffff))
+
+
+### Documentation
+
+* **NO-ISSUE:** match the add-a-rule steps to the current registry layout ([#232](https://github.com/gradienthealth/repostyle/issues/232)) ([1422b41](https://github.com/gradienthealth/repostyle/commit/1422b417dce63c86671206dbecb37726528ca7ac))
+
 ## [0.49.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.48.0...repostyle-v0.49.0) (2026-12-10)
 
 
