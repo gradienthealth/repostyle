@@ -151,7 +151,7 @@ RS085 counts each directory's direct `.py` modules, leaving out `__init__.py`, e
 parallel-construction-min-pairs = 8
 ```
 
-`parallel-construction-min-pairs` sets how many identical `keyword=value` pairs two constructions of one class in different modules must share before RS074 reports them.
+`parallel-construction-min-pairs` sets how many identical `keyword=value` pairs two constructions of one class in different modules must share before RS074 reports them, and must be a positive integer.
 
 ## Configure type-name scopes
 

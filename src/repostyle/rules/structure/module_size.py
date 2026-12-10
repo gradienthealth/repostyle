@@ -25,8 +25,6 @@ from repostyle.rules._violation import (
 
 _MAX_SOURCE_FILE_LINES_KEY = "max-source-file-lines"
 _MAX_TEST_FILE_LINES_KEY = "max-test-file-lines"
-_DEFAULT_MAX_SOURCE_FILE_LINES = 250
-_DEFAULT_MAX_TEST_FILE_LINES = 500
 _SourcePosition: TypeAlias = tuple[int, int]
 _SourceSpan: TypeAlias = tuple[_SourcePosition, _SourcePosition]
 
@@ -46,9 +44,7 @@ def check_source_module_size(path: Path, source: str) -> Iterator[Violation]:
     if tree is None:
         return
     limit = positive_int(
-        repostyle_table(find_config_file(path)),
-        _MAX_SOURCE_FILE_LINES_KEY,
-        _DEFAULT_MAX_SOURCE_FILE_LINES,
+        repostyle_table(find_config_file(path)), _MAX_SOURCE_FILE_LINES_KEY
     )
     code_lines = _module_code_lines(tree, source)
     if len(code_lines) <= limit:
@@ -76,9 +72,7 @@ def check_test_module_size(path: Path, source: str) -> Iterator[Violation]:
     if tree is None:
         return
     limit = positive_int(
-        repostyle_table(find_config_file(path)),
-        _MAX_TEST_FILE_LINES_KEY,
-        _DEFAULT_MAX_TEST_FILE_LINES,
+        repostyle_table(find_config_file(path)), _MAX_TEST_FILE_LINES_KEY
     )
     code_lines = _module_code_lines(tree, source)
     if len(code_lines) <= limit:

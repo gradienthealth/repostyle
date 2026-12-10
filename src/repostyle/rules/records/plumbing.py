@@ -20,7 +20,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from repostyle._shared import find_config_file, repostyle_table
+from repostyle._shared import find_config_file, positive_int, repostyle_table
 from repostyle.rules._violation import (
     RS_FORWARDED_COLLABORATOR,
     RS_PARALLEL_CONSTRUCTION,
@@ -35,7 +35,6 @@ from repostyle.rules.records._class_index import (
 from repostyle.rules.records._forwarding import ForwardingAnalysis
 
 _PARALLEL_CONSTRUCTION_MIN_PAIRS_KEY = "parallel-construction-min-pairs"
-_DEFAULT_PARALLEL_CONSTRUCTION_MIN_PAIRS = 8
 _MIN_FORWARDED_PARAMS = 2
 _LISTED_NAMES = 6
 
@@ -79,12 +78,7 @@ def check_parallel_construction(
         return
     index = build_index(files)
     table = repostyle_table(find_config_file(files[0][0]))
-    configured = table.get(_PARALLEL_CONSTRUCTION_MIN_PAIRS_KEY)
-    min_pairs = (
-        configured
-        if isinstance(configured, int) and configured > 0
-        else _DEFAULT_PARALLEL_CONSTRUCTION_MIN_PAIRS
-    )
+    min_pairs = positive_int(table, _PARALLEL_CONSTRUCTION_MIN_PAIRS_KEY)
     sites = _construction_sites(index, min_pairs)
     by_target: dict[str, list[_ConstructionSite]] = {}
     for site in sites:
