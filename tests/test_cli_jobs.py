@@ -130,21 +130,26 @@ class TestJobs:
         assert capsys.readouterr().out == serial_out
 
     def test_FixWithJobsFailingMidRun_LeavesLaterFilesUntouched(
-        self, tmp_path: Path
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A conftest that is not UTF-8 makes RS060 raise on the first test."""
+        """Writing the first file's fix raises, as a read-only file would."""
         _ = (tmp_path / "pyproject.toml").write_text(
-            '[tool.repostyle]\nselect = ["RS005", "RS060"]\n', encoding="utf-8"
+            '[tool.repostyle]\nselect = ["RS005"]\n', encoding="utf-8"
         )
-        _ = (tmp_path / "conftest.py").write_bytes(b"\xff")
-        first = tmp_path / "test_first.py"
-        _ = first.write_text("def test_value():\n    assert 1 == 1\n", encoding="utf-8")
-        later = [tmp_path / f"mod{number:02}.py" for number in range(15)]
-        for module in later:
+        modules = [tmp_path / f"mod{number:02}.py" for number in range(16)]
+        for module in modules:
             _ = module.write_text('"""Wraps ``client``."""\n', encoding="utf-8")
-        with pytest.raises(UnicodeDecodeError):
-            _ = main(["--fix", "--jobs", "2", str(first), *map(str, later)])
-        assert all("``" in m.read_text(encoding="utf-8") for m in later)
+        write_text = Path.write_text
+
+        def refusing_first(path: Path, data: str, encoding: str | None = None) -> int:
+            if path == modules[0]:
+                raise PermissionError(path)
+            return write_text(path, data, encoding=encoding)
+
+        monkeypatch.setattr(Path, "write_text", refusing_first)
+        with pytest.raises(PermissionError):
+            _ = main(["--fix", "--jobs", "2", *map(str, modules)])
+        assert all("``" in m.read_text(encoding="utf-8") for m in modules)
 
     def test_ScriptFromStandardInput_LintsWithoutWorkers(self, tmp_path: Path) -> None:
         """A spawned worker cannot import a script read from standard input."""
