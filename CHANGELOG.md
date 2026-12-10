@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.52.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.51.0...repostyle-v0.52.0) (2026-12-10)
+
+
+### Features
+
+* **NO-ISSUE:** read name bindings with Python's own scoping rules ([#249](https://github.com/gradienthealth/repostyle/issues/249)) ([533302e](https://github.com/gradienthealth/repostyle/commit/533302e59d14b91165ed21403ede458bc60749a8))
+
+
+### Bug Fixes
+
+* **NO-ISSUE:** treat only test_-prefixed functions as tests in RS013-RS016 ([#250](https://github.com/gradienthealth/repostyle/issues/250)) ([8159b91](https://github.com/gradienthealth/repostyle/commit/8159b914635d75ddce436fa06d0776598edfd1ec))
+
 ## [0.51.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.50.1...repostyle-v0.51.0) (2026-12-10)
 
 
