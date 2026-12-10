@@ -69,7 +69,9 @@ def _module_count(
     """Counts the direct modules of `directory` that RS085 limits.
 
     `_mtime_ns` only keys the cache: adding or removing an entry changes the
-    directory's modification time, so a cached count is never stale.
+    directory's modification time. A coarse filesystem timestamp or a restored
+    modification time can still reuse an old count within one long-lived
+    process.
 
     Raises:
         OSError: When the directory cannot be listed.

@@ -84,6 +84,15 @@ class TestExpandPaths:
         (tmp_path / "alias.py").symlink_to(target.name)
         assert expand_paths([tmp_path]) == [target]
 
+    def test_SymlinkWithAnotherSuffix_KeepsTheSymlinkSpelling(
+        self, tmp_path: Path
+    ) -> None:
+        target = tmp_path / "setup"
+        _ = target.write_text("#!/bin/sh\n", encoding="utf-8")
+        link = tmp_path / "setup.sh"
+        link.symlink_to(target.name)
+        assert expand_paths([link, target]) == [link]
+
     @pytest.mark.parametrize(
         ("globs", "dropped", "kept"),
         [

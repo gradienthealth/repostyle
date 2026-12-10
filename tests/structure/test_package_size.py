@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -101,15 +101,16 @@ class TestCheckPackageModuleCount:
         assert "has 4 modules (limit 3)" in violations[0].message
         assert lint_path(latin[0], {RS_PACKAGE_MODULE_COUNT}) == []
 
-    def test_UnlistableDirectory_ReportsNothing(self, tmp_path: Path) -> None:
+    def test_UnlistableDirectory_ReportsNothing(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         modules = _write_modules(tmp_path, "src/wren", 4, _LIMITED)
-        directory = modules[0].parent
-        directory.chmod(0o300)
-        try:
-            violations = list(check_package_module_count(modules[0]))
-        finally:
-            directory.chmod(0o755)
-        assert violations == []
+
+        def refuse(_self: Path) -> Iterator[Path]:
+            raise PermissionError
+
+        monkeypatch.setattr(Path, "iterdir", refuse)
+        assert list(check_package_module_count(modules[0])) == []
 
     def test_Severity_IsWarning(self) -> None:
         assert severity_of(RS_PACKAGE_MODULE_COUNT) is Severity.WARNING

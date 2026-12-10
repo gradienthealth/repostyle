@@ -71,8 +71,8 @@ def expand_paths(paths: Iterable[Path]) -> Sequence[Path]:
     file argument passes through whatever its suffix. Either way, a file is
     dropped when a `[tool.repostyle] exclude` glob matches it or its language
     is one the repo has not enabled, and a resolved path reachable from more
-    than one argument appears once, spelled by a non-symlink path when one was
-    found.
+    than one argument appears once, spelled by a non-symlink path with the same
+    suffix when one was found.
     """
     expanded: list[Path] = []
     positions: dict[Path, int] = {}
@@ -82,9 +82,22 @@ def expand_paths(paths: Iterable[Path]) -> Sequence[Path]:
         if position is None:
             positions[resolved] = len(expanded)
             expanded.append(candidate)
-        elif expanded[position].is_symlink() and not candidate.is_symlink():
+        elif _is_real_spelling_of(candidate, expanded[position]):
             expanded[position] = candidate
     return expanded
+
+
+def _is_real_spelling_of(candidate: Path, kept: Path) -> bool:
+    """Reports whether `candidate` should replace the symlink `kept`.
+
+    Rules pick a file's language by its suffix, so a symlink is replaced only
+    by a non-symlink path with the same suffix.
+    """
+    return (
+        kept.is_symlink()
+        and not candidate.is_symlink()
+        and candidate.suffix == kept.suffix
+    )
 
 
 def _kept_candidates(paths: Iterable[Path]) -> Iterator[Path]:
