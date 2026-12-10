@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import io
 import tokenize
+from bisect import bisect_right
 from collections.abc import Iterator
 from itertools import pairwise
 from pathlib import Path
@@ -15,6 +16,7 @@ from repostyle._shared import (
     parse_python,
     positive_int,
     repostyle_table,
+    walk_tree,
 )
 from repostyle.rules._violation import (
     RS_SOURCE_MODULE_SIZE,
@@ -88,7 +90,11 @@ def check_test_module_size(path: Path, source: str) -> Iterator[Violation]:
 def _module_code_lines(tree: ast.AST, source: str) -> set[int]:
     """Returns the physical lines containing non-docstring Python tokens."""
     source_lines = source.split("\n")
-    docstrings = tuple(_docstring_spans(tree, source_lines))
+    # Docstring spans belong to distinct statements, so they never overlap, and
+    # the only span that can hold a token is the last one opening at or before
+    # the token's start.
+    docstrings = sorted(_docstring_spans(tree, source_lines))
+    docstring_starts = [span[0] for span in docstrings]
     ignored = {
         tokenize.COMMENT,
         tokenize.DEDENT,
@@ -105,13 +111,12 @@ def _module_code_lines(tree: ast.AST, source: str) -> set[int]:
             continue
         if token.type == tokenize.ERRORTOKEN and token.string.isspace():
             continue
-        if any(_span_contains(span, token.start, token.end) for span in docstrings):
+        index = bisect_right(docstring_starts, token.start) - 1
+        if index >= 0 and token.end <= docstrings[index][1]:
             continue
-        code_lines.update(
-            lineno
-            for lineno in range(token.start[0], token.end[0] + 1)
-            if source_lines[lineno - 1].strip()
-        )
+        for lineno in range(token.start[0], token.end[0] + 1):
+            if lineno not in code_lines and source_lines[lineno - 1].strip():
+                code_lines.add(lineno)
     return code_lines
 
 
@@ -147,7 +152,7 @@ def _character_column(line: str, byte_column: int) -> int:
 def _docstring_statements(tree: ast.AST) -> Iterator[ast.stmt]:
     """Yields each owner docstring and class-body field docstring statement."""
     owners = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
-    for owner in ast.walk(tree):
+    for owner in walk_tree(tree):
         if not isinstance(owner, owners) or not owner.body:
             continue
         if _is_string_statement(owner.body[0]):
@@ -168,12 +173,3 @@ def _is_string_statement(statement: ast.stmt) -> bool:
         and isinstance(statement.value, ast.Constant)
         and isinstance(statement.value.value, str)
     )
-
-
-def _span_contains(
-    span: _SourceSpan,
-    start: _SourcePosition,
-    end: _SourcePosition,
-) -> bool:
-    """Reports whether a token falls wholly inside a source span."""
-    return span[0] <= start and end <= span[1]
