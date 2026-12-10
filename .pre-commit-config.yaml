@@ -44,6 +44,10 @@ repos:
         language: system
         types_or: [python, markdown, toml, yaml, shell]
         exclude: ^CHANGELOG\.md$
+        # One process for every file: repostyle spreads the files over its own
+        # workers and runs the whole-package rules once, where each parallel
+        # batch would rerun them over the whole repo.
+        require_serial: true
 
       - id: mypy
         name: mypy
