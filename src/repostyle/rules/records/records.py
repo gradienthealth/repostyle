@@ -12,6 +12,7 @@ import ast
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
+from repostyle._shared import walk_tree
 from repostyle.rules._violation import RS_RECORD_UNPACKED_TO_TUPLE, Violation
 from repostyle.rules.records._class_index import build_index
 from repostyle.rules.records._record_imports import count_bindings
@@ -67,12 +68,17 @@ def _check_function(
     function: _FunctionNode, path: Path, record_index: RecordIndex
 ) -> Iterator[tuple[Path, Violation]]:
     """Checks tuples in the own body of `function` against unique evidence."""
+    candidates = [
+        node
+        for node in _iter_own_body(function.body)
+        if isinstance(node, ast.Tuple) and _unpacked_attributes(node) is not None
+    ]
+    if not candidates:
+        return
     evidence = _function_evidence(function, path, record_index)
     if not evidence:
         return
-    for node in _iter_own_body(function.body):
-        if not isinstance(node, ast.Tuple):
-            continue
+    for node in candidates:
         violation = _tuple_violation(node, evidence)
         if violation is not None:
             yield path, violation
@@ -105,14 +111,9 @@ def _function_evidence(
 
 def _iter_functions(tree: ast.Module) -> Iterator[_FunctionNode]:
     """Yields every `FunctionDef` and `AsyncFunctionDef` in `tree`."""
-    pending: list[ast.AST] = list(reversed(tree.body))
-    while pending:
-        node = pending.pop()
+    for node in walk_tree(tree):
         if isinstance(node, _FUNCTION_NODES):
             yield node
-            pending.extend(reversed(node.body))
-        else:
-            pending.extend(reversed(list(ast.iter_child_nodes(node))))
 
 
 def _iter_own_body(statements: Sequence[ast.stmt]) -> Iterator[ast.AST]:

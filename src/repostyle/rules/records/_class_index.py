@@ -22,6 +22,7 @@ from repostyle._shared import (
     is_test_file,
     parse_python,
     relative_to_pyproject,
+    walk_tree,
 )
 from repostyle.rules.records._record_imports import ModuleImports, collect_imports
 
@@ -172,7 +173,7 @@ def _first_party_names(tree: ast.Module, roots: frozenset[str]) -> frozenset[str
     guard, or inside a function.
     """
     names = {node.name for node in tree.body if isinstance(node, ast.ClassDef)}
-    for node in ast.walk(tree):
+    for node in walk_tree(tree):
         if isinstance(node, ast.ImportFrom) and (
             node.level > 0 or (node.module or "").split(".")[0] in roots
         ):
