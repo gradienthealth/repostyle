@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 import pytest
@@ -210,6 +211,54 @@ class TestCheckModuleElementOrder:
         source = "class _Marker: ...\n" + body
         target = _target(tmp_path, source)
         assert list(check_module_element_order(target, source)) == []
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            "def build() -> object:\n    a: M = 1\n\n    def inner(M):\n"
+            + "        return M\n\n    return inner\n",
+            "def build() -> object:\n    a: M = 1\n\n    def inner() -> None:\n"
+            + "        def deeper() -> None:\n            nonlocal M\n\n"
+            + "        M = 2\n\n    return inner\n",
+        ],
+        ids=["nested_parameter", "nested_nonlocal"],
+    )
+    def test_NestedScopeBindsTheAnnotationName_NoViolation(
+        self, tmp_path: Path, body: str
+    ) -> None:
+        source = "class M: ...\n" + body
+        target = _target(tmp_path, source)
+        assert list(check_module_element_order(target, source)) == []
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            "def build() -> type:\n    class Box:\n        M = int\n"
+            + "        x: (lambda: M)\n\n    return Box\n",
+            "def build() -> None:\n    global M\n    M += 1\n    a: M = 1\n",
+            "def build() -> object:\n    a: M = 1\n\n    @M\n"
+            + "    def inner() -> None: ...\n\n    return inner\n",
+            pytest.param(
+                "def build[T: M]() -> int:\n    a: M = 1\n    return a\n",
+                marks=pytest.mark.skipif(
+                    sys.version_info < (3, 12), reason="type parameters need 3.12"
+                ),
+            ),
+        ],
+        ids=[
+            "lambda_in_class_annotation",
+            "augmented_global",
+            "nested_decorator",
+            "type_parameter_bound",
+        ],
+    )
+    def test_OtherScopeReadsTheAnnotationName_FlagsViolation(
+        self, tmp_path: Path, body: str
+    ) -> None:
+        source = "class M: ...\n" + body
+        target = _target(tmp_path, source)
+        violations = list(check_module_element_order(target, source))
+        assert [v.rule for v in violations] == [RS_ELEMENT_ORDER]
 
     def test_NameAlsoReadOutsideAnnotation_FlagsViolation(self, tmp_path: Path) -> None:
         source = (

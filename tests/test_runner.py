@@ -1,3 +1,4 @@
+import ast
 from pathlib import Path
 
 import pytest
@@ -227,12 +228,22 @@ class TestLintPathParseFailure:
         violations = lint_path(target, set(ALL_RULE_IDS))
         assert [(v.line, v.rule) for v in violations] == [(1, PARSE_FAILURE)]
 
-    def test_TooDeeplyNestedForTheParser_ReportsParseFailure(
-        self, tmp_path: Path
+    def test_ParserRecursionError_ReportsParseFailure(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        source = "too_deep_for_the_parser = 1\n"
+        parse = ast.parse
+
+        def _parse_too_deep(text: str) -> ast.Module:
+            if text == source:
+                raise RecursionError
+            return parse(text)
+
+        monkeypatch.setattr(ast, "parse", _parse_too_deep)
         target = tmp_path / "x.py"
-        _ = target.write_text("x = " + " + ".join(["1"] * 100_000) + "\n", "utf-8")
-        assert [v.rule for v in lint_path(target, set(ALL_RULE_IDS))] == [PARSE_FAILURE]
+        _ = target.write_text(source, encoding="utf-8")
+        violations = lint_path(target, set())
+        assert [(v.line, v.col, v.rule) for v in violations] == [(1, 1, PARSE_FAILURE)]
 
     def test_NoRulesEnabled_StillReportsTheParseFailure(self, tmp_path: Path) -> None:
         target = tmp_path / "x.py"

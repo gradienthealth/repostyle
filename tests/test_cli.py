@@ -408,8 +408,7 @@ class TestBaseline:
         written = (tmp_path / ".repostyle-baseline.json").read_text(encoding="utf-8")
         _ = (tmp_path / "broken.py").write_text("def broken(:\n", encoding="utf-8")
         _ = capsys.readouterr()
-        exit_code = main([flag, str(tmp_path)])
-        assert exit_code == 2
+        assert main([flag, str(tmp_path)]) == 2
         assert "does not parse, so no baseline was written" in capsys.readouterr().err
         on_disk = (tmp_path / ".repostyle-baseline.json").read_text(encoding="utf-8")
         assert on_disk == written
@@ -420,10 +419,9 @@ class TestBaseline:
         target = _write_project(tmp_path, "def broken(:\n", '["RS001"]')
         baseline.save(
             tmp_path / ".repostyle-baseline.json",
-            Baseline(rules=frozenset({"RS001"}), counts={"x.py": {"parse-error": 1}}),
+            Baseline(frozenset({"RS001", "parse-error"}), {"x.py": {"parse-error": 1}}),
         )
-        exit_code = main([str(target)])
-        assert exit_code == 1
+        assert main([str(target)]) == 1
         assert "error: parse-error file does not parse" in capsys.readouterr().out
 
 
