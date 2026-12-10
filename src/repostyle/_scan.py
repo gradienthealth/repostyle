@@ -43,6 +43,7 @@ def scan() -> Generator[None]:
         yield
     finally:
         store.is_open = False
+        store.owner = None
         store.results.clear()
         _CURRENT.reset(token)
 
@@ -79,8 +80,8 @@ class _Store:
     """The results one scan's cached functions have computed so far."""
 
     def __init__(self) -> None:
-        self.owner = _owner()
-        """The thread and asyncio task that opened the scan."""
+        self.owner: tuple[threading.Thread, object] | None = _owner()
+        """Its opening thread and asyncio task; `None` once it closes."""
         self.is_open = True
         """Whether the scan is still open; a closed store is empty."""
         self.results: dict[int, dict[Hashable, object]] = {}
@@ -99,13 +100,14 @@ def _owner() -> tuple[threading.Thread, object]:
     """Returns the running thread and its running asyncio task, if any.
 
     A task can run only once asyncio is imported, so a run that never imports
-    it skips the lookup.
+    it skips the lookup. While another thread is still importing asyncio, the
+    module can lack `current_task`, and no task can be running yet.
     """
     thread = threading.current_thread()
-    asyncio = sys.modules.get("asyncio")
-    if asyncio is None:
+    current_task = getattr(sys.modules.get("asyncio"), "current_task", None)
+    if current_task is None:
         return thread, None
     try:
-        return thread, asyncio.current_task()
+        return thread, current_task()
     except RuntimeError:
         return thread, None
