@@ -189,6 +189,24 @@ class TestCheckModuleElementOrder:
             + "definitions it uses"
         ]
 
+    @pytest.mark.parametrize(
+        "body",
+        [
+            "def build(_Marker) -> int:\n    value: _Marker = 1\n    return value\n",
+            "def build() -> int:\n    _Marker = int\n    value: _Marker = 1\n"
+            + "    return value\n",
+            "def build() -> int:\n    _Marker = int\n\n    def inner() -> None:\n"
+            + "        value: _Marker = 1\n\n    return 0\n",
+        ],
+        ids=["parameter", "local", "enclosing_local"],
+    )
+    def test_AnnotatedLocalReadsShadowingName_NoViolation(
+        self, tmp_path: Path, body: str
+    ) -> None:
+        source = "class _Marker: ...\n" + body
+        target = _target(tmp_path, source)
+        assert list(check_module_element_order(target, source)) == []
+
     def test_AnnotatedLocalUnderFutureAnnotations_NoViolation(
         self, tmp_path: Path
     ) -> None:

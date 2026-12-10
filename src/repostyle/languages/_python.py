@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import io
 import re
+import symtable
 import tokenize
 from collections.abc import Iterator
 from functools import lru_cache
@@ -56,13 +57,45 @@ def python_block_spans(source: str) -> Iterator[tuple[int, int]]:
 def parse_python(source: str) -> ast.Module | None:
     """Returns the parsed module of `source`, or `None` when it does not parse.
 
-    The cache is shared by every rule and the suppression parser, so a file is
-    parsed once however many readers it has.
+    A source parses only when its scopes also resolve, so `def f(a, a): ...`,
+    which `ast.parse` accepts and `symtable` rejects, does not. The cache is
+    shared by every rule and the suppression parser, so a file is parsed once
+    however many readers it has.
     """
     try:
-        return ast.parse(source)
+        return _parse(source)
     except SyntaxError:
         return None
+
+
+def python_symbol_table(source: str) -> symtable.SymbolTable:
+    """Returns the module symbol table of a `source` that `parse_python` read.
+
+    Raises:
+        SyntaxError: `source` does not parse.
+    """
+    return _symbol_table(source)
+
+
+def python_syntax_error(source: str) -> SyntaxError | None:
+    """Returns why `source` does not parse, or `None` when it parses."""
+    try:
+        _ = _parse(source)
+    except SyntaxError as exc:
+        return exc
+    return None
+
+
+def _parse(source: str) -> ast.Module:
+    """Parses `source` and resolves its scopes, or raises `SyntaxError`."""
+    tree = ast.parse(source)
+    _ = _symbol_table(source)
+    return tree
+
+
+@lru_cache(maxsize=128)
+def _symbol_table(source: str) -> symtable.SymbolTable:
+    return symtable.symtable(source, "<source>", "exec")
 
 
 def is_python_test_file(path: Path) -> bool:

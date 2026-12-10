@@ -156,7 +156,7 @@ def check_module_element_order(path: Path, source: str) -> Iterator[Violation]:
     tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
-    body = body_references(path, source, tree, _top_level_names(tree.body))
+    body = body_references(source, tree, _top_level_names(tree.body))
     forced = _forced_references(tree)
     reach = _reachability({name: body[name] | forced[name] for name in body})
     yield from _caller_precedes_callee(tree, body, forced, reach)

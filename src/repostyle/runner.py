@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ast
 import sys
 from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
@@ -27,7 +26,7 @@ from repostyle._shared import (
     find_config_file as find_config_file,
 )
 from repostyle.baseline import DEFAULT_BASELINE_NAME
-from repostyle.languages import LANGUAGES, parse_python
+from repostyle.languages import LANGUAGES, parse_python, python_syntax_error
 from repostyle.rules import (
     ALL_RULE_IDS,
     ASSERTION_LIBRARIES,
@@ -315,16 +314,15 @@ def _parse_failure(source: str) -> Violation | None:
     """
     if parse_python(source) is not None:
         return None
-    try:
-        _ = ast.parse(source)
-    except SyntaxError as exc:
-        version = f"{sys.version_info.major}.{sys.version_info.minor}"
-        message = (
-            f"file does not parse under Python {version}, so syntax-tree "
-            + "rules skipped it"
-        )
-        return Violation(exc.lineno or 1, exc.offset or 1, PARSE_FAILURE, message)
-    return None
+    exc = python_syntax_error(source)
+    if exc is None:
+        return None
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    message = (
+        f"file does not parse under Python {version}, so syntax-tree rules "
+        + "skipped it"
+    )
+    return Violation(exc.lineno or 1, exc.offset or 1, PARSE_FAILURE, message)
 
 
 def lint_package(

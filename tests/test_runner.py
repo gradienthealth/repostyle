@@ -221,6 +221,12 @@ class TestLintPathParseFailure:
         assert "broken" not in violations[0].message
         assert severity_of(PARSE_FAILURE) is Severity.ERROR
 
+    def test_ScopeErrorThatAstAccepts_ReportsParseFailure(self, tmp_path: Path) -> None:
+        target = tmp_path / "x.py"
+        _ = target.write_text("def f(a, a): ...\n", encoding="utf-8")
+        violations = lint_path(target, set(ALL_RULE_IDS))
+        assert [(v.line, v.rule) for v in violations] == [(1, PARSE_FAILURE)]
+
     def test_NoRulesEnabled_StillReportsTheParseFailure(self, tmp_path: Path) -> None:
         target = tmp_path / "x.py"
         _ = target.write_text("def broken(:\n", encoding="utf-8")
