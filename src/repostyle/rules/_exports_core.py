@@ -17,5 +17,5 @@ from repostyle.rules._registry import run_rule as run_rule
 from repostyle.rules._registry import severity_of as severity_of
 from repostyle.rules._violation import Severity as Severity
 from repostyle.rules._violation import Violation as Violation
-from repostyle.rules.doc_fill import DOC_FILL_COLUMNS as DOC_FILL_COLUMNS
+from repostyle.rules.fill.doc_fill import DOC_FILL_COLUMNS as DOC_FILL_COLUMNS
 from repostyle.rules.java import ASSERTION_LIBRARIES as ASSERTION_LIBRARIES

@@ -7,7 +7,7 @@ from repostyle.rules import (
     RULE_DOCS,
     has_guidance,
 )
-from repostyle.rules.naming import BANNED_ABBREVIATIONS
+from repostyle.rules.naming.naming import BANNED_ABBREVIATIONS
 
 _RICH_RULES = ["RS001", "RS010", "RS012", "RS015", "RS016", "RS017", "RS018", "RS022"]
 _SUMMARY_ONLY_RULES = ["RS002", "RS004"]

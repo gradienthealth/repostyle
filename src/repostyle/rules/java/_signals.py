@@ -11,14 +11,14 @@ from repostyle.languages import (
     java_code_tokens,
     java_declarations,
 )
-from repostyle.rules._doc_value_analysis import DOC_VALUE_COMPLEXITY_FLOOR
 from repostyle.rules._violation import (
     RS_COGNITIVE_COMPLEXITY,
     RS_DOC_VALUE_SIGNAL,
     Violation,
 )
-from repostyle.rules.complexity import COGNITIVE_COMPLEXITY_LIMIT
+from repostyle.rules.contracts import DOC_VALUE_COMPLEXITY_FLOOR
 from repostyle.rules.java._complexity import java_cognitive_complexity
+from repostyle.rules.structure.complexity import COGNITIVE_COMPLEXITY_LIMIT
 
 
 def check_java_cognitive_complexity(source: str) -> Iterator[Violation]:

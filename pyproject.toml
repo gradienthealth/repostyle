@@ -53,7 +53,7 @@ where = ["src"]
 repostyle = [
     "py.typed",
     "rules/catalog.toml",
-    "rules/imperative-verbs.toml",
+    "rules/prose/imperative-verbs.toml",
 ]
 
 [tool.ruff]

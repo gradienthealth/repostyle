@@ -18,20 +18,21 @@ from repostyle.rules._violation import (
     RS_STRING_FILL,
     RS_TERMINAL_PUNCTUATION,
 )
-from repostyle.rules.comments import (
-    fix_acronym_casing_in_comments,
-    fix_comment_terminal_punctuation,
-    fix_disfavored_gcp_term_in_comments,
-    fix_nonstandard_dash_in_comments,
-)
-from repostyle.rules.constants import fix_final_constant
-from repostyle.rules.doc_fill import (
+from repostyle.rules.fill.doc_fill import (
     fix_doc_fill,
     fix_double_space_in_comments,
     fix_double_space_in_docstrings,
     fix_string_fill,
 )
-from repostyle.rules.docstrings import (
+from repostyle.rules.idioms.constants import fix_final_constant
+from repostyle.rules.java import fix_javadoc_tag_punctuation
+from repostyle.rules.prose.comments import (
+    fix_acronym_casing_in_comments,
+    fix_comment_terminal_punctuation,
+    fix_disfavored_gcp_term_in_comments,
+    fix_nonstandard_dash_in_comments,
+)
+from repostyle.rules.prose.docstrings import (
     fix_acronym_casing_in_docstrings,
     fix_disfavored_gcp_term_in_docstrings,
     fix_docstring_section_alias,
@@ -39,7 +40,6 @@ from repostyle.rules.docstrings import (
     fix_double_backticks,
     fix_nonstandard_dash_in_docstrings,
 )
-from repostyle.rules.java import fix_javadoc_tag_punctuation
 
 # Each fixer rewrites one rule's findings, taking `(path, source,
 # skip_lines)` and returning the rewritten source. They run in this

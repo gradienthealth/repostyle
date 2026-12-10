@@ -14,7 +14,7 @@ from repostyle.rules import (
     check_filename_casing,
     check_nonstandard_dash_in_comments,
 )
-from repostyle.rules.doc_fill import fix_doc_fill
+from repostyle.rules.fill.doc_fill import fix_doc_fill
 from repostyle.runner import expand_paths, resolve_rules_for_paths
 from repostyle.suppressions import filter_suppressed
 

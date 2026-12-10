@@ -17,11 +17,11 @@ from repostyle.rules._violation import (
     RS_DISCOURAGED_CLASS_SUFFIX,
     Violation,
 )
-from repostyle.rules.naming_abbreviations import (
+from repostyle.rules.naming.naming_abbreviations import (
     BANNED_ABBREVIATIONS,
     identifier_words,
 )
-from repostyle.rules.naming_special import DISCOURAGED_CLASS_SUFFIXES
+from repostyle.rules.naming.naming_special import DISCOURAGED_CLASS_SUFFIXES
 
 
 def check_java_acronym_as_word(source: str) -> Iterator[Violation]:

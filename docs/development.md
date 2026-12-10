@@ -19,7 +19,23 @@ The second command bypasses the baseline and proves that the repository meets th
 
 ## Find the source of truth
 
-A rule's check-function docstring under `src/repostyle/rules/` defines its contract and rationale. The package groups checks by subject. Supporting surfaces have separate owners:
+A rule's check-function docstring under `src/repostyle/rules/` defines its contract and rationale. The top level of `rules/` holds the shared core: ids, `Violation`, dispatch, the catalog, and the public exports. Each check lives in one theme subpackage:
+
+| Package | Checks |
+| -- | -- |
+| `rules/naming/` | Identifier, type-name, and filename conventions |
+| `rules/prose/` | Comment and docstring prose, and the doc-block model the other prose rules read |
+| `rules/fill/` | Wrapping docstrings, comments, and prose strings |
+| `rules/contracts/` | Docstrings that explain a callable's or record's values |
+| `rules/testing/` | Test naming, mocks, control flow, file literals, and reuse |
+| `rules/records/` | Records, containers, annotations, and collaborator plumbing |
+| `rules/structure/` | Layout, layering, encapsulation, ports, visibility, size, and complexity |
+| `rules/idioms/` | Constants, durations, digests, equality, errors, logging, mutation, and `TYPE_CHECKING` imports |
+| `rules/java/` | Java-only checks |
+
+A theme package imports the core and public modules of other theme packages. It reaches another package's private modules only through names that package's `__init__.py` re-exports, as `prose` and `contracts` do. `tests/` mirrors these packages, with tests that span several themes at its top level.
+
+Supporting surfaces have separate owners:
 
 | Surface | Owner |
 | -- | -- |
@@ -42,7 +58,7 @@ A language reaches the rules through three layers, each owning one question:
 | Layer | Owns | Example |
 | -- | -- | -- |
 | `languages/` | What the syntax is: comments, block spans, test layout, fill column | `_java.py` lexes Java and yields `//` comments |
-| `rules/_doc_blocks.py` | How a doc comment divides into prose units | `_javadoc.py` segments Javadoc into summary, body, and tag units |
+| `rules/prose/_doc_blocks.py` | How a doc comment divides into prose units | `_javadoc.py` segments Javadoc into summary, body, and tag units |
 | A rule module | Whether the prose or code is good | RS034 grades every block's summary |
 
 To add a language:
@@ -59,11 +75,11 @@ A rule that inspects code rather than prose reads one language's syntax and stat
 Read the existing check's docstring before changing behavior. A new rule needs each of these pieces:
 
 1. Define the `RSnnn` id in `_violation.py`.
-1. Implement the check in the subject module.
+1. Implement the check in the subject module of its theme package.
 1. Register its checker and severity in `_registry.py`.
 1. Re-export the public surface with explicit same-name aliases in the matching `rules/_exports_*.py` module (`_exports_core.py`, `_exports_ids_a_to_m.py`, `_exports_ids_n_to_z.py`, `_exports_prose_checks.py`, `_exports_code_checks.py`, or `_exports_fixes.py`); `rules/__init__.py` star-imports them and derives `__all__` from them.
 1. Add its explanation metadata to `_catalog.py`.
-1. Add focused behavior tests and update `docs/rules.md`.
+1. Add focused behavior tests under the matching `tests/` subdirectory and update `docs/rules.md`.
 
 Prefer a test that survives a behavior-preserving refactor. Use fakes instead of mock choreography, and parametrize scalar variations that exercise one contract.
 

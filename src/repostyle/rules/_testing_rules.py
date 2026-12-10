@@ -15,10 +15,10 @@ from repostyle.rules._violation import (
     RS_TEST_NAMING,
     RS_TEST_PARAMETRIZATION_CANDIDATE,
 )
-from repostyle.rules.module_size import (
+from repostyle.rules.structure.module_size import (
     check_test_module_size,
 )
-from repostyle.rules.testing import (
+from repostyle.rules.testing.testing import (
     check_behavior_verification_only,
     check_conditional_test_logic,
     check_excessive_mocking,
@@ -27,7 +27,7 @@ from repostyle.rules.testing import (
     check_sleepy_test,
     check_test_naming,
 )
-from repostyle.rules.testing_reuse import (
+from repostyle.rules.testing.testing_reuse import (
     check_repeated_test_setup,
     check_test_parametrization_candidate,
 )
