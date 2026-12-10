@@ -79,18 +79,21 @@ from repostyle.rules._violation import (
     Severity,
     Violation,
 )
-from repostyle.rules.containers import check_mutable_container_exposure
 from repostyle.rules.java import RULES as JAVA_RULES
-from repostyle.rules.plumbing import (
+from repostyle.rules.naming.type_names import check_duplicate_type_name
+from repostyle.rules.records.containers import check_mutable_container_exposure
+from repostyle.rules.records.plumbing import (
     check_forwarded_collaborator,
     check_parallel_construction,
 )
-from repostyle.rules.records import check_record_unpacked_to_tuple
-from repostyle.rules.testing_reuse import (
+from repostyle.rules.records.records import check_record_unpacked_to_tuple
+from repostyle.rules.structure.visibility import (
+    check_should_be_private,
+    check_test_only_name,
+)
+from repostyle.rules.testing.testing_reuse import (
     check_shared_test_helper,
 )
-from repostyle.rules.type_names import check_duplicate_type_name
-from repostyle.rules.visibility import check_should_be_private, check_test_only_name
 
 # A package rule sees every first-party file at once and yields its findings
 # keyed by path, rather than the single-file `RuleCheck` contract in `_checks`.

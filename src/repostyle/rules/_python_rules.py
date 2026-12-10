@@ -35,58 +35,37 @@ from repostyle.rules._violation import (
     RS_STDLIB_TYPE_CHECKING_IMPORT,
     RS_TOO_MANY_POSITIONAL_ARGS,
 )
-from repostyle.rules.annotations import (
-    check_deeply_nested_type,
-)
-from repostyle.rules.complexity import (
-    check_cognitive_complexity,
-)
-from repostyle.rules.constants import (
+from repostyle.rules.idioms.constants import (
     check_final_constant,
 )
-from repostyle.rules.digests import (
+from repostyle.rules.idioms.digests import (
     check_field_name_digest,
 )
-from repostyle.rules.docstrings import (
-    check_imperative_docstring_opening,
-)
-from repostyle.rules.duration import (
+from repostyle.rules.idioms.duration import (
     check_duration_as_timedelta,
 )
-from repostyle.rules.encapsulation import (
-    check_private_import,
-)
-from repostyle.rules.equality import (
+from repostyle.rules.idioms.equality import (
     check_eq_hash_pairing,
 )
-from repostyle.rules.error_handling import (
+from repostyle.rules.idioms.error_handling import (
     check_over_broad_except,
 )
-from repostyle.rules.filenames import (
-    check_filename_casing,
-    check_filename_extension,
-)
-from repostyle.rules.idioms import (
+from repostyle.rules.idioms.idioms import (
     check_deleted_parameter,
     check_range_len_reindex,
 )
-from repostyle.rules.import_layering import (
-    check_banned_import_by_path,
-)
-from repostyle.rules.layout import (
-    check_class_member_order,
-    check_module_element_order,
-)
-from repostyle.rules.logging_phi import (
+from repostyle.rules.idioms.logging_phi import (
     check_no_phi_safe_with_exc_info,
 )
-from repostyle.rules.module_size import (
-    check_source_module_size,
-)
-from repostyle.rules.mutation import (
+from repostyle.rules.idioms.mutation import (
     check_argument_mutation,
 )
-from repostyle.rules.naming import (
+from repostyle.rules.idioms.type_checking import check_stdlib_type_checking_import
+from repostyle.rules.naming.filenames import (
+    check_filename_casing,
+    check_filename_extension,
+)
+from repostyle.rules.naming.naming import (
     check_acronym_casing,
     check_banned_abbreviation,
     check_boolean_prefix_required,
@@ -97,14 +76,35 @@ from repostyle.rules.naming import (
     check_no_negated_boolean,
     check_predicate_function_naming,
 )
-from repostyle.rules.ports import (
+from repostyle.rules.prose.docstrings import (
+    check_imperative_docstring_opening,
+)
+from repostyle.rules.records.annotations import (
+    check_deeply_nested_type,
+)
+from repostyle.rules.structure.complexity import (
+    check_cognitive_complexity,
+)
+from repostyle.rules.structure.encapsulation import (
+    check_private_import,
+)
+from repostyle.rules.structure.import_layering import (
+    check_banned_import_by_path,
+)
+from repostyle.rules.structure.layout import (
+    check_class_member_order,
+    check_module_element_order,
+)
+from repostyle.rules.structure.module_size import (
+    check_source_module_size,
+)
+from repostyle.rules.structure.ports import (
     check_port_no_implementation,
     check_protocol_outside_ports,
 )
-from repostyle.rules.signatures import (
+from repostyle.rules.structure.signatures import (
     check_too_many_positional_args,
 )
-from repostyle.rules.type_checking import check_stdlib_type_checking_import
 
 RULES: Final[RuleTable] = {
     RS_ACRONYM_CASING: (check_acronym_casing,),

@@ -20,12 +20,15 @@ from repostyle._shared import (
     terminal_punctuation_fault,
 )
 from repostyle.languages import JAVA, language_for
-from repostyle.rules._javadoc import internal_javadoc_comments, internal_tag_caption_end
-from repostyle.rules._prose_units import InternalProseUnit
 from repostyle.rules._violation import (
     RS_LOWERCASE_ENTRY_DESCRIPTION,
     RS_TERMINAL_PUNCTUATION,
     Violation,
+)
+from repostyle.rules.prose import (
+    InternalProseUnit,
+    internal_javadoc_comments,
+    internal_tag_caption_end,
 )
 
 

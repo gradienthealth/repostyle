@@ -38,7 +38,21 @@ from repostyle.rules._violation import (
     RS_UNBACKTICKED_CODE_REFERENCE,
     RS_UNBACKTICKED_SIBLING_SYMBOL,
 )
-from repostyle.rules.comments import (
+from repostyle.rules.contracts.doc_value import (
+    check_arg_described_in_prose,
+    check_doc_value_signal,
+    check_field_described_in_class_docstring,
+    check_raise_described_in_prose,
+    check_raises_section_incomplete,
+    check_return_described_in_prose,
+)
+from repostyle.rules.fill.doc_fill import (
+    check_doc_fill,
+    check_doc_summary_overflow,
+    check_double_space_after_period,
+    check_string_fill,
+)
+from repostyle.rules.prose.comments import (
     check_acronym_casing_in_comments,
     check_banner_comment,
     check_comment_tag_format,
@@ -48,21 +62,7 @@ from repostyle.rules.comments import (
     check_nonstandard_dash_in_comments,
     check_tag_comment_continuation_indent,
 )
-from repostyle.rules.doc_fill import (
-    check_doc_fill,
-    check_doc_summary_overflow,
-    check_double_space_after_period,
-    check_string_fill,
-)
-from repostyle.rules.doc_value import (
-    check_arg_described_in_prose,
-    check_doc_value_signal,
-    check_field_described_in_class_docstring,
-    check_raise_described_in_prose,
-    check_raises_section_incomplete,
-    check_return_described_in_prose,
-)
-from repostyle.rules.docstrings import (
+from repostyle.rules.prose.docstrings import (
     check_acronym_casing_in_docstrings,
     check_bullet_item_casing,
     check_bullet_item_casing_in_comments,

@@ -23,7 +23,7 @@ from repostyle.rules import (
     check_doc_fill,
     check_nonstandard_dash_in_comments,
 )
-from repostyle.rules.doc_fill import fix_doc_fill
+from repostyle.rules.fill.doc_fill import fix_doc_fill
 
 
 class TestExtractComments:

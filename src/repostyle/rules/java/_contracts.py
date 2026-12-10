@@ -6,8 +6,6 @@ import re
 from collections.abc import Iterator
 
 from repostyle.languages import java_declarations
-from repostyle.rules._doc_value_analysis import internal_describes_param_as_subject
-from repostyle.rules._javadoc import InternalJavadoc, internal_javadoc
 from repostyle.rules._violation import (
     RS_ARG_DESCRIBED_IN_PROSE,
     RS_DURATION_AS_TIMEDELTA,
@@ -15,7 +13,9 @@ from repostyle.rules._violation import (
     RS_TOO_MANY_POSITIONAL_ARGS,
     Violation,
 )
-from repostyle.rules.signatures import MAX_POSITIONAL_ARGS
+from repostyle.rules.contracts import internal_describes_param_as_subject
+from repostyle.rules.prose import InternalJavadoc, internal_javadoc
+from repostyle.rules.structure.signatures import MAX_POSITIONAL_ARGS
 
 
 def check_java_duration_constant(source: str) -> Iterator[Violation]:
