@@ -58,6 +58,20 @@ class TestMovedFiles:
         old = tmp_path / "pkg" / ".repostyle-baseline.json"
         assert f"{old} lists {member}" in capsys.readouterr().err
 
+    def test_ActiveBaselineInASubdirectory_IsNotAbandoned(self, tmp_path: Path) -> None:
+        _write(
+            tmp_path / "pyproject.toml",
+            f'{_SETTINGS}baseline = "pkg/.repostyle-baseline.json"\n',
+        )
+        _write(tmp_path / "app.py", _ONE_FINDING)
+        _write(tmp_path / "pkg" / "app.py", _ONE_FINDING.replace("helper", "assist"))
+        assert main(["--write-baseline", str(tmp_path)]) == 0
+        assert main(["--update-baseline", str(tmp_path)]) == 0
+        assert _counts(tmp_path / "pkg" / ".repostyle-baseline.json") == {
+            "app.py": {"RS029": 1},
+            "pkg/app.py": {"RS029": 1},
+        }
+
     def test_ConfiglessParentOfAProject_Updates(self, tmp_path: Path) -> None:
         if find_config_file(tmp_path) is not None:
             pytest.skip("temp tree has an ancestor config file")
@@ -120,6 +134,49 @@ class TestCheckedDestinations:
         assert main(["--write-baseline", str(tmp_path)]) == 0
         assert link.is_symlink()
         assert _counts(target) == {"app.py": {"RS029": 1}}
+
+    def test_FailedSave_LeavesTheOldBaselineWhole(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        _write(tmp_path / "pyproject.toml", _SETTINGS)
+        _write(tmp_path / "app.py", "VALUE = 1\n")
+        assert main(["--write-baseline", str(tmp_path)]) == 0
+        baseline = tmp_path / ".repostyle-baseline.json"
+        before = baseline.read_bytes()
+        _write(tmp_path / "app.py", _ONE_FINDING)
+
+        def failing_replace(*_: object) -> None:
+            raise OSError(28, "No space left on device")
+
+        monkeypatch.setattr(os, "replace", failing_replace)
+        _ = capsys.readouterr()
+        assert main(["--write-baseline", str(tmp_path)]) == 2
+        assert f"cannot write {baseline}" in capsys.readouterr().err
+        assert baseline.read_bytes() == before
+        assert sorted(path.name for path in tmp_path.iterdir()) == [
+            ".repostyle-baseline.json",
+            "app.py",
+            "pyproject.toml",
+        ]
+
+    def test_RewrittenBaseline_KeepsItsMode(self, tmp_path: Path) -> None:
+        _write(tmp_path / "pyproject.toml", _SETTINGS)
+        _write(tmp_path / "app.py", _ONE_FINDING)
+        assert main(["--write-baseline", str(tmp_path)]) == 0
+        baseline = tmp_path / ".repostyle-baseline.json"
+        baseline.chmod(0o640)
+        assert main(["--update-baseline", str(tmp_path)]) == 0
+        assert baseline.stat().st_mode & 0o777 == 0o640
+
+    def test_NewBaseline_IsNotPrivate(self, tmp_path: Path) -> None:
+        _write(tmp_path / "pyproject.toml", _SETTINGS)
+        _write(tmp_path / "app.py", _ONE_FINDING)
+        assert main(["--write-baseline", str(tmp_path)]) == 0
+        mode = (tmp_path / ".repostyle-baseline.json").stat().st_mode & 0o777
+        assert mode == (tmp_path / "app.py").stat().st_mode & 0o777
 
     def test_EmptyTargetThatOptsOut_RefusesTheWrite(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from itertools import product
 from pathlib import Path
 
@@ -142,12 +143,16 @@ def _refuse_abandoned_baselines(
 ) -> None:
     """Refuses a refresh while a removed project's baseline lists its files.
 
+    A baseline that is some anchor's destination in this run is active, not
+    abandoned, so it is never counted.
+
     Raises:
         ValueError: When such a baseline still lists a scanned file.
     """
+    active = frozenset(path.resolve() for path in destinations.values())
     for anchor, members in grouped.items():
         for path in (path for member in members for path in member.paths):
-            old = _abandoned_baseline(path, anchor.parent)
+            old = _abandoned_baseline(path, anchor.parent, active)
             if old is not None:
                 message = (
                     f"{old} lists {path}, which now belongs to the project "
@@ -158,7 +163,9 @@ def _refuse_abandoned_baselines(
                 raise ValueError(message)
 
 
-def _abandoned_baseline(path: Path, root: Path) -> Path | None:
+def _abandoned_baseline(
+    path: Path, root: Path, active: AbstractSet[Path]
+) -> Path | None:
     """Returns a default baseline below `root` that still lists `path`.
 
     Such a file sat beside a project config that has since been removed, so
@@ -172,7 +179,9 @@ def _abandoned_baseline(path: Path, root: Path) -> Path | None:
         if directory == top:
             return None
         candidate = directory / DEFAULT_BASELINE_NAME
-        base = baseline_file.load(candidate) if candidate.is_file() else None
+        if candidate.resolve() in active or not candidate.is_file():
+            continue
+        base = baseline_file.load(candidate)
         if base is not None and baseline_file.key(path, directory) in base.counts:
             return candidate
     return None
