@@ -17,6 +17,7 @@ from repostyle.explain import discovery_hint, explain_rule
 from repostyle.projects import (
     Project,
     baseline_findings,
+    baseline_rules,
     lint_projects,
     resolve_projects,
 )
@@ -319,7 +320,7 @@ def _write_baseline(
     except ValueError as error:
         print(f"repostyle: {error}", file=sys.stderr)
         return 2
-    enabled = frozenset[str]().union(*(project.enabled for project in scope.projects))
+    enabled = baseline_rules(scope.projects, scope.roots)
     current = baseline_file.build(findings, root, enabled)
     existing = baseline_file.load(path) if path.is_file() else None
     written = (

@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ _HELPER_MODULE = (
     + "def run():\n    return helper()\n"
 )
 _ACRONYM_SOURCE = "\n\nif True:\n    class FhirClient: ...\n"
+_UNDERWRAPPED_DOCSTRING = 'def f():\n    """Summary.\n\n    aaa\n    bbb\n    """\n'
 _HELPER_CALLER = "from app import helper\n\nVALUE = helper()\n"
 _ORDERS = pytest.mark.parametrize(
     "order", [("alpha", "beta"), ("beta", "alpha")], ids=["alpha-first", "beta-first"]
@@ -146,6 +148,72 @@ class TestTargetWithoutConfig:
         assert exit_code == max(code for code, _ in separate)
         assert f"{tmp_path / 'loose_b' / 'app.py'}:4:1: warning: RS029" in out
         assert "loose_a/sub/app.py:4:1: warning: RS029" not in out
+
+    def test_MemberWithoutSettings_ScansFromTheArgument(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Config files without settings bound no package scan."""
+        if find_config_file(tmp_path) is not None:
+            pytest.skip("temp tree has an ancestor config file")
+        _ = (tmp_path / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+        (tmp_path / "pkg").mkdir()
+        _ = (tmp_path / "pkg" / "pyproject.toml").write_text(
+            "[project]\n", encoding="utf-8"
+        )
+        _ = (tmp_path / "pkg" / "app.py").write_text(_HELPER_MODULE, encoding="utf-8")
+        _ = (tmp_path / "caller.py").write_text(_HELPER_CALLER, encoding="utf-8")
+        _, out = _lint(capsys, tmp_path)
+        assert "RS029 'helper'" not in out
+
+
+class TestFixAndBaseline:
+    @_ORDERS
+    def test_Fix_AppliesOnlyEachProjectsFixers(
+        self, tmp_path: Path, order: tuple[str, str]
+    ) -> None:
+        _write_config(tmp_path / "alpha", 'select = ["RS009"]\n')
+        _write_config(tmp_path / "beta", 'select = ["RS029"]\n')
+        for name in order:
+            _ = (tmp_path / name / "doc.py").write_text(
+                _UNDERWRAPPED_DOCSTRING, encoding="utf-8"
+            )
+        _ = main(["--fix", *(str(tmp_path / name) for name in order)])
+        alpha = (tmp_path / "alpha" / "doc.py").read_text(encoding="utf-8")
+        beta = (tmp_path / "beta" / "doc.py").read_text(encoding="utf-8")
+        assert alpha != _UNDERWRAPPED_DOCSTRING
+        assert beta == _UNDERWRAPPED_DOCSTRING
+
+    def test_WriteBaseline_CountsEachProjectWithItsOwnRules(
+        self, tmp_path: Path
+    ) -> None:
+        outer = tmp_path / "outer"
+        inner = outer / "inner"
+        _write_config(outer, 'select = ["RS029"]\n')
+        _write_config(inner, 'select = ["RS009"]\n')
+        _ = (outer / "app.py").write_text(_HELPER_MODULE, encoding="utf-8")
+        _ = (inner / "app.py").write_text(
+            _HELPER_MODULE + "\n\n" + _UNDERWRAPPED_DOCSTRING, encoding="utf-8"
+        )
+        assert main(["--write-baseline", str(outer)]) == 0
+        written = json.loads(
+            (outer / ".repostyle-baseline.json").read_text(encoding="utf-8")
+        )
+        assert written["rules"] == ["RS009", "RS029"]
+        assert written["counts"] == {
+            "app.py": {"RS029": 1},
+            "inner/app.py": {"RS009": 1},
+        }
+
+    def test_WriteBaselineOverNoFiles_RecordsTheConfiguredRules(
+        self, tmp_path: Path
+    ) -> None:
+        _write_config(tmp_path, 'select = ["RS029"]\n')
+        (tmp_path / "empty").mkdir()
+        assert main(["--write-baseline", str(tmp_path / "empty")]) == 0
+        written = json.loads(
+            (tmp_path / ".repostyle-baseline.json").read_text(encoding="utf-8")
+        )
+        assert written["rules"] == ["RS029"]
 
 
 def _lint(capsys: pytest.CaptureFixture[str], *paths: Path) -> tuple[int, str]:

@@ -15,10 +15,10 @@ class Project(NamedTuple):
     """The files of one run that share a config root, and their rules."""
 
     root: Path
-    """The directory the project's package rules scan.
+    """The directory that locates the project's package scan.
 
-    It is the config file's directory, or for files with no config file above
-    them, the directory of the argument that named them.
+    It is the config file's directory, or for files with no repostyle settings
+    above them, the directory of the argument that named them.
     """
     paths: tuple[Path, ...]
     """The project's files, in the order the run expanded them."""
@@ -33,33 +33,32 @@ def resolve_projects(
 
     A file belongs to the project of the nearest config file above it that
     holds repostyle settings, so a project nested in another's tree is its own
-    project. Files with no config file above them group by the argument in
-    `roots` that named them. The project config of every path and root argument
-    is validated, so a bad setting in any of them fails the run before a file
-    is linted.
+    project. Files with no settings above them group by the argument in `roots`
+    that named them. The project config of every path and root argument is
+    validated, so a bad setting in any of them fails the run before a file is
+    linted.
 
     Raises:
         ValueError: When any of those config files holds an invalid setting.
     """
     configs = dict.fromkeys(find_project_config(path) for path in (*roots, *paths))
     rules = {config: resolve_rules(config) for config in configs}
-    grouped: dict[tuple[Path, Path | None], list[Path]] = {}
+    grouped: dict[Path, list[Path]] = {}
     for path in paths:
-        config = find_project_config(path)
-        key = (_project_root(path, config, roots), config)
-        grouped.setdefault(key, []).append(path)
+        grouped.setdefault(_project_root(path, roots), []).append(path)
     return tuple(
-        Project(root, tuple(group), *rules[config])
-        for (root, config), group in grouped.items()
+        Project(root, tuple(group), *rules[find_project_config(root)])
+        for root, group in grouped.items()
     )
 
 
-def _project_root(path: Path, config: Path | None, roots: Sequence[Path]) -> Path:
+def _project_root(path: Path, roots: Sequence[Path]) -> Path:
     """Returns the directory the project holding `path` is rooted at."""
+    config = find_project_config(path)
     if config is not None:
         return config.parent
     argument = next(
-        (root for root in roots if root == path or root in path.parents), path
+        root for root in roots if root == path or root in path.parents
     ).resolve()
     return argument if argument.is_dir() else argument.parent
 
@@ -78,6 +77,18 @@ def lint_projects(
             project.paths, project.enabled, root_paths=[project.root]
         ).items()
     }
+
+
+def baseline_rules(
+    projects: Iterable[Project], roots: Sequence[Path]
+) -> frozenset[str]:
+    """Returns the rules a baseline over `projects` records as enabled.
+
+    The first root's own project counts even when the run found no files in it,
+    so a baseline over an empty tree still records the configured rules.
+    """
+    configured = resolve_rules(find_project_config(roots[0])).enabled
+    return configured.union(*(project.enabled for project in projects))
 
 
 def baseline_findings(
