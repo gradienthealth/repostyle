@@ -16,7 +16,7 @@ from repostyle.rules import (
     check_nonstandard_dash_in_docstrings,
 )
 from repostyle.rules.prose.prose_typography import fix_nonstandard_dash_in_docstrings
-from repostyle.runner import fix_path, resolve_rules_for_paths
+from repostyle.runner import find_config_file, fix_path, resolve_rules
 
 _PATH = Path("src/main/java/io/example/Widget.java")
 
@@ -174,7 +174,7 @@ class TestAssertionLibrarySetting:
             'assertion-library = "assertJ"\n', encoding="utf-8"
         )
         with pytest.raises(ValueError, match="assertion-library"):
-            _ = resolve_rules_for_paths([tmp_path])
+            _ = resolve_rules(find_config_file(tmp_path))
 
 
 class TestJavaReviewSignals:

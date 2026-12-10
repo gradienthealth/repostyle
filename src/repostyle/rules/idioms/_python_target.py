@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import re
 import tomllib
-from functools import lru_cache
 from pathlib import Path
 from typing import Final
 
 from repostyle._config_values import is_str_mapping
+from repostyle._shared import cache_by_file
 
 _RUFF_TARGET: Final = re.compile(r"py3(\d+)")
 _LOWER_BOUND: Final = re.compile(r"(?:>=|~=|==|>)\s*3\.(\d+)")
@@ -25,7 +25,6 @@ def target_minor(path: Path) -> int | None:
     return _target_minor_from(start if start.is_dir() else start.parent)
 
 
-@lru_cache(maxsize=128)
 def _target_minor_from(directory: Path) -> int | None:
     """Returns the target minor version for the nearest `pyproject.toml`."""
     for candidate in (directory, *directory.parents):
@@ -35,6 +34,7 @@ def _target_minor_from(directory: Path) -> int | None:
     return None
 
 
+@cache_by_file
 def _read_target_minor(pyproject: Path) -> int | None:
     """Returns the target minor version one `pyproject.toml` declares."""
     try:

@@ -10,11 +10,11 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator, Set
 from fnmatch import fnmatch
-from functools import lru_cache
 from pathlib import Path
 
 from repostyle._config_values import banned_imports
 from repostyle._shared import (
+    cache_by_file,
     find_config_file,
     parse_python,
     relative_to_pyproject,
@@ -64,7 +64,7 @@ def check_banned_import_by_path(path: Path, source: str) -> Iterator[Violation]:
 _BannedImportRule = tuple[str, frozenset[str]]
 
 
-@lru_cache(maxsize=128)
+@cache_by_file
 def _banned_imports(pyproject: Path) -> tuple[_BannedImportRule, ...]:
     """Reads the `banned-imports` glob-to-sources table from `pyproject`."""
     return banned_imports(repostyle_table(pyproject))

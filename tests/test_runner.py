@@ -20,7 +20,7 @@ from repostyle.runner import (
     load_config,
     resolve_enabled_rules,
     resolve_promoted_rules,
-    resolve_rules_for_paths,
+    resolve_rules,
 )
 
 _UNDERWRAPPED_DOCSTRING = 'def f():\n    """Summary.\n\n    aaa\n    bbb\n    """\n'
@@ -145,7 +145,7 @@ class TestResolvePromotedRules:
             _ = resolve_promoted_rules({"error": value})
 
 
-class TestResolveRulesForPaths:
+class TestResolveRules:
     def test_OnePyproject_ResolvesEnabledAndPromoted(self, tmp_path: Path) -> None:
         pyproject = tmp_path / "pyproject.toml"
         _ = pyproject.write_text(
@@ -157,7 +157,7 @@ class TestResolveRulesForPaths:
         )
         target = tmp_path / "x.py"
         _ = target.write_text("x = 1\n", encoding="utf-8")
-        resolution = resolve_rules_for_paths([target])
+        resolution = resolve_rules(find_config_file(target))
         assert resolution.enabled == {RS_ACRONYM_CASING, RS_DISCOURAGED_CLASS_SUFFIX}
         assert resolution.promoted == {RS_DISCOURAGED_CLASS_SUFFIX}
 
@@ -277,7 +277,7 @@ class TestLoadConfig:
         assert load_config(pyproject) is None
 
 
-class TestResolveRulesForPathsSelection:
+class TestResolveRulesSelection:
     def test_NearestPyprojectResolvesSelection_WalkingUp(self, tmp_path: Path) -> None:
         pyproject = tmp_path / "pyproject.toml"
         _ = pyproject.write_text(
@@ -287,14 +287,14 @@ class TestResolveRulesForPathsSelection:
         nested.mkdir(parents=True)
         target = nested / "x.py"
         _ = target.write_text("x = 1\n", encoding="utf-8")
-        assert resolve_rules_for_paths([target]).enabled == {RS_ACRONYM_CASING}
+        assert resolve_rules(find_config_file(target)).enabled == {RS_ACRONYM_CASING}
 
     def test_NoPyprojectInTree_DefaultsToAllRules(self, tmp_path: Path) -> None:
         target = tmp_path / "lonely.py"
         _ = target.write_text("x = 1\n", encoding="utf-8")
         if find_config_file(target) is not None:
             pytest.skip("temp tree has an ancestor pyproject.toml")
-        assert resolve_rules_for_paths([target]).enabled == set(ALL_RULE_IDS)
+        assert resolve_rules(find_config_file(target)).enabled == set(ALL_RULE_IDS)
 
 
 class TestFixPath:

@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 from fnmatch import fnmatch
-from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._shared import relative_to_pyproject
+from repostyle._shared import cache_by_file, relative_to_pyproject
 
 
 class GitignoreRules(NamedTuple):
@@ -52,7 +51,7 @@ def gitignore_prunes_dir(
     return any(fnmatch(relative, pattern) for pattern in rules.anchored)
 
 
-@lru_cache(maxsize=128)
+@cache_by_file
 def parse_gitignore(gitignore: Path | None) -> GitignoreRules:
     """Parses the directory-pruning patterns from a repo's `.gitignore`.
 

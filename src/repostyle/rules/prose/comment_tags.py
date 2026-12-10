@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from functools import lru_cache
 from pathlib import Path
 from typing import Final
 
 from repostyle._config_values import comment_tags, comment_ticket_pattern
 from repostyle._shared import (
+    cache_by_file,
     comment_text,
     find_config_file,
     repostyle_table,
@@ -161,7 +161,7 @@ def _resolve_config(path: Path) -> tuple[tuple[str, ...], str]:
     return _comment_tag_config(pyproject)
 
 
-@lru_cache(maxsize=128)
+@cache_by_file
 def _comment_tag_config(pyproject: Path) -> tuple[tuple[str, ...], str]:
     """Reads the allowed tags and ticket pattern from a pyproject file.
 

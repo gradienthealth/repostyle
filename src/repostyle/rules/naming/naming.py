@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import ast
 from collections.abc import Iterator, Mapping
-from functools import lru_cache
 from pathlib import Path
 
 from repostyle._ast_helpers import is_type_alias, is_type_param
 from repostyle._shared import (
+    cache_by_file,
     find_config_file,
     parse_python,
     repostyle_table,
@@ -115,7 +115,7 @@ def check_acronym_casing(path: Path, source: str) -> Iterator[Violation]:
             yield from _acronym_violations(name, lineno, col_offset, acronyms)
 
 
-@lru_cache(maxsize=128)
+@cache_by_file
 def effective_prose_acronyms(pyproject: Path | None) -> Mapping[str, str]:
     """Returns the uppercased-to-canonical acronym map RS049 corrects prose to.
 
@@ -191,7 +191,7 @@ def _capwords_acronym_violations(name: str, acronyms: frozenset[str]) -> Iterato
             yield upper
 
 
-@lru_cache(maxsize=128)
+@cache_by_file
 def _effective_acronyms(pyproject: Path | None) -> frozenset[str]:
     """Returns the acronym set, adjusted for this repo's config.
 

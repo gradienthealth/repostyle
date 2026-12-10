@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import ast
 from collections.abc import Mapping
-from functools import cache
 from pathlib import Path
 from typing import Final
 
 from repostyle._shared import (
+    cache_by_file,
     parse_python,
 )
 from repostyle.rules.testing._fixture_resolution import (
@@ -17,7 +17,7 @@ from repostyle.rules.testing._fixture_resolution import (
 )
 
 
-@cache
+@cache_by_file
 def internal_parse_conftest(conftest: Path) -> ast.AST | None:
     """Parses a `conftest.py`, or returns `None` when it cannot be read.
 

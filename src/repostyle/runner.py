@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from pathlib import Path
@@ -57,20 +58,17 @@ def expand_paths(paths: Iterable[Path]) -> Sequence[Path]:
     return _expand_paths(paths)
 
 
-def resolve_rules_for_paths(paths: Iterable[Path]) -> _ResolvedRules:
-    """Discovers config from the first path's directory and resolves rules.
+def resolve_rules(pyproject: Path | None) -> _ResolvedRules:
+    """Resolves the rules a config file enables and promotes.
 
     Loads the `[tool.repostyle]` table once and derives both the enabled set
     and the error-promotion set from it, so the config is read a single time.
+    No config file enables every rule and promotes none.
 
     Raises:
         ValueError: When the table names an unknown rule id or sets `baseline`
             to anything but a nonempty path string or `false`.
     """
-    paths = list(paths)
-    if not paths:
-        return _ResolvedRules(frozenset(ALL_RULE_IDS), frozenset())
-    pyproject = find_config_file(paths[0])
     config = load_config(pyproject) if pyproject is not None else None
     _check_baseline_setting(config)
     _check_languages_setting(config)
@@ -138,8 +136,11 @@ def repo_root(paths: Iterable[Path]) -> Path:
 
 
 def load_config(pyproject: Path) -> Mapping[str, object] | None:
-    """Returns the repostyle settings in a config file, or `None` for none."""
-    return config_table(pyproject)
+    """Returns a copy of the repostyle settings in a config file, if any.
+
+    The copy is the caller's own, so changing it leaves later loads intact.
+    """
+    return copy.deepcopy(config_table(pyproject))
 
 
 def _check_assertion_library_setting(config: Mapping[str, object] | None) -> None:
@@ -281,39 +282,6 @@ def _rule_id_set(config: Mapping[str, object], key: str) -> frozenset[str]:
         message = f"invalid `{key}` value {raw!r}: expected an array of rule ids"
         raise ValueError(message)
     return frozenset(raw)
-
-
-def baseline_findings(
-    paths: Iterable[Path],
-    enabled: AbstractSet[str],
-    package: Mapping[Path, Sequence[Violation]],
-) -> Mapping[Path, Sequence[Violation]]:
-    """Returns every finding a baseline over `paths` would record, by path.
-
-    Args:
-        paths: The files the baseline covers.
-        enabled: The resolved rule set.
-        package: The whole-package findings, keyed by resolved path.
-
-    Raises:
-        ValueError: A file does not parse, so its rule findings are unknown and
-            recording none would erase its grandfathered counts.
-    """
-    findings = {
-        path: sorted(
-            set(lint_path(path, enabled)) | set(package.get(path.resolve(), []))
-        )
-        for path in paths
-    }
-    unparsed = [
-        str(path)
-        for path, violations in findings.items()
-        if any(violation.rule == PARSE_FAILURE for violation in violations)
-    ]
-    if unparsed:
-        message = f"{', '.join(unparsed)} does not parse, so no baseline was written"
-        raise ValueError(message)
-    return findings
 
 
 def lint_path(path: Path, enabled: AbstractSet[str]) -> Sequence[Violation]:
