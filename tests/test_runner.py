@@ -1,4 +1,5 @@
 import ast
+import symtable
 from pathlib import Path
 
 import pytest
@@ -259,6 +260,33 @@ class TestLintPathParseFailure:
         target = tmp_path / "doc.md"
         _ = target.write_text("def broken(:\n", encoding="utf-8")
         assert lint_path(target, set(ALL_RULE_IDS)) == []
+
+
+class TestParseLifetime:
+    def test_RepeatedLintPathCalls_ParseOncePerCall(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Every rule shares one call's parse, and no call keeps it afterward.
+
+        A parse resolves the source's scopes, so counting the scope tables
+        built for `<source>` counts parses.
+        """
+        target = tmp_path / "x.py"
+        _ = target.write_text(f"# {target}\nvalue = 1\n", encoding="utf-8")
+        parsed: list[str] = []
+        build_table = symtable.symtable
+
+        def counting_symtable(
+            code: str, filename: str, compile_type: str
+        ) -> symtable.SymbolTable:
+            if filename == "<source>":
+                parsed.append(code)
+            return build_table(code, filename, compile_type)
+
+        monkeypatch.setattr(symtable, "symtable", counting_symtable)
+        _ = lint_path(target, set(ALL_RULE_IDS))
+        _ = lint_path(target, set(ALL_RULE_IDS))
+        assert len(parsed) == 2
 
 
 class TestLoadConfig:

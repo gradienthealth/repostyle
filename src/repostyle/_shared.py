@@ -11,7 +11,6 @@ import ast
 import re
 from collections.abc import Iterator, Mapping, Sequence
 from fnmatch import fnmatch
-from functools import cache
 from pathlib import Path
 from typing import Final
 
@@ -61,6 +60,7 @@ from repostyle._punctuation import (
 from repostyle._punctuation import (
     terminal_punctuation_fault as terminal_punctuation_fault,
 )
+from repostyle._scan import scan_cached
 from repostyle.languages import (
     PYTHON,
     extract_comments,
@@ -365,14 +365,13 @@ def temporal_markers(text: str) -> tuple[str, ...]:
     return tuple(seen)
 
 
-@cache
+@scan_cached
 def walk_tree(tree: ast.AST) -> tuple[ast.AST, ...]:
     """Returns every node under `tree`, in `ast.walk` order.
 
     Callers share one tuple, so they read the nodes and never rewrite a tree.
     Pass a whole module tree rather than a subtree: caching subtree walks too
     measured no faster, since a subtree holds a small share of a file's nodes.
-    The cache is unbounded for the same reason as the `parse_python` cache, so
-    each whole-package rule reuses the walk of every module.
+    Within a scan each whole-package rule reuses the walk of every module.
     """
     return tuple(ast.walk(tree))

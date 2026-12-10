@@ -227,6 +227,27 @@ class Settings:
 """
 
 
+class TestPackageLayout:
+    def test_InitAddedBetweenCalls_ReadsTheNewLayout(self, tmp_path: Path) -> None:
+        """The same file list now reaches a package marked by `__init__.py`."""
+        _ = (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+        directory = tmp_path / "src" / "pkg"
+        directory.mkdir(parents=True)
+        files = [
+            (directory / "questions.py", _QUESTIONS),
+            (directory / "judge.py", _FORWARDING_JUDGE),
+        ]
+        for path, source in files:
+            _ = path.write_text(source, encoding="utf-8")
+        before = list(check_forwarded_collaborator(files))
+        (directory / "__init__.py").touch()
+        after = list(check_forwarded_collaborator(files))
+        assert before == []
+        assert [(p.name, v.rule) for p, v in after] == [
+            ("judge.py", RS_FORWARDED_COLLABORATOR)
+        ]
+
+
 def _build(pairs: int, name: str = "Settings") -> str:
     """Returns a module constructing `name` from `pairs` keyword arguments."""
     keywords = "".join(f"    k{i}=arguments.k{i},\n" for i in range(pairs))

@@ -14,9 +14,9 @@ import re
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
-from functools import lru_cache
 from pathlib import Path
 
+from repostyle._scan import scan_cached
 from repostyle._shared import (
     find_config_file,
     parse_python,
@@ -35,13 +35,13 @@ from repostyle.rules.structure._visibility_config import (
 def build_index(files: Sequence[tuple[Path, str]]) -> _VisibilityIndex | None:
     """Builds the package index, or `None` when no file parses.
 
-    The last file list's index is kept, so both visibility rules share a single
-    build over one package scan. Readers must leave it unchanged.
+    Within a scan both visibility rules share a single build. Readers must
+    leave it unchanged.
     """
     return _build_index(tuple(files))
 
 
-@lru_cache(maxsize=1)
+@scan_cached
 def _build_index(files: tuple[tuple[Path, str], ...]) -> _VisibilityIndex | None:
     modules = [
         facts

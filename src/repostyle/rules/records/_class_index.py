@@ -13,10 +13,11 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from functools import cached_property, lru_cache
+from functools import cached_property
 from pathlib import Path
 
 from repostyle._ast_helpers import parse_annotation_string
+from repostyle._scan import scan_cached
 from repostyle._shared import (
     find_config_file,
     is_test_file,
@@ -87,13 +88,13 @@ class PackageIndex:
 def build_index(files: Sequence[tuple[Path, str]]) -> PackageIndex:
     """Indexes the resolvable first-party classes of the non-test `files`.
 
-    The last file list's index is kept, so the rules that read it over one
-    package scan share a single build. Readers must leave it unchanged.
+    Within a scan the rules that read it share a single build. Readers must
+    leave it unchanged.
     """
     return _build_index(tuple(files))
 
 
-@lru_cache(maxsize=1)
+@scan_cached
 def _build_index(files: tuple[tuple[Path, str], ...]) -> PackageIndex:
     index = PackageIndex()
     class_defs: dict[str, list[ClassFacts]] = {}

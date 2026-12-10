@@ -8,10 +8,10 @@ import re
 import symtable
 import tokenize
 from collections.abc import Iterator
-from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 
+from repostyle._scan import scan_cached
 from repostyle.languages._model import CommentToken
 
 
@@ -68,9 +68,9 @@ def parse_python(source: str) -> ast.Module | None:
 
     A source parses only when its scopes also resolve, so `def f(a, a): ...`,
     which `ast.parse` accepts and `symtable` rejects, does not; nor does one
-    too deeply nested for the parser's recursion limit. The result is cached
-    and shared by every rule and the suppression parser, so a file is parsed
-    once however many readers it has.
+    too deeply nested for the parser's recursion limit. Within a scan the
+    result is shared by every rule and the suppression parser, so a file is
+    parsed once however many readers it has.
     """
     outcome = _parse_outcome(source)
     return outcome if isinstance(outcome, ast.Module) else None
@@ -82,14 +82,12 @@ def python_parse_failure(source: str) -> ParseFailure | None:
     return outcome if isinstance(outcome, ParseFailure) else None
 
 
-@cache
+@scan_cached
 def _parse_outcome(source: str) -> ast.Module | ParseFailure:
     """Parses `source` and resolves its scopes, or locates the failure.
 
-    The cache is unbounded because each whole-package rule reads every file's
-    tree in turn, and any bound smaller than the package would evict a tree
-    before the next rule reads it. The trees live as long as the process, which
-    a CLI run ends.
+    Within a scan the outcome is shared, since each whole-package rule reads
+    every file's tree in turn.
     """
     try:
         tree = ast.parse(source)
