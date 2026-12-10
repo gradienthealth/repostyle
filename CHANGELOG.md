@@ -5,6 +5,7 @@
 
 ### Features
 
+* **PROC-4623:** flag TYPE_CHECKING blocks that guard only standard-library imports ([#222](https://github.com/gradienthealth/repostyle/issues/222)) ([587a90d](https://github.com/gradienthealth/repostyle/commit/587a90d0e38afea5956b9d441d59072ce6dac2a3))
 * **PROC-4626:** keep application Protocols in port modules ([#221](https://github.com/gradienthealth/repostyle/issues/221)) ([7f0ade1](https://github.com/gradienthealth/repostyle/commit/7f0ade103468ad9fd925a493625d8d933fce32fe))
 
 ## [0.47.1](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.47.0...repostyle-v0.47.1) (2026-12-09)
