@@ -299,6 +299,39 @@ class TestJobs:
         )
         assert not (tmp_path / DEFAULT_BASELINE_NAME).exists()
 
+    @pytest.mark.parametrize("mode", ["--write-baseline", "--update-baseline"])
+    def test_SiblingProjects_WorkersWriteEachSerialBaseline(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], mode: str
+    ) -> None:
+        """Each project's baseline is built from the workers' results."""
+        alpha, beta = tmp_path / "alpha", tmp_path / "beta"
+        settings = {
+            alpha: 'select = ["RS029"]\n',
+            beta: 'select = ["RS001", "RS029"]\nerror = ["RS029"]\n',
+        }
+        for project, table in settings.items():
+            project.mkdir()
+            _ = (project / "pyproject.toml").write_text(
+                f"[tool.repostyle]\n{table}", encoding="utf-8"
+            )
+            for number in range(_FILE_COUNT // 2):
+                module = project / f"app_{number:02}.py"
+                _ = module.write_text(
+                    _SIBLING_MODULE.format(number=number), encoding="utf-8"
+                )
+        baselines = [alpha / DEFAULT_BASELINE_NAME, beta / DEFAULT_BASELINE_NAME]
+        serial_code = main([mode, "--jobs", "1", str(beta), str(alpha)])
+        serial_err = capsys.readouterr().err
+        serial = [path.read_bytes() for path in baselines]
+        for path in baselines:
+            path.unlink()
+        parallel_code = main([mode, "--jobs", "2", str(beta), str(alpha)])
+        assert parallel_code == serial_code == 0
+        assert capsys.readouterr().err == serial_err
+        assert [path.read_bytes() for path in baselines] == serial
+        assert b"RS001" in serial[1]
+        assert b"RS001" not in serial[0]
+
     def test_SiblingProjects_WorkersPrintWhatASerialRunPrints(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
