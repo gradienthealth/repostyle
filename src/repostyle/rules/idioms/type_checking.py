@@ -15,7 +15,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-from repostyle._shared import parse_python
+from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import RS_STDLIB_TYPE_CHECKING_IMPORT, Violation
 from repostyle.rules.idioms._python_target import target_minor
 
@@ -89,16 +89,28 @@ def _stdlib_blocks(path: Path, source: str) -> tuple[ast.If, ...]:
     tree = parse_python(path, source)
     if tree is None:
         return ()
-    bindings = _binding_counts(tree)
-    if bindings["*"]:
-        return ()
-    flags = _type_checking_flags(tree, bindings)
-    return tuple(
+    spellings = _type_checking_spellings(tree)
+    guards = [
         stmt
         for stmt in tree.body
         if isinstance(stmt, ast.If)
-        and _reads_flag(stmt.test, flags)
         and not stmt.orelse
+        and _reads_flag(stmt.test, spellings)
+    ]
+    # Most modules have no guard, so the whole-module binding count runs only
+    # once a candidate turns up.
+    if not guards:
+        return ()
+    bindings = _binding_counts(tree)
+    if bindings["*"]:
+        return ()
+    flags = frozenset(
+        flag for flag in spellings if bindings[flag.partition(".")[0]] == 1
+    )
+    return tuple(
+        stmt
+        for stmt in guards
+        if _reads_flag(stmt.test, flags)
         and all(_imports_portably(child, bindings) for child in stmt.body)
     )
 
@@ -111,7 +123,7 @@ def _binding_counts(tree: ast.Module) -> Counter[str]:
     declarations, in every scope, so a name counted once is bound by exactly
     one statement.
     """
-    return Counter(name for node in ast.walk(tree) for name in _node_bindings(node))
+    return Counter(name for node in walk_tree(tree) for name in _node_bindings(node))
 
 
 def _imports_portably(stmt: ast.stmt, bindings: Counter[str]) -> bool:
@@ -175,8 +187,8 @@ def _reads_flag(test: ast.expr, flags: frozenset[str]) -> bool:
     )
 
 
-def _type_checking_flags(tree: ast.Module, bindings: Counter[str]) -> frozenset[str]:
-    """Returns the spellings of a `typing.TYPE_CHECKING` the module binds once.
+def _type_checking_spellings(tree: ast.Module) -> frozenset[str]:
+    """Returns the spellings of `typing.TYPE_CHECKING` the module imports.
 
     The answer holds `TYPE_CHECKING` for an absolute `from typing import
     TYPE_CHECKING` and `typing.TYPE_CHECKING` for an `import typing`, either
@@ -197,4 +209,4 @@ def _type_checking_flags(tree: ast.Module, bindings: Counter[str]) -> frozenset[
                 for alias in stmt.names
                 if alias.name in _TYPING_MODULES and alias.asname is None
             )
-    return frozenset(flag for flag in flags if bindings[flag.partition(".")[0]] == 1)
+    return frozenset(flags)
