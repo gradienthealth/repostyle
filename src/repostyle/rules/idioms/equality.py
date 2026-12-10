@@ -17,6 +17,7 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
+from repostyle._ast_helpers import FunctionNode
 from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import RS_EQ_HASH_PAIRING, Violation
 
@@ -86,7 +87,7 @@ def _defined_dunders(node: ast.ClassDef) -> set[str]:
     """
     names: set[str] = set()
     for stmt in node.body:
-        if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef):
+        if isinstance(stmt, FunctionNode):
             names.add(stmt.name)
         elif isinstance(stmt, ast.Assign):
             names.update(

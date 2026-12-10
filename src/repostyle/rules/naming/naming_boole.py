@@ -6,7 +6,7 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._ast_helpers import is_dunder
+from repostyle._ast_helpers import FunctionNode, is_dunder
 from repostyle._shared import (
     has_decorator,
     parse_python,
@@ -93,7 +93,7 @@ def check_predicate_function_naming(path: Path, source: str) -> Iterator[Violati
     if tree is None:
         return
     for node in walk_tree(tree):
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+        if isinstance(node, FunctionNode):
             yield from _predicate_naming_violation(node)
 
 
@@ -146,7 +146,7 @@ def _negated_boolean_named_targets(node: ast.AST) -> Iterator[tuple[str, int, in
     target to its `(name, lineno, col_offset)` triple; yields nothing for any
     other node. Class names, attributes, and imports are out of scope.
     """
-    if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+    if isinstance(node, FunctionNode):
         yield (node.name, node.lineno, node.col_offset)
     elif isinstance(node, ast.arg):
         yield (node.arg, node.lineno, node.col_offset)
@@ -173,7 +173,7 @@ def _negated_boolean_violations(
 
 
 def _predicate_naming_violation(
-    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    node: FunctionNode,
 ) -> Iterator[Violation]:
     """Yields a boolean function's predicate-naming violation, if any."""
     if not _is_bool_annotation(node.returns):
@@ -203,7 +203,7 @@ def _is_bool_annotation(annotation: ast.expr | None) -> bool:
     return isinstance(annotation, ast.Name) and annotation.id == "bool"
 
 
-def _is_property_setter(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+def _is_property_setter(node: FunctionNode) -> bool:
     """Reports whether a definition is a `@<property>.setter`.
 
     A setter's name is fixed by the property it backs, so it is out of the

@@ -15,7 +15,12 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from repostyle._ast_helpers import import_bound_names, is_type_alias, is_type_param
+from repostyle._ast_helpers import (
+    ScopeDefNode,
+    import_bound_names,
+    is_type_alias,
+    is_type_param,
+)
 from repostyle._shared import walk_tree
 
 _ALIASED_TYPING_MODULES = frozenset({"dataclasses", "typing", "typing_extensions"})
@@ -194,7 +199,7 @@ def _direct_bindings(node: ast.AST) -> Iterator[str]:
         yield node.id
     elif isinstance(node, ast.arg):
         yield node.arg
-    elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+    elif isinstance(node, ScopeDefNode):
         yield node.name
     elif isinstance(node, ast.Global | ast.Nonlocal):
         yield from node.names

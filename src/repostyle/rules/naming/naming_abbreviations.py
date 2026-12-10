@@ -8,6 +8,7 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Final
 
+from repostyle._ast_helpers import ScopeDefNode
 from repostyle._shared import (
     blank_prose_spans,
     parse_python,
@@ -104,7 +105,7 @@ def _abbreviation_named_targets(node: ast.AST) -> Iterator[tuple[str, int, int]]
     store-context `Name` target to its `(name, lineno, col_offset)` triple;
     yields nothing for any other node.
     """
-    if isinstance(node, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+    if isinstance(node, ScopeDefNode):
         yield (node.name, node.lineno, node.col_offset)
     elif isinstance(node, ast.arg):
         yield (node.arg, node.lineno, node.col_offset)

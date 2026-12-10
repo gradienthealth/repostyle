@@ -295,8 +295,7 @@ def _module_helpers(tree: ast.AST) -> Mapping[str, FunctionNode]:
     return {
         node.name: node
         for node in getattr(tree, "body", [])
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
-        and (not node.name.startswith("test_"))
+        if isinstance(node, FunctionNode) and (not node.name.startswith("test_"))
     }
 
 

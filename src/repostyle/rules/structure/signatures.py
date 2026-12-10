@@ -25,6 +25,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
+from repostyle._ast_helpers import STATEMENT_HOLDERS, FunctionNode
 from repostyle._shared import has_decorator, parse_python
 from repostyle.rules._violation import RS_TOO_MANY_POSITIONAL_ARGS, Violation
 
@@ -33,7 +34,6 @@ MAX_POSITIONAL_ARGS: Final = 5
 
 _OVERRIDE_DECORATORS = frozenset({"override"})
 # The nodes a definition can sit under, since a definition is a statement
-_STATEMENT_HOLDERS = (ast.stmt, ast.excepthandler, ast.match_case)
 
 
 def check_too_many_positional_args(path: Path, source: str) -> Iterator[Violation]:
@@ -61,17 +61,17 @@ def _check_scope(node: ast.AST, *, is_within_class: bool) -> Iterator[Violation]
     class context.
     """
     for child in ast.iter_child_nodes(node):
-        if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
+        if isinstance(child, FunctionNode):
             yield from _check_function(child, is_within_class=is_within_class)
             yield from _check_scope(child, is_within_class=False)
         elif isinstance(child, ast.ClassDef):
             yield from _check_scope(child, is_within_class=True)
-        elif isinstance(child, _STATEMENT_HOLDERS):
+        elif isinstance(child, STATEMENT_HOLDERS):
             yield from _check_scope(child, is_within_class=is_within_class)
 
 
 def _check_function(
-    node: ast.FunctionDef | ast.AsyncFunctionDef, *, is_within_class: bool
+    node: FunctionNode, *, is_within_class: bool
 ) -> Iterator[Violation]:
     if has_decorator(node, _OVERRIDE_DECORATORS):
         return
@@ -88,9 +88,7 @@ def _check_function(
         )
 
 
-def _positional_count(
-    node: ast.FunctionDef | ast.AsyncFunctionDef, *, is_method: bool
-) -> int:
+def _positional_count(node: FunctionNode, *, is_method: bool) -> int:
     """Counts the positional parameters, excluding a method's `self`/`cls`."""
     positional = node.args.posonlyargs + node.args.args
     count = len(positional)

@@ -7,6 +7,7 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
+from repostyle._ast_helpers import FunctionNode, ScopeDefNode
 from repostyle._shared import has_decorator, is_test_file, parse_python, walk_tree
 from repostyle.rules.contracts._docstring_entries import (
     internal_entries,
@@ -15,7 +16,7 @@ from repostyle.rules.contracts._docstring_entries import (
 
 
 def internal_raised_exception_types(
-    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    node: FunctionNode,
 ) -> tuple[str, ...]:
     """Lists the specific exception types the function's own body raises.
 
@@ -31,9 +32,7 @@ def internal_raised_exception_types(
     stack: list[ast.AST] = list(reversed(node.body))
     while stack:
         child = stack.pop()
-        if isinstance(
-            child, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda | ast.ClassDef
-        ):
+        if isinstance(child, ScopeDefNode | ast.Lambda):
             continue
         if isinstance(child, ast.Raise) and child.exc is not None:
             name = _exception_type_name(child.exc)
@@ -84,7 +83,7 @@ _RAISE_NEGATION_PATTERN = re.compile(
 
 
 def internal_has_return_annotation(
-    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    node: FunctionNode,
 ) -> bool:
     """Reports whether the return annotation is present and not `None`."""
     annotation = node.returns
@@ -94,7 +93,7 @@ def internal_has_return_annotation(
 
 
 def internal_param_names(
-    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    node: FunctionNode,
 ) -> tuple[str, ...]:
     """Lists a function's parameter names, excluding a leading `self`/`cls`."""
     args = node.args
@@ -109,9 +108,7 @@ def internal_param_names(
     return tuple(names)
 
 
-def internal_public_functions(
-    path: Path, source: str
-) -> Iterator[ast.FunctionDef | ast.AsyncFunctionDef]:
+def internal_public_functions(path: Path, source: str) -> Iterator[FunctionNode]:
     """Yields each public, non-test function in a parseable source file.
 
     A definition is in scope when the file is not a test module and the
@@ -124,7 +121,7 @@ def internal_public_functions(
     if tree is None:
         return
     for node in walk_tree(tree):
-        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+        if not isinstance(node, FunctionNode):
             continue
         if node.name.startswith(("_", "test_")):
             continue
@@ -134,7 +131,7 @@ def internal_public_functions(
 
 
 def internal_returns_multi_element_tuple(
-    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    node: FunctionNode,
 ) -> bool:
     """Reports whether the return annotation is a multi-element `tuple`.
 

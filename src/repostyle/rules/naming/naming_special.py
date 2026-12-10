@@ -8,9 +8,10 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
+from repostyle._ast_helpers import FunctionNode
 from repostyle._shared import (
-    TEST_CLASS_PATTERN,
     blank_prose_spans,
+    is_test_class,
     is_test_file,
     parse_python,
     walk_tree,
@@ -73,7 +74,7 @@ def check_discouraged_class_suffix(path: Path, source: str) -> Iterator[Violatio
     if tree is None:
         return
     for node in walk_tree(tree):
-        if not isinstance(node, ast.ClassDef) or TEST_CLASS_PATTERN.match(node.name):
+        if not isinstance(node, ast.ClassDef) or is_test_class(node):
             continue
         for suffix in DISCOURAGED_CLASS_SUFFIXES:
             if node.name.endswith(suffix):
@@ -134,9 +135,7 @@ def check_no_make_in_production(path: Path, source: str) -> Iterator[Violation]:
     if tree is None:
         return
     for node in walk_tree(tree):
-        if isinstance(
-            node, ast.FunctionDef | ast.AsyncFunctionDef
-        ) and node.name.startswith("make_"):
+        if isinstance(node, FunctionNode) and node.name.startswith("make_"):
             yield Violation(
                 node.lineno,
                 node.col_offset + 1,
@@ -166,7 +165,7 @@ def check_gcp_bare_identifier(path: Path, source: str) -> Iterator[Violation]:
     if tree is None:
         return
     for node in walk_tree(tree):
-        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+        if not isinstance(node, FunctionNode):
             continue
         for arg in _function_parameters(node):
             if arg.arg in _GCP_COLLECTION_NOUNS and _is_str_annotation(arg.annotation):
@@ -212,7 +211,7 @@ _STR_FORWARD_REFS: frozenset[str] = frozenset(
 
 
 def _function_parameters(
-    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    node: FunctionNode,
 ) -> Iterator[ast.arg]:
     """Yields a function's positional and keyword parameters.
 

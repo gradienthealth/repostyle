@@ -7,6 +7,7 @@ import re
 from collections.abc import Iterator, Sequence
 from functools import lru_cache
 
+from repostyle._ast_helpers import ScopeDefNode
 from repostyle._shared import (
     BACKTICK_SPAN_PATTERN,
     LIST_ITEM_PATTERN,
@@ -185,7 +186,7 @@ def internal_module_bound_names(tree: ast.Module) -> frozenset[str]:
     """
     names: set[str] = set()
     for node in walk_tree(tree):
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+        if isinstance(node, ScopeDefNode):
             names.add(node.name)
         elif isinstance(node, ast.arg):
             names.add(node.arg)

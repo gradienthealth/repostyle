@@ -6,7 +6,7 @@ import ast
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from repostyle._ast_helpers import FunctionNode
+from repostyle._ast_helpers import FunctionNode, ScopeDefNode
 from repostyle._config_values import is_object_list
 from repostyle.rules.testing._test_reuse_context import ImportContext, ReuseFunction
 
@@ -188,7 +188,7 @@ class _BindingCollector:
 
     def visit(self, node: ast.AST) -> None:
         """Records local bindings in `node` without entering nested scopes."""
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+        if isinstance(node, ScopeDefNode):
             return
         if isinstance(node, ast.ExceptHandler):
             if node.name and node.name not in self.bindings:

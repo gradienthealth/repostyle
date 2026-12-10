@@ -141,10 +141,10 @@ def internal_scoped_functions(
         if not isinstance(node, ast.ClassDef):
             continue
         for member in node.body:
-            if isinstance(member, ast.FunctionDef | ast.AsyncFunctionDef):
+            if isinstance(member, FunctionNode):
                 yield (node.name, member)
     for node in getattr(tree, "body", []):
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+        if isinstance(node, FunctionNode):
             yield ("", node)
 
 
@@ -164,7 +164,5 @@ def internal_test_functions(
 ) -> Iterator[ast.AsyncFunctionDef | ast.FunctionDef]:
     """Yields the `test`-prefixed functions and methods defined in the tree."""
     for node in walk_tree(tree):
-        if isinstance(
-            node, ast.FunctionDef | ast.AsyncFunctionDef
-        ) and node.name.startswith("test"):
+        if isinstance(node, FunctionNode) and node.name.startswith("test"):
             yield node

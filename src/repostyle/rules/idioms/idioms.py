@@ -18,6 +18,7 @@ import ast
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
+from repostyle._ast_helpers import FunctionNode
 from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import (
     RS_DELETED_PARAMETER,
@@ -37,12 +38,12 @@ def check_deleted_parameter(path: Path, source: str) -> Iterator[Violation]:
     if tree is None:
         return
     for node in walk_tree(tree):
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+        if isinstance(node, FunctionNode):
             yield from _deleted_parameter_violations(node)
 
 
 def _deleted_parameter_violations(
-    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    node: FunctionNode,
 ) -> Iterator[Violation]:
     """Yields one violation per bare parameter discarded by a leading `del`."""
     parameters = _parameter_names(node.args)

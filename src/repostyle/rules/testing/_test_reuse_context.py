@@ -9,7 +9,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from repostyle._ast_helpers import FunctionNode
+from repostyle._ast_helpers import FunctionNode, ScopeDefNode
 
 _BUILTINS = frozenset(dir(builtins))
 _DYNAMIC_NAMES = frozenset({"eval", "exec", "globals", "locals", "vars"})
@@ -133,7 +133,7 @@ class _ModuleBindingCollector:
 
     def visit(self, node: ast.AST) -> None:
         """Walks `node` and records module-level bindings."""
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+        if isinstance(node, ScopeDefNode):
             self._record(node.name)
             return
         if isinstance(node, ast.Import | ast.ImportFrom):
@@ -238,7 +238,7 @@ def unsupported_reuse(function: ReuseFunction) -> bool:
             child, function.context
         ):
             return True
-        if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+        if isinstance(child, ScopeDefNode):
             return True
         if isinstance(child, (*_UNSUPPORTED_REUSE_NODES, ast.Import, ast.ImportFrom)):
             return True

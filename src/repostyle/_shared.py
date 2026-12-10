@@ -70,7 +70,7 @@ from repostyle.languages import (
     parse_python as _parse_python_source,
 )
 
-TEST_CLASS_PATTERN: Final = re.compile(r"^Test([A-Z_]|$)")
+_TEST_CLASS_PATTERN: Final = re.compile(r"^Test([A-Z_]|$)")
 
 EMPTY_LINES: Final[frozenset[int]] = frozenset()
 
@@ -226,7 +226,7 @@ def is_test_file(path: Path) -> bool:
 
 def is_test_class(node: ast.ClassDef) -> bool:
     """Reports whether a class is a pytest test class, collected by name."""
-    return TEST_CLASS_PATTERN.match(node.name) is not None
+    return _TEST_CLASS_PATTERN.match(node.name) is not None
 
 
 def join_source_lines(source: str, lines: Sequence[str]) -> str:
@@ -244,12 +244,15 @@ def join_source_lines(source: str, lines: Sequence[str]) -> str:
 def is_excluded(path: Path) -> bool:
     """Reports whether `path` is excluded from scanning by its config table.
 
-    Matches `path` against the `[tool.repostyle] exclude` globs of its nearest
-    `pyproject.toml`. An `exclude` match drops the file from every rule, not
-    just the RS033 filename rule that `filename-ignore` governs.
+    Matches `path` against the `exclude` globs of its nearest config file, a
+    `repostyle.toml` or a `pyproject.toml`. An `exclude` match drops the file
+    from every rule, not just the RS033 filename rule that `filename-ignore`
+    governs.
     """
-    pyproject = find_config_file(path)
-    return matches_config_glob(path, pyproject, repostyle_table(pyproject), "exclude")
+    config_file = find_config_file(path)
+    return matches_config_glob(
+        path, config_file, repostyle_table(config_file), "exclude"
+    )
 
 
 def matches_config_glob(

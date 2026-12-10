@@ -7,6 +7,7 @@ import re
 from collections.abc import Callable, Iterator
 from typing import Final
 
+from repostyle._ast_helpers import FunctionNode
 from repostyle._shared import BACKTICK_SPAN_PATTERN
 from repostyle.rules._violation import (
     RS_DOC_VALUE_SIGNAL,
@@ -27,7 +28,7 @@ from repostyle.rules.structure.complexity import score_block
 
 
 def internal_check_function(
-    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    node: FunctionNode,
 ) -> Iterator[Violation]:
     """Yields documentation faults for one function definition."""
     docstring = ast.get_docstring(node, clean=False)
@@ -134,7 +135,7 @@ def internal_describes_return(body: str) -> bool:
 
 
 def internal_exceptions_described_in_prose(
-    docstring: str, node: ast.FunctionDef | ast.AsyncFunctionDef
+    docstring: str, node: FunctionNode
 ) -> tuple[str, ...]:
     """Lists exception types that unstructured docstring prose describes.
 

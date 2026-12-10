@@ -10,7 +10,7 @@ import ast
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from repostyle._ast_helpers import parse_annotation_string
+from repostyle._ast_helpers import FunctionNode, ScopeDefNode, parse_annotation_string
 
 _EXCEPTION_SUFFIXES = ("Error", "Exception", "Warning")
 
@@ -35,7 +35,7 @@ def signature_facts(tree: ast.Module) -> SignatureFacts:
     """Collects the signature references and exception classes of a module."""
     refs: dict[str, set[str]] = {}
     for node in tree.body:
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+        if isinstance(node, ScopeDefNode):
             refs.setdefault(node.name, set()).update(_definition_refs(node))
     return SignatureFacts(
         refs={name: frozenset(targets) for name, targets in refs.items()},
@@ -44,7 +44,7 @@ def signature_facts(tree: ast.Module) -> SignatureFacts:
 
 
 def _definition_refs(
-    node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef,
+    node: ScopeDefNode,
 ) -> set[str]:
     """Returns the names a definition's signature mentions.
 
@@ -65,7 +65,7 @@ def _definition_refs(
         return _annotation_refs([*annotations, node.returns])
     names: set[str] = set()
     for item in node.body:
-        if isinstance(item, ast.FunctionDef | ast.AsyncFunctionDef):
+        if isinstance(item, FunctionNode):
             if _is_public_member(item.name):
                 names |= _definition_refs(item)
         elif (

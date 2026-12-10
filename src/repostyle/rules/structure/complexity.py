@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
+from repostyle._ast_helpers import FunctionNode
 from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import RS_COGNITIVE_COMPLEXITY, Violation
 
@@ -35,7 +36,7 @@ def check_cognitive_complexity(path: Path, source: str) -> Iterator[Violation]:
     if tree is None:
         return
     for node in walk_tree(tree):
-        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+        if not isinstance(node, FunctionNode):
             continue
         score = score_block(node.body, 0)
         if score > COGNITIVE_COMPLEXITY_LIMIT:

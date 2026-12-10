@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path
 
+from repostyle._ast_helpers import ScopeDefNode
 from repostyle._scan import scan_cached
 from repostyle._shared import (
     cache_by_file,
@@ -99,9 +100,7 @@ class ModuleFacts:
         """Records top-level public defs and `__all__` exports from `tree`."""
         constants: set[str] = set()
         for node in tree.body:
-            if isinstance(
-                node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
-            ) and not node.name.startswith("_"):
+            if isinstance(node, ScopeDefNode) and not node.name.startswith("_"):
                 self.public_defs.append(
                     (
                         node.name,
@@ -221,7 +220,7 @@ def _constant_targets(node: ast.stmt) -> list[ast.Name]:
 
 
 def _decorator_names(
-    node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef,
+    node: ScopeDefNode,
 ) -> frozenset[str]:
     """Returns the final attribute name of each decorator on a definition."""
     names: set[str] = set()
