@@ -32,6 +32,42 @@ class TestChangedLines:
         git("add", "new.py")
         assert changed_lines(added, "HEAD") == frozenset({1})
 
+    def test_PureRename_ReportsNoLines(
+        self, git_repo: Path, git: Callable[..., None]
+    ) -> None:
+        _ = _commit_file(git_repo, git, "old.py", "a = 1\nb = 2\nc = 3\n")
+        (git_repo / "pkg").mkdir()
+        git("mv", "old.py", "pkg/new.py")
+        assert changed_lines(git_repo / "pkg" / "new.py", "HEAD") == frozenset()
+
+    def test_EditedRename_ReportsOnlyTheEditedLine(
+        self, git_repo: Path, git: Callable[..., None]
+    ) -> None:
+        _ = _commit_file(git_repo, git, "old.py", "a = 1\nb = 2\nc = 3\n")
+        git("mv", "old.py", "new.py")
+        renamed = git_repo / "new.py"
+        _ = renamed.write_text("a = 1\nb = 22\nc = 3\n", encoding="utf-8")
+        assert changed_lines(renamed, "HEAD") == frozenset({2})
+
+    def test_PureCopy_ReportsNoLines(
+        self, git_repo: Path, git: Callable[..., None]
+    ) -> None:
+        _ = _commit_file(git_repo, git, "old.py", "a = 1\nb = 2\nc = 3\n")
+        copy = git_repo / "copy.py"
+        _ = copy.write_text("a = 1\nb = 2\nc = 3\n", encoding="utf-8")
+        git("add", "copy.py")
+        assert changed_lines(copy, "HEAD") == frozenset()
+
+    def test_AddedFileBesideRename_ReportsEveryLine(
+        self, git_repo: Path, git: Callable[..., None]
+    ) -> None:
+        _ = _commit_file(git_repo, git, "old.py", "a = 1\nb = 2\nc = 3\n")
+        git("mv", "old.py", "moved.py")
+        added = git_repo / "new.py"
+        _ = added.write_text("x = 1\ny = 2\n", encoding="utf-8")
+        git("add", "new.py")
+        assert changed_lines(added, "HEAD") == frozenset({1, 2})
+
     def test_UnchangedTrackedFile_ReturnsEmptySet(
         self, git_repo: Path, git: Callable[..., None]
     ) -> None:

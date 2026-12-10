@@ -70,7 +70,9 @@ def changed_lines(path: Path, base: str) -> frozenset[int] | None:
     """Returns the new-file line numbers `path` adds or modifies versus `base`.
 
     A file added since `base` always includes line 1, even when it is empty, so
-    a finding anchored to the top of a new file is kept.
+    a finding anchored to the top of a new file is kept. A file renamed or
+    copied from one in `base` is diffed against that source instead, so only
+    its edited lines count.
 
     Returns:
         `None` when the change set cannot be trusted -- git is unavailable,
@@ -81,17 +83,15 @@ def changed_lines(path: Path, base: str) -> frozenset[int] | None:
     diff = _run_git(["diff", "--unified=0", base, "--", path.name], path.parent)
     if diff.returncode != 0:
         return None
-    lines: set[int] = set()
-    new_lineno = 0
-    for line in diff.stdout.splitlines():
-        header = _HUNK_HEADER.match(line)
-        if header is not None:
-            new_lineno = int(header.group(1))
-        elif line.startswith("new file mode"):
-            lines.add(1)
-        elif line.startswith("+") and not line.startswith("+++"):
-            lines.add(new_lineno)
-            new_lineno += 1
+    output = diff.stdout.splitlines()
+    # Git pairs an empty file with any other empty one as an exact copy, so
+    # only an added file with content is looked up as a rename or copy.
+    added = any(line.startswith("new file mode") for line in output)
+    if added and any(_HUNK_HEADER.match(line) for line in output):
+        moved = _moved_file_diff(path, base)
+        if moved is not None:
+            output = moved
+    lines = _new_lines(output)
     if not lines:
         # An untracked file has no diff at all, so an empty result is the only
         # case mistakable for an unchanged tracked file; fail open when the
@@ -101,6 +101,63 @@ def changed_lines(path: Path, base: str) -> frozenset[int] | None:
         )
         if tracked.returncode != 0:
             return None
+    return lines
+
+
+def _moved_file_diff(path: Path, base: str) -> list[str] | None:
+    """Returns the diff of `path` against the file it was moved or copied from.
+
+    The result is `None` when git pairs `path` with no source in `base`. Copy
+    detection considers every file in `base` as a source, so this diffs the
+    whole tree; the caller runs it only for files the plain diff shows as
+    added.
+    """
+    prefix = _run_git(["rev-parse", "--show-prefix"], path.parent)
+    if prefix.returncode != 0:
+        return None
+    destination = prefix.stdout.strip() + path.name
+    targets = (f"rename to {destination}", f"copy to {destination}")
+    diff = _run_git(
+        [
+            "-c",
+            "core.quotePath=false",
+            "diff",
+            "--unified=0",
+            "-C",
+            "--find-copies-harder",
+            "--diff-filter=RC",
+            base,
+        ],
+        path.parent,
+    )
+    if diff.returncode != 0:
+        return None
+    found = False
+    in_target = False
+    section: list[str] = []
+    for line in diff.stdout.splitlines():
+        if line.startswith("diff --git "):
+            in_target = False
+        elif line in targets:
+            found = in_target = True
+        elif in_target:
+            section.append(line)
+    return section if found else None
+
+
+def _new_lines(diff: list[str]) -> frozenset[int]:
+    """Returns the new-file line numbers a one-file `--unified=0` diff adds."""
+    lines: set[int] = set()
+    new_lineno = 0
+    for line in diff:
+        header = _HUNK_HEADER.match(line)
+        if header is not None:
+            new_lineno = int(header.group(1))
+        elif line.startswith("new file mode"):
+            lines.add(1)
+        elif line.startswith("+") and not line.startswith("+++"):
+            lines.add(new_lineno)
+            new_lineno += 1
     return frozenset(lines)
 
 
