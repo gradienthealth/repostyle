@@ -202,7 +202,8 @@ def _read_table(config: Path) -> Mapping[str, object] | None:
             rules.
     """
     try:
-        data = tomllib.loads(config.read_text(encoding="utf-8"))
+        with config.open("rb") as file:
+            data = tomllib.load(file)
     except FileNotFoundError:
         return None
     except UnicodeDecodeError:

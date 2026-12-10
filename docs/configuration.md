@@ -37,7 +37,7 @@ Create a baseline when a repository adopts rules with existing debt:
 repostyle --write-baseline .
 ```
 
-The command writes `.repostyle-baseline.json` beside the project's config file, keyed by paths relative to that file's directory. A run over several projects writes one baseline per project, computing them all before writing any. It counts findings per file and rule instead of storing line numbers, so ordinary edits do not revive unchanged debt.
+The command writes `.repostyle-baseline.json` beside the project's config file, keyed by paths relative to that file's directory. A run over several projects writes one baseline per project. It checks every destination and computes every baseline before writing any, and two projects may not share a destination. It counts findings per file and rule instead of storing line numbers, so ordinary edits do not revive unchanged debt.
 
 After fixes, lower the recorded counts:
 
@@ -45,7 +45,7 @@ After fixes, lower the recorded counts:
 repostyle --update-baseline .
 ```
 
-An update never raises the count for a known rule, but it can admit findings from rules added after the baseline. A partial scan preserves records for unscanned files. Use `--no-baseline` to audit the full tree.
+An update never raises the count for a known rule, but it can admit findings from rules added after the baseline. A partial scan preserves records for unscanned files. When part of a project becomes a project of its own, an update over both moves the part's records into the new project's baseline, where they still cannot rise. Use `--no-baseline` to audit the full tree.
 
 Set `baseline = "path/to/file.json"` to use another location.
 
