@@ -4,20 +4,31 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from typing import TypeGuard
+from typing import Final, TypeGuard
 
 BannedImportRule = tuple[str, frozenset[str]]
+
+_POSITIVE_INT_SETTINGS: Final[Mapping[str, int]] = {
+    "max-source-file-lines": 250,
+    "max-test-file-lines": 500,
+    "package-module-limit": 30,
+    "parallel-construction-min-pairs": 8,
+}
+"""Maps each positive integer setting a rule reads to its default."""
 
 
 def validate_rule_settings(config: Mapping[str, object] | None) -> None:
     """Validates rule-level settings in `[tool.repostyle]`.
 
     Raises:
-        ValueError: When `banned-imports`, `comment-tags`, or
-            `comment-ticket-pattern` is malformed.
+        ValueError: When `banned-imports`, `comment-tags`,
+            `comment-ticket-pattern`, or a positive integer setting is
+            malformed.
     """
     if not config:
         return
+    for key in _POSITIVE_INT_SETTINGS:
+        _ = positive_int(config, key)
     _ = banned_imports(config)
     _ = comment_tags(config, ())
     _ = comment_ticket_pattern(config, "")
@@ -91,20 +102,25 @@ def comment_ticket_pattern(table: Mapping[str, object], default: str) -> str:
     raise ValueError(message)
 
 
-def positive_int(table: Mapping[str, object], key: str, default: int) -> int:
-    """Reads the positive integer under `key`, or `default` when it is unset.
+def positive_int(table: Mapping[str, object], key: str) -> int:
+    """Reads the positive integer under `key`, or its default when it is unset.
+
+    Args:
+        table: The `[tool.repostyle]` settings.
+        key: A key of `_POSITIVE_INT_SETTINGS`, which holds its default, so
+            startup validation covers every integer setting a rule reads.
 
     Raises:
         ValueError: When `key` is set to anything but a positive integer,
             including a boolean.
     """
-    configured = table.get(key, default)
+    configured = table.get(key, _POSITIVE_INT_SETTINGS[key])
     if (
         not isinstance(configured, int)
         or isinstance(configured, bool)
         or configured <= 0
     ):
-        message = f"`{key}` must be a positive integer"
+        message = f"invalid `{key}` value {configured!r}: expected a positive integer"
         raise ValueError(message)
     return configured
 

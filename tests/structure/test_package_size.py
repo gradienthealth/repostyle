@@ -76,7 +76,7 @@ class TestCheckPackageModuleCount:
     def test_InvalidLimit_RaisesValueError(self, tmp_path: Path, value: str) -> None:
         pyproject = f"[tool.repostyle]\npackage-module-limit = {value}\n"
         modules = _write_modules(tmp_path, "src/wren", 1, pyproject)
-        with pytest.raises(ValueError, match="must be a positive integer"):
+        with pytest.raises(ValueError, match="expected a positive integer"):
             _ = list(check_package_module_count(modules[0]))
 
     def test_SymlinkedModule_IsSkippedAndNotCounted(self, tmp_path: Path) -> None:

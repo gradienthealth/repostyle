@@ -144,7 +144,7 @@ class TestCheckTestModuleSize:
         self, tmp_path: Path, configured: str
     ) -> None:
         target = _configured_target(tmp_path, configured, "tests/test_x.py")
-        with pytest.raises(ValueError, match="must be a positive integer"):
+        with pytest.raises(ValueError, match="expected a positive integer"):
             _ = list(check_test_module_size(target, "a = 1\nb = 2\n"))
 
     def test_FindingPointsToFirstCodeLine(self, tmp_path: Path) -> None:
@@ -222,7 +222,7 @@ class TestCheckSourceModuleSize:
         target = _configured_source_target(
             tmp_path, configured, "src/package/widget.py"
         )
-        with pytest.raises(ValueError, match="must be a positive integer"):
+        with pytest.raises(ValueError, match="expected a positive integer"):
             _ = list(check_source_module_size(target, "a = 1\nb = 2\n"))
 
     def test_DocstringsCommentsAndData_UseSharedCount(self, tmp_path: Path) -> None:

@@ -17,7 +17,6 @@ from repostyle._shared import (
 from repostyle.rules._violation import RS_PACKAGE_MODULE_COUNT, Violation
 
 _PACKAGE_MODULE_LIMIT_KEY = "package-module-limit"
-_DEFAULT_PACKAGE_MODULE_LIMIT = 30
 
 
 def check_package_module_count(path: Path) -> Iterator[Violation]:
@@ -38,9 +37,7 @@ def check_package_module_count(path: Path) -> Iterator[Violation]:
     directory = path.parent
     config = find_config_file(directory)
     table = repostyle_table(config)
-    limit = positive_int(
-        table, _PACKAGE_MODULE_LIMIT_KEY, _DEFAULT_PACKAGE_MODULE_LIMIT
-    )
+    limit = positive_int(table, _PACKAGE_MODULE_LIMIT_KEY)
     excludes = string_list(table, "exclude")
     try:
         mtime_ns = directory.stat().st_mtime_ns
