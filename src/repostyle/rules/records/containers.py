@@ -36,8 +36,7 @@ from repostyle.rules.records._container_index import (
     build_repo_class_index,
 )
 from repostyle.rules.records._container_scopes import (
-    class_scope_bindings,
-    function_scope_bindings,
+    definition_scope_bindings,
 )
 from repostyle.rules.records._record_imports import ModuleParts, module_parts
 
@@ -107,7 +106,7 @@ def _check_module_class(
 
     Classes nested in its body are checked only when `has_nested` is set.
     """
-    class_shadowed = stdlib.module_bound_names | class_scope_bindings(stmt)
+    class_shadowed = stdlib.module_bound_names | definition_scope_bindings(stmt)
     yield from _check_frozen_fields(stmt, stdlib, class_shadowed)
     if not stmt.name.startswith("_") and repo_index.has_only_known_bases(
         ClassEntry(path, mod_parts, stmt)
@@ -127,7 +126,7 @@ def _check_module_function(
     is_checked = not stmt.name.startswith("_") and stmt.returns is not None
     if not is_checked and not has_nested:
         return
-    func_shadowed = stdlib.module_bound_names | function_scope_bindings(stmt)
+    func_shadowed = stdlib.module_bound_names | definition_scope_bindings(stmt)
     if is_checked:
         violation = _return_violation(stmt, None, stdlib, func_shadowed)
         if violation is not None:
@@ -146,13 +145,13 @@ def _check_nested_frozen_classes(
     while pending:
         node, current_shadowed = pending.pop()
         if isinstance(node, ast.ClassDef):
-            next_shadowed = current_shadowed | class_scope_bindings(node)
+            next_shadowed = current_shadowed | definition_scope_bindings(node)
             yield from _check_frozen_fields(node, stdlib, next_shadowed)
             pending.extend(
                 _NestedFrame(child, next_shadowed) for child in reversed(node.body)
             )
         elif isinstance(node, FUNCTION_NODES):
-            next_shadowed = current_shadowed | function_scope_bindings(node)
+            next_shadowed = current_shadowed | definition_scope_bindings(node)
             pending.extend(
                 _NestedFrame(child, next_shadowed) for child in reversed(node.body)
             )
@@ -199,7 +198,7 @@ def _check_public_methods(
             or is_override_method(member, stdlib)
         ):
             continue
-        method_shadowed = class_shadowed | function_scope_bindings(member)
+        method_shadowed = class_shadowed | definition_scope_bindings(member)
         violation = _return_violation(member, cls.name, stdlib, method_shadowed)
         if violation is not None:
             yield violation

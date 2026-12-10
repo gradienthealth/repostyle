@@ -10,11 +10,12 @@ from __future__ import annotations
 
 import ast
 import builtins
-from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Final
 
+from repostyle._ast_helpers import is_star_import
+from repostyle._bindings import binding_counts
 from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import RS_STDLIB_TYPE_CHECKING_IMPORT, Violation
 from repostyle.rules.idioms._python_target import target_minor
@@ -101,11 +102,11 @@ def _stdlib_blocks(path: Path, source: str) -> tuple[ast.If, ...]:
     # once a candidate turns up.
     if not guards:
         return ()
-    bindings = _binding_counts(tree)
-    if bindings["*"]:
+    if any(is_star_import(node) for node in walk_tree(tree)):
         return ()
+    bindings = binding_counts(tree.body)
     flags = frozenset(
-        flag for flag in spellings if bindings[flag.partition(".")[0]] == 1
+        flag for flag in spellings if bindings.get(flag.partition(".")[0], 0) == 1
     )
     return tuple(
         stmt
@@ -115,18 +116,7 @@ def _stdlib_blocks(path: Path, source: str) -> tuple[ast.If, ...]:
     )
 
 
-def _binding_counts(tree: ast.Module) -> Counter[str]:
-    """Counts every binding of every name anywhere in the module.
-
-    Counts assignments, deletions, imports (`*` for a wildcard), definitions,
-    pattern captures, `except ... as` names, and `global` or `nonlocal`
-    declarations, in every scope, so a name counted once is bound by exactly
-    one statement.
-    """
-    return Counter(name for node in walk_tree(tree) for name in _node_bindings(node))
-
-
-def _imports_portably(stmt: ast.stmt, bindings: Counter[str]) -> bool:
+def _imports_portably(stmt: ast.stmt, bindings: Mapping[str, int]) -> bool:
     """Reports whether `stmt` imports portable modules into unused names.
 
     A name is unused when nothing else in the module binds it and it is not a
@@ -141,34 +131,9 @@ def _imports_portably(stmt: ast.stmt, bindings: Counter[str]) -> bool:
     names = [_alias_binding(alias) for alias in stmt.names]
     return (
         all(module in _PORTABLE_MODULES for module in modules)
-        and all(bindings[name] == 1 for name in names)
+        and all(bindings.get(name, 0) == 1 for name in names)
         and _BUILTIN_NAMES.isdisjoint(names)
     )
-
-
-def _node_bindings(node: ast.AST) -> tuple[str, ...]:
-    """Returns the names one AST node binds, `*` for a wildcard import."""
-    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store | ast.Del):
-        names: tuple[str | None, ...] = (node.id,)
-    elif isinstance(node, ast.Import | ast.ImportFrom):
-        names = tuple(_alias_binding(alias) for alias in node.names)
-    elif isinstance(node, ast.Global | ast.Nonlocal):
-        names = tuple(node.names)
-    elif isinstance(node, ast.MatchMapping):
-        names = (node.rest,)
-    elif isinstance(
-        node,
-        ast.FunctionDef
-        | ast.AsyncFunctionDef
-        | ast.ClassDef
-        | ast.MatchAs
-        | ast.MatchStar
-        | ast.ExceptHandler,
-    ):
-        names = (node.name,)
-    else:
-        names = ()
-    return tuple(name for name in names if name)
 
 
 def _alias_binding(alias: ast.alias) -> str:

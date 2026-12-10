@@ -25,7 +25,7 @@ from repostyle.rules.idioms._mutation_scope import (
     class_barriers,
     function_facts,
     function_scope,
-    module_bound_names,
+    module_valued_names,
 )
 
 _ATTR_MUTATORS = frozenset({"setattr", "delattr"})
@@ -77,22 +77,24 @@ def check_argument_mutation(path: Path, source: str) -> Iterator[Violation]:
     a builtin mutable collection, any subscript or attribute store, augmented
     assignment, or deletion rooted on the name (including `for` and
     comprehension targets), or `setattr`/`delattr` with the name as its first
-    argument. A plain assignment to the name in the function body exempts it as
-    a rebinding, `global` and inner parameters stop closure lookup, and nested
-    definitions' decorators and defaults are checked in the defining scope.
+    argument. A binding that gives a parameter a new value in the function
+    body, such as an assignment, exempts it as a rebinding, while a `del` or a
+    bare annotation does not; `global` and inner parameters stop closure
+    lookup, and nested definitions' decorators and defaults are checked in the
+    defining scope.
     """
     if is_test_file(path) or path.name == "conftest.py":
         return
     tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
-    yield from _walk_nested_functions(tree.body, (), module_bound_names(tree))
+    yield from _walk_nested_functions(tree.body, (), module_valued_names(tree))
 
 
 def _walk_nested_functions(
     nodes: Iterable[ast.AST],
     enclosing: tuple[ScopeBindings, ...],
-    module_bound: frozenset[str],
+    module_valued: frozenset[str],
 ) -> Iterator[Violation]:
     """Checks each function in `nodes` using an explicit stack."""
     pending: list[_WalkFrame] = [
@@ -102,7 +104,7 @@ def _walk_nested_functions(
         node, scopes = pending.pop()
         if isinstance(node, FUNCTION_NODES):
             facts = function_facts(node)
-            yield from _check_function(facts, scopes, module_bound)
+            yield from _check_function(facts, scopes, module_valued)
             child_scopes = (*scopes, function_scope(node, facts))
             pending.extend(
                 _WalkFrame(child, child_scopes) for child in reversed(node.body)
@@ -137,12 +139,12 @@ def _walk_nested_functions(
 def _check_function(
     facts: FunctionFacts,
     enclosing: tuple[ScopeBindings, ...],
-    module_bound: frozenset[str],
+    module_valued: frozenset[str],
 ) -> Iterator[Violation]:
     """Yields RS078 violations for mutations inside one function's body."""
     params = facts.params
     body = facts.body
-    bound_attr_mutators = _bound_attr_mutators(params, body, enclosing, module_bound)
+    bound_attr_mutators = _bound_attr_mutators(params, body, enclosing, module_valued)
     for node, shadowed in facts.own_nodes:
         attr_mutators = _ATTR_MUTATORS - (bound_attr_mutators | shadowed)
         for site, name, operation, is_method_call in _node_mutations(
@@ -172,13 +174,20 @@ def _bound_attr_mutators(
     params: FunctionParams,
     body: BodyBindings,
     enclosing: tuple[ScopeBindings, ...],
-    module_bound: frozenset[str],
+    module_valued: frozenset[str],
 ) -> frozenset[str]:
-    """Returns `setattr`/`delattr` names bound in any enclosing scope."""
-    bound = (module_bound | params.all_names | body.rebound) & _ATTR_MUTATORS
-    for scope in enclosing:
-        bound = bound | (scope.names & _ATTR_MUTATORS)
-    return bound
+    """Returns the `setattr`/`delattr` names the function sees rebound.
+
+    A function's own or enclosing binding shadows the builtin lexically, even
+    one by `del` or a bare annotation, since the name is then local and calling
+    it fails. At module level only a binding with a value shadows it, since a
+    bare annotation there leaves lookup falling through to the builtin. A name
+    the function declares `global` skips the enclosing functions.
+    """
+    enclosing_names = frozenset[str]().union(*(scope.names for scope in enclosing))
+    outer = enclosing_names - body.declared_global
+    bound = module_valued | params.all_names | body.rebound | outer
+    return bound & _ATTR_MUTATORS
 
 
 def _node_mutations(
@@ -239,7 +248,7 @@ def _target_kind(
 ) -> str | None:
     """Returns `'parameter'`, `'enclosing local'`, or `None` if exempt."""
     if name in params.all_names:
-        is_eligible = name in params.eligible and name not in body.rebound
+        is_eligible = name in params.eligible and name not in body.reassigned
         if is_eligible and (not is_method_call or name in params.mutable_collections):
             return "parameter"
         return None

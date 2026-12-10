@@ -169,13 +169,13 @@ def internal_sibling_symbol_evidence(tree: ast.AST) -> frozenset[str]:
         for node in internal_walk_docstring_owners(tree)
         if (constant := internal_docstring_constant(node)) is not None
     )
-    return _string_literal_symbols(tree, docstring_ids) - internal_module_bound_names(
+    return _string_literal_symbols(tree, docstring_ids) - internal_module_identifiers(
         tree
     )
 
 
 @lru_cache(maxsize=128)
-def internal_module_bound_names(tree: ast.Module) -> frozenset[str]:
+def internal_module_identifiers(tree: ast.Module) -> frozenset[str]:
     """Returns every name the module binds, reads, or accesses as an attribute.
 
     Imports, function and class names, parameters, assignment targets, and

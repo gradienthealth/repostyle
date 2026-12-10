@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ast
 import builtins
-from collections import Counter
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,9 +11,9 @@ from pathlib import Path
 from repostyle._ast_helpers import (
     FunctionNode,
     ScopeDefNode,
-    import_bound_names,
     is_star_import,
 )
+from repostyle._bindings import scope_bindings, scope_nodes
 
 _BUILTINS = frozenset(dir(builtins))
 _DYNAMIC_NAMES = frozenset({"eval", "exec", "globals", "locals", "vars"})
@@ -76,16 +75,16 @@ class ReuseFunction:
 def import_context(tree: ast.Module, path: Path) -> ImportContext:
     """Returns the conservative module identities visible from `path`."""
     imports = _direct_imports(tree, path)
-    collector = _module_binding_collector(tree)
-    rebound_names = _rebound_module_names(tree, collector)
+    counts = scope_bindings(tree).counts
+    rebound_names = frozenset(name for name, count in counts.items() if count > 1)
     for name in rebound_names:
         _ = imports.pop(name, None)
     return ImportContext(
         imports,
-        frozenset(_raw_imports(tree) | collector.names),
-        frozenset(rebound_names),
+        frozenset(counts),
+        rebound_names,
         path,
-        _has_wildcard_import(tree, collector),
+        any(is_star_import(node) for node in scope_nodes(tree.body)),
     )
 
 
@@ -126,93 +125,6 @@ def _import_from_origin(statement: ast.ImportFrom, path: Path) -> str:
     if statement.module:
         package.extend(statement.module.split("."))
     return ".".join(package)
-
-
-class _ModuleBindingCollector:
-    """Collects module bindings without entering nested scopes."""
-
-    def __init__(self) -> None:
-        self.names: set[str] = set()
-        self.counts: Counter[str] = Counter()
-        self.has_wildcard_import = False
-
-    def visit(self, node: ast.AST) -> None:
-        """Walks `node` and records module-level bindings."""
-        if isinstance(node, ScopeDefNode):
-            self._record(node.name)
-            return
-        if isinstance(node, ast.Import | ast.ImportFrom):
-            self._record_import(node)
-            return
-        if isinstance(node, ast.Name):
-            if isinstance(node.ctx, ast.Store | ast.Del):
-                self._record(node.id)
-            return
-        if isinstance(node, ast.MatchStar):
-            if node.name:
-                self._record(node.name)
-            return
-        self._record_pattern(node)
-        for child in ast.iter_child_nodes(node):
-            self.visit(child)
-
-    def _record(self, name: str) -> None:
-        """Records one module binding occurrence."""
-        self.names.add(name)
-        self.counts[name] += 1
-
-    def _record_import(self, node: ast.Import | ast.ImportFrom) -> None:
-        """Records bindings from an import nested in module control flow."""
-        for name in import_bound_names(node):
-            self._record(name)
-        if is_star_import(node):
-            self.has_wildcard_import = True
-
-    def _record_pattern(self, node: ast.AST) -> None:
-        """Records capture names on a pattern before visiting its children."""
-        if isinstance(node, ast.MatchAs) and node.name:
-            self._record(node.name)
-        elif isinstance(node, ast.MatchMapping) and node.rest:
-            self._record(node.rest)
-
-
-def _has_wildcard_import(tree: ast.Module, collector: _ModuleBindingCollector) -> bool:
-    """Reports whether module execution can bind names through `import *`."""
-    direct = any(is_star_import(statement) for statement in tree.body)
-    return direct or collector.has_wildcard_import
-
-
-def _module_binding_collector(tree: ast.Module) -> _ModuleBindingCollector:
-    """Returns bindings introduced outside direct module imports."""
-    collector = _ModuleBindingCollector()
-    for statement in tree.body:
-        if not isinstance(statement, ast.Import | ast.ImportFrom):
-            collector.visit(statement)
-    return collector
-
-
-def _raw_imports(tree: ast.Module) -> set[str]:
-    """Returns names introduced by direct module imports."""
-    return {
-        name
-        for statement in tree.body
-        if isinstance(statement, ast.Import | ast.ImportFrom)
-        for name in import_bound_names(statement)
-    }
-
-
-def _rebound_module_names(
-    tree: ast.Module, collector: _ModuleBindingCollector
-) -> set[str]:
-    """Returns names whose module identity can change during definition."""
-    direct_imports = Counter(
-        name
-        for statement in tree.body
-        if isinstance(statement, ast.Import | ast.ImportFrom)
-        for name in import_bound_names(statement)
-    )
-    counts = direct_imports + collector.counts
-    return {name for name, count in counts.items() if count > 1}
 
 
 def unsupported_reuse(function: ReuseFunction) -> bool:

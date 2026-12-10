@@ -7,15 +7,13 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from repostyle._ast_helpers import is_star_import
+from repostyle._bindings import scope_bindings, scope_nodes
 from repostyle.rules.idioms._final_bindings import (
     TypingBindings,
     collect_typing_bindings,
     is_final_annotation,
     is_type_alias_annotation,
-)
-from repostyle.rules.idioms._final_scopes import (
-    has_wildcard_import,
-    module_binding_counts,
 )
 from repostyle.rules.idioms._final_types import (
     is_clearly_non_type_value,
@@ -38,10 +36,10 @@ class ConstantCandidate:
 
 def find_constant_candidates(tree: ast.Module) -> tuple[ConstantCandidate, ...]:
     """Returns eligible public module-level constants missing `Final`."""
-    if has_wildcard_import(tree):
+    if any(is_star_import(node) for node in scope_nodes(tree.body)):
         return ()
     bindings = collect_typing_bindings(tree)
-    counts = module_binding_counts(tree)
+    counts = scope_bindings(tree).counts
     local_literals: set[str] = set()
     candidates: list[ConstantCandidate] = []
     for stmt in tree.body:
