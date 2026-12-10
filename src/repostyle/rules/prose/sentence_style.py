@@ -38,7 +38,7 @@ from repostyle.rules.prose._prose_analysis import (
     internal_docstring_bullet_lists,
     internal_entry_description,
     internal_miscased_bullet_items,
-    internal_module_bound_names,
+    internal_module_identifiers,
     internal_name_location,
     internal_opens_with_lowercase_prose,
     internal_unbackticked_references,
@@ -297,7 +297,7 @@ def check_unbackticked_code_reference(path: Path, source: str) -> Iterator[Viola
     tree = parse_python(path, source)
     if tree is None:
         return
-    known = internal_module_bound_names(tree) | InternalLITERAL_CONSTANTS
+    known = internal_module_identifiers(tree) | InternalLITERAL_CONSTANTS
     source_lines = source.splitlines()
     for node in internal_walk_docstring_owners(tree):
         constant = internal_docstring_constant(node)

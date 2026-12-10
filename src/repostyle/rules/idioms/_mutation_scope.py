@@ -8,6 +8,7 @@ so deeply nested expressions never hit Python's recursion limit.
 from __future__ import annotations
 
 import ast
+from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Final
@@ -15,22 +16,16 @@ from typing import Final
 from repostyle._ast_helpers import (
     COMPREHENSION_NODES,
     FUNCTION_NODES,
+    SCOPE_DEF_NODES,
     FunctionNode,
     bare_target_names,
     definition_header_nodes,
-    import_bound_names,
     unpack_target,
 )
+from repostyle._bindings import body_bindings, scope_nodes
 from repostyle.rules.idioms._mutation_types import (
     is_mutable_annotation,
     local_mutable_names,
-)
-
-_NESTED_SCOPE_NODES = (
-    ast.FunctionDef,
-    ast.AsyncFunctionDef,
-    ast.ClassDef,
-    ast.Lambda,
 )
 
 RECEIVER_NAMES: Final = frozenset({"self", "cls", "mcs", "__class__"})
@@ -43,7 +38,13 @@ class BodyBindings:
     """Plain rebindings and scope declarations in one function's body."""
 
     rebound: frozenset[str]
-    """Names rebound by plain assignment, loop, import, or definition."""
+    """Names any Python binding in the body binds, `del` included."""
+    reassigned: frozenset[str]
+    """Names in `rebound` that some binding points at a new object.
+
+    A `del` or a bare annotation such as `items: list[int]` binds a name
+    without giving it a new value, so a name bound only that way is left out.
+    """
     declared_global: frozenset[str]
     """Names declared `global` in the function's own body."""
     declared_nonlocal: frozenset[str]
@@ -123,36 +124,29 @@ def function_scope(function: FunctionNode, facts: FunctionFacts) -> ScopeBinding
 def _body_bindings(function: FunctionNode) -> BodyBindings:
     """Collects rebindings and `global`/`nonlocal` names in `function`."""
     own = _own_body_bindings(function.body)
-    nested_nonlocal = _nested_nonlocal_rebindings(function.body)
-    if not nested_nonlocal:
+    nested_rebound, nested_reassigned = _nested_nonlocal_rebindings(function.body)
+    if not nested_rebound:
         return own
     return BodyBindings(
-        own.rebound | nested_nonlocal, own.declared_global, own.declared_nonlocal
+        own.rebound | nested_rebound,
+        own.reassigned | nested_reassigned,
+        own.declared_global,
+        own.declared_nonlocal,
     )
 
 
-def _parameter_bindings(function: FunctionNode) -> FunctionParams:
-    """Returns parameter scope and eligibility sets for `function`."""
-    arguments = function.args
-    regular = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs]
-    extras = [arg.arg for arg in (arguments.vararg, arguments.kwarg) if arg is not None]
-    all_names = frozenset(arg.arg for arg in regular) | frozenset(extras)
-    eligible = frozenset(arg.arg for arg in regular if arg.arg not in RECEIVER_NAMES)
-    mutable = frozenset(
-        arg.arg
-        for arg in regular
-        if arg.arg not in RECEIVER_NAMES and is_mutable_annotation(arg.annotation)
-    )
-    return FunctionParams(
-        all_names=all_names,
-        eligible=eligible,
-        mutable_collections=mutable,
-    )
+def module_valued_names(tree: ast.Module) -> frozenset[str]:
+    """Returns the names the module namespace of `tree` binds to a value.
 
-
-def module_bound_names(tree: ast.Module) -> frozenset[str]:
-    """Returns names bound directly at module level in `tree`."""
-    return _own_body_bindings(tree.body).rebound
+    A name bound only by `del` or a bare annotation is left out, whether at
+    module level or through a nested scope's `global` declaration.
+    """
+    valued = set(_own_body_bindings(tree.body).reassigned)
+    for node in ast.walk(tree):
+        if isinstance(node, SCOPE_DEF_NODES):
+            nested = _own_body_bindings(node.body)
+            valued.update(nested.declared_global & nested.reassigned)
+    return frozenset(valued)
 
 
 def _iter_own_nodes(
@@ -225,95 +219,78 @@ def _has_plain_comp_targets(
     )
 
 
-def _nested_nonlocal_rebindings(statements: Sequence[ast.stmt]) -> frozenset[str]:
-    """Collects names a descendant function rebinds via `nonlocal`."""
+def _nested_nonlocal_rebindings(
+    statements: Sequence[ast.stmt],
+) -> tuple[frozenset[str], frozenset[str]]:
+    """Collects names a descendant function or class rebinds via `nonlocal`.
+
+    A `nonlocal` resolves to the nearest enclosing function that binds the
+    name, so one aimed at an intermediate function is not counted here. A class
+    body binds no name a nested function's `nonlocal` can reach.
+
+    Returns:
+        The names a descendant binds through `nonlocal`, and the subset it
+        points at a new object, as `BodyBindings.reassigned` defines.
+    """
     rebound: set[str] = set()
-    pending: list[ast.AST] = list(statements)
+    reassigned: set[str] = set()
+    pending: list[OwnNode] = [(statement, frozenset()) for statement in statements]
     while pending:
-        node = pending.pop()
-        if isinstance(node, FUNCTION_NODES):
+        node, owned_below = pending.pop()
+        if isinstance(node, SCOPE_DEF_NODES):
             nested = _own_body_bindings(node.body)
-            rebound.update(nested.declared_nonlocal & nested.rebound)
-            pending.extend(node.body)
+            reaching = nested.declared_nonlocal - owned_below
+            rebound.update(reaching & nested.rebound)
+            reassigned.update(reaching & nested.reassigned)
+            owned = owned_below
+            if not isinstance(node, ast.ClassDef):
+                local = _parameter_bindings(node).all_names | nested.rebound
+                owned = owned_below | (local - nested.declared_nonlocal)
+            pending.extend((child, owned) for child in node.body)
         else:
-            pending.extend(ast.iter_child_nodes(node))
-    return frozenset(rebound)
+            pending.extend((child, owned_below) for child in ast.iter_child_nodes(node))
+    return frozenset(rebound), frozenset(reassigned)
 
 
 def _own_body_bindings(statements: Sequence[ast.stmt]) -> BodyBindings:
     """Collects direct rebindings and `global`/`nonlocal` in `statements`."""
-    rebound: set[str] = set()
-    declared_global: set[str] = set()
-    declared_nonlocal: set[str] = set()
-    pending: list[ast.AST] = list(statements)
-    while pending:
-        node = pending.pop()
-        if isinstance(node, _NESTED_SCOPE_NODES):
-            if isinstance(node, (*FUNCTION_NODES, ast.ClassDef)):
-                rebound.add(node.name)
-            pending.extend(definition_header_nodes(node))
-        elif isinstance(node, ast.Global):
-            declared_global.update(node.names)
-        elif isinstance(node, ast.Nonlocal):
-            declared_nonlocal.update(node.names)
-        else:
-            rebound.update(_statement_rebindings(node))
-            pending.extend(
-                _walrus_nodes(node)
-                if isinstance(node, COMPREHENSION_NODES)
-                else ast.iter_child_nodes(node)
-            )
+    own = body_bindings(statements)
+    valueless = Counter(_valueless_binding_names(statements))
+    reassigned = frozenset(
+        name for name, count in own.counts.items() if count > valueless[name]
+    )
     return BodyBindings(
-        frozenset(rebound), frozenset(declared_global), frozenset(declared_nonlocal)
+        frozenset(own.counts), reassigned, own.declared_global, own.declared_nonlocal
     )
 
 
-def _statement_rebindings(node: ast.AST) -> list[str]:
-    """Returns bare names rebound directly by one statement or pattern node."""
-    if isinstance(node, ast.expr) and not isinstance(node, ast.NamedExpr):
-        return []
-    names = [
-        name for target in _rebind_targets(node) for name in bare_target_names(target)
-    ]
-    names.extend(_other_rebindings(node))
-    return names
+def _parameter_bindings(function: FunctionNode) -> FunctionParams:
+    """Returns parameter scope and eligibility sets for `function`."""
+    arguments = function.args
+    regular = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs]
+    extras = [arg.arg for arg in (arguments.vararg, arguments.kwarg) if arg is not None]
+    all_names = frozenset(arg.arg for arg in regular) | frozenset(extras)
+    eligible = frozenset(arg.arg for arg in regular if arg.arg not in RECEIVER_NAMES)
+    mutable = frozenset(
+        arg.arg
+        for arg in regular
+        if arg.arg not in RECEIVER_NAMES and is_mutable_annotation(arg.annotation)
+    )
+    return FunctionParams(
+        all_names=all_names,
+        eligible=eligible,
+        mutable_collections=mutable,
+    )
 
 
-def _other_rebindings(node: ast.AST) -> Iterator[str]:
-    """Yields names bound by handlers, imports, or match patterns."""
-    if isinstance(node, ast.ExceptHandler) and node.name is not None:
-        yield node.name
-    elif isinstance(node, ast.Import | ast.ImportFrom):
-        yield from import_bound_names(node)
-    elif isinstance(node, ast.MatchAs | ast.MatchStar) and node.name is not None:
-        yield node.name
-    elif isinstance(node, ast.MatchMapping) and node.rest is not None:
-        yield node.rest
-
-
-def _rebind_targets(node: ast.AST) -> Sequence[ast.expr]:
-    """Returns target expressions directly bound by `node`."""
-    if isinstance(node, ast.Assign):
-        return node.targets
-    if isinstance(node, ast.AnnAssign) and node.value is not None:
-        return (node.target,)
-    if isinstance(node, ast.AugAssign | ast.NamedExpr | ast.For | ast.AsyncFor):
-        return (node.target,)
-    if isinstance(node, ast.With | ast.AsyncWith):
-        return tuple(
-            item.optional_vars for item in node.items if item.optional_vars is not None
-        )
-    return ()
-
-
-def _walrus_nodes(node: ast.AST) -> Iterator[ast.NamedExpr]:
-    """Yields walrus expressions in a comprehension outside nested scopes."""
-    pending = list(ast.iter_child_nodes(node))
-    while pending:
-        current = pending.pop()
-        if isinstance(current, _NESTED_SCOPE_NODES):
-            pending.extend(definition_header_nodes(current))
-            continue
-        if isinstance(current, ast.NamedExpr):
-            yield current
-        pending.extend(ast.iter_child_nodes(current))
+def _valueless_binding_names(statements: Sequence[ast.stmt]) -> Iterator[str]:
+    """Yields the name of each `del` or bare annotation in the scope."""
+    for node in scope_nodes(statements):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Del):
+            yield node.id
+        elif (
+            isinstance(node, ast.AnnAssign)
+            and node.value is None
+            and isinstance(node.target, ast.Name)
+        ):
+            yield node.target.id

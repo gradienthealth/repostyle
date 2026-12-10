@@ -1,64 +1,34 @@
 """Scope-binding and verified `override` import helpers for RS080.
 
-Collects direct name bindings per scope iteratively (module, class, or
-function) so bare builtins count as shadowed only when bound in the module or
-an enclosing scope rather than an unrelated sibling function. Also resolves
-module-level `typing`/`typing_extensions` `override` imports across single or
-multi-branch (`try/except`, `if sys.version_info`) forms.
+Reads the names each class or function scope binds, so bare builtins count as
+shadowed only when bound in the module or an enclosing scope rather than an
+unrelated sibling function. Also resolves module-level
+`typing`/`typing_extensions` `override` imports across single or multi-branch
+(`try/except`, `if sys.version_info`) forms.
 """
 
 from __future__ import annotations
 
 import ast
 from collections import Counter
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Mapping
 
 from repostyle._ast_helpers import (
-    COMPREHENSION_NODES,
     SCOPE_DEF_NODES,
-    FunctionNode,
-    definition_header_nodes,
-    import_bound_names,
+    ScopeDefNode,
 )
-from repostyle.rules.records._record_imports import ModuleParts, count_bindings
+from repostyle._bindings import binding_counts, scope_bindings
+from repostyle.rules.records._record_imports import ModuleParts
 
 _OVERRIDE_MODULES = frozenset({"typing", "typing_extensions"})
 
 
-def class_scope_bindings(node: ast.ClassDef) -> frozenset[str]:
-    """Returns names bound directly in the class's type params or body."""
-    return type_param_names(node) | direct_scope_bindings(node.body)
+def definition_scope_bindings(node: ScopeDefNode) -> frozenset[str]:
+    """Returns names a def or class binds: its type params and own namespace.
 
-
-def function_scope_bindings(
-    node: FunctionNode,
-) -> frozenset[str]:
-    """Returns names bound by the function's type params, args, or own body."""
-    args = node.args
-    params = [
-        *(arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)),
-        *(arg.arg for arg in (args.vararg, args.kwarg) if arg is not None),
-    ]
-    return type_param_names(node) | frozenset(params) | direct_scope_bindings(node.body)
-
-
-def direct_scope_bindings(statements: Sequence[ast.stmt]) -> frozenset[str]:
-    """Collects names bound directly in `statements`, not in inner scopes."""
-    bound: set[str] = set()
-    pending: list[ast.AST] = list(statements)
-    while pending:
-        node = pending.pop()
-        if isinstance(node, SCOPE_DEF_NODES):
-            bound.add(node.name)
-            pending.extend(definition_header_nodes(node))
-        elif isinstance(node, ast.Lambda):
-            pending.extend(definition_header_nodes(node))
-        elif isinstance(node, COMPREHENSION_NODES):
-            bound.update(_walrus_targets(node))
-        else:
-            bound.update(_direct_node_bindings(node))
-            pending.extend(ast.iter_child_nodes(node))
-    return frozenset(bound)
+    A function's own namespace holds its parameters.
+    """
+    return type_param_names(node) | scope_bindings(node).local_names
 
 
 def type_param_names(node: ast.AST) -> frozenset[str]:
@@ -98,37 +68,9 @@ def verified_override_symbols(
             pending.extend(ast.iter_child_nodes(node))
     if not override_counts:
         return {}
-    total_counts = count_bindings(tree.body)
+    total_counts = binding_counts(tree.body)
     return {
         name: (("typing",), "override")
         for name, count in override_counts.items()
         if count == total_counts.get(name, 0)
     }
-
-
-def _direct_node_bindings(node: ast.AST) -> Iterator[str]:
-    """Yields bare names bound directly at `node`."""
-    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store | ast.Del):
-        yield node.id
-    elif isinstance(node, ast.Global | ast.Nonlocal):
-        yield from node.names
-    elif isinstance(node, ast.Import | ast.ImportFrom):
-        yield from import_bound_names(node)
-    elif isinstance(node, ast.ExceptHandler | ast.MatchAs | ast.MatchStar):
-        if node.name is not None:
-            yield node.name
-    elif isinstance(node, ast.MatchMapping) and node.rest is not None:
-        yield node.rest
-
-
-def _walrus_targets(node: ast.AST) -> Iterator[str]:
-    """Yields walrus targets inside a comprehension outside nested scopes."""
-    pending = list(ast.iter_child_nodes(node))
-    while pending:
-        current = pending.pop()
-        if isinstance(current, (*SCOPE_DEF_NODES, ast.Lambda)):
-            pending.extend(definition_header_nodes(current))
-            continue
-        if isinstance(current, ast.NamedExpr):
-            yield current.target.id
-        pending.extend(ast.iter_child_nodes(current))

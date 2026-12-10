@@ -13,16 +13,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
 
+from repostyle._bindings import scope_bindings
 from repostyle.rules.records._class_index import PackageIndex
 from repostyle.rules.records._container_annotations import (
     StdlibImports,
     collect_stdlib_imports,
     is_ignored_class_base,
 )
-from repostyle.rules.records._container_scopes import (
-    direct_scope_bindings,
-    type_param_names,
-)
+from repostyle.rules.records._container_scopes import type_param_names
 from repostyle.rules.records._record_annotations import dotted_parts
 from repostyle.rules.records._record_imports import (
     ModuleImports,
@@ -45,7 +43,7 @@ def build_repo_class_index(index: PackageIndex) -> RepoClassIndex:
         mod_parts = module_parts(relative)
         mod_imports = index.imports[path]
         imports[path] = mod_imports
-        module_bound = direct_scope_bindings(tree.body)
+        module_bound = scope_bindings(tree).local_names
         stdlib_imports[path] = collect_stdlib_imports(tree, mod_imports, module_bound)
         path_classes: dict[str, ClassEntry] = {}
         if not mod_imports.has_star_import:

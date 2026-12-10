@@ -11,18 +11,16 @@ from __future__ import annotations
 
 import ast
 from collections import Counter
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from repostyle._ast_helpers import (
-    ScopeDefNode,
     bare_target_names,
-    import_bound_names,
     is_star_import,
     is_type_alias,
-    is_type_param,
 )
+from repostyle._bindings import node_bindings
 from repostyle._shared import walk_tree
 
 _ALIASED_TYPING_MODULES = frozenset({"dataclasses", "typing", "typing_extensions"})
@@ -110,18 +108,6 @@ def collect_imports(
     )
 
 
-def count_bindings(nodes: Iterable[ast.AST]) -> Mapping[str, int]:
-    """Counts every binding or scope declaration of every name in `nodes`."""
-    counts: Counter[str] = Counter()
-    pending: list[ast.AST] = list(nodes)
-    while pending:
-        node = pending.pop()
-        for name in _direct_bindings(node):
-            counts[name] += 1
-        pending.extend(ast.iter_child_nodes(node))
-    return counts
-
-
 def module_level_statements(tree: ast.Module) -> Iterator[ast.stmt]:
     """Yields top-level statements and `if TYPE_CHECKING:` statements."""
     for stmt in tree.body:
@@ -143,7 +129,7 @@ def _scan_module(
     """Scans `tree` once for binding counts and its import and assign flags.
 
     Returns:
-        The `count_bindings` counts of the module body, whether it
+        The `binding_counts` counts of the module body, whether it
         star-imports, whether it aliases a typing or dataclasses import, and
         the names any assignment binds.
     """
@@ -154,8 +140,7 @@ def _scan_module(
     for node in walk_tree(tree):
         if isinstance(node, ast.expr) and not isinstance(node, _BINDING_EXPRS):
             continue
-        for name in _direct_bindings(node):
-            counts[name] += 1
+        counts.update(node_bindings(node))
         if isinstance(node, ast.Import | ast.ImportFrom):
             has_star = has_star or is_star_import(node)
             has_aliased = has_aliased or _aliases_typing_import(node)
@@ -195,20 +180,6 @@ def _assignment_targets(node: ast.AST) -> Iterator[str]:
         yield node.name.id
 
 
-def _direct_bindings(node: ast.AST) -> Iterator[str]:
-    """Yields names bound or declared `global`/`nonlocal` at `node`."""
-    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store | ast.Del):
-        yield node.id
-    elif isinstance(node, ast.arg):
-        yield node.arg
-    elif isinstance(node, ScopeDefNode):
-        yield node.name
-    elif isinstance(node, ast.Global | ast.Nonlocal):
-        yield from node.names
-    else:
-        yield from _other_direct_bindings(node)
-
-
 def _from_import_bindings(
     stmt: ast.ImportFrom,
     relative: str,
@@ -234,20 +205,6 @@ def _is_type_checking_guard(node: ast.If) -> bool:
     if isinstance(test, ast.Name):
         return test.id == "TYPE_CHECKING"
     return isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING"
-
-
-def _other_direct_bindings(node: ast.AST) -> Iterator[str]:
-    """Yields names bound by imports, handlers, patterns, or type params."""
-    if isinstance(node, ast.Import | ast.ImportFrom):
-        yield from import_bound_names(node)
-    elif (isinstance(node, ast.ExceptHandler) and node.name is not None) or (
-        isinstance(node, ast.MatchAs | ast.MatchStar) and node.name is not None
-    ):
-        yield node.name
-    elif isinstance(node, ast.MatchMapping) and node.rest is not None:
-        yield node.rest
-    elif is_type_param(node):
-        yield node.name
 
 
 def _plain_import_bindings(

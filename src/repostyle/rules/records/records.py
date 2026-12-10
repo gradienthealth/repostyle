@@ -9,14 +9,15 @@ Passing or comparing the record directly keeps its type and invariants intact.
 from __future__ import annotations
 
 import ast
+from collections import Counter
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from repostyle._ast_helpers import FUNCTION_NODES, FunctionNode
+from repostyle._bindings import binding_counts
 from repostyle._shared import walk_tree
 from repostyle.rules._violation import RS_RECORD_UNPACKED_TO_TUPLE, Violation
 from repostyle.rules.records._class_index import build_index
-from repostyle.rules.records._record_imports import count_bindings
 from repostyle.rules.records._record_index import (
     RecordIndex,
     RecordInfo,
@@ -85,9 +86,19 @@ def _check_function(
 def _function_evidence(
     function: FunctionNode, path: Path, record_index: RecordIndex
 ) -> dict[str, RecordInfo]:
-    """Collects receiver evidence for names bound once in `function`."""
-    type_params = getattr(function, "type_params", ())
-    counts = count_bindings((*type_params, function.args, *function.body))
+    """Collects receiver evidence for names bound once in `function`.
+
+    A nested `global` or `nonlocal` declaration counts against a name like a
+    second binding, since the name refers to another object inside that scope.
+    """
+    nodes = (*getattr(function, "type_params", ()), function.args, *function.body)
+    counts = Counter(binding_counts(nodes))
+    counts.update(
+        name
+        for node in ast.walk(function)
+        if isinstance(node, ast.Global | ast.Nonlocal)
+        for name in node.names
+    )
     narrowed = _narrowed_names(function.body)
     unique = frozenset(
         name for name, count in counts.items() if count == 1 and name not in narrowed

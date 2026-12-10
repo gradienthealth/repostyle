@@ -17,10 +17,10 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._ast_helpers import FunctionNode, is_type_alias
+from repostyle._bindings import binding_counts
 from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import RS_DEEPLY_NESTED_TYPE, Violation
 from repostyle.rules.records._record_imports import (
-    count_bindings,
     module_level_statements,
 )
 
@@ -130,7 +130,7 @@ def _subscript_depth(node: ast.AST) -> int:
 
 def _unique_final_imports(tree: ast.Module) -> tuple[frozenset[str], frozenset[str]]:
     """Returns single-binding module `Final` names and `typing` modules."""
-    counts = count_bindings(tree.body)
+    counts = binding_counts(tree.body)
     final_names: set[str] = set()
     typing_modules: set[str] = set()
     for stmt in module_level_statements(tree):

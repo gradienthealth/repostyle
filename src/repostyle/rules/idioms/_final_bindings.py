@@ -10,11 +10,7 @@ import ast
 from dataclasses import dataclass, field
 
 from repostyle._ast_helpers import parse_annotation_string
-from repostyle.rules.idioms._final_scopes import (
-    module_scope_nodes,
-    nested_global_write_counts,
-    non_import_bindings,
-)
+from repostyle._bindings import nested_global_writes, node_bindings, scope_nodes
 
 _TYPING_MODULES = frozenset({"typing", "typing_extensions"})
 _TYPING_FACTORIES = frozenset(
@@ -54,14 +50,14 @@ class TypingBindings:
 def collect_typing_bindings(tree: ast.Module) -> TypingBindings:
     """Collects verified typing imports and non-typing bindings in `tree`."""
     acc = _BindingAccumulator()
-    for node in module_scope_nodes(tree):
+    for node in scope_nodes(tree.body):
         if isinstance(node, ast.Import):
             acc.record_import(node)
         elif isinstance(node, ast.ImportFrom):
             acc.record_import_from(node)
         else:
-            acc.non_typing.update(non_import_bindings(node))
-    acc.non_typing.update(nested_global_write_counts(tree))
+            acc.non_typing.update(node_bindings(node))
+    acc.non_typing.update(nested_global_writes(tree))
     return acc.freeze()
 
 
