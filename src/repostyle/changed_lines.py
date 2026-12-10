@@ -107,7 +107,16 @@ class DiffScope:
             tracked file with no diff against the base.
         """
         diff = _run_git(
-            ["--literal-pathspecs", "diff", "--unified=0", self._base, "--", path.name],
+            [
+                "--literal-pathspecs",
+                "diff",
+                "--no-color",
+                "--no-ext-diff",
+                "--unified=0",
+                self._base,
+                "--",
+                path.name,
+            ],
             path.parent,
         )
         if diff.returncode != 0:
@@ -176,7 +185,17 @@ def _is_tracked(path: Path) -> bool:
 def _move_records(root: Path, base: str, detection: list[str]) -> list[tuple[str, str]]:
     """Returns the (source, destination) pairs a status diff reports."""
     status = _run_git(
-        ["diff", "--no-relative", "--name-status", "-z", *detection, base], root
+        [
+            "diff",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-relative",
+            "--name-status",
+            "-z",
+            *detection,
+            base,
+        ],
+        root,
     )
     if status.returncode != 0:
         return []
@@ -193,6 +212,8 @@ def _rename_lines(
         [
             "--literal-pathspecs",
             "diff",
+            "--no-color",
+            "--no-ext-diff",
             "--no-relative",
             "--unified=0",
             "-M",

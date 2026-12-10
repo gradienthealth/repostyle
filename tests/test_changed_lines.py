@@ -159,6 +159,16 @@ class TestChangedLines:
         assert scope.changed_lines(renamed) == frozenset({1, 2, 3})
         assert DiffScope("HEAD").changed_lines(renamed) == frozenset()
 
+    def test_ColorDiffAlways_ReportsEditedRenameLine(
+        self, git_repo: Path, git: Callable[..., None]
+    ) -> None:
+        _ = _commit_file(git_repo, git, "old.py", "a = 1\nb = 2\nc = 3\n")
+        git("config", "color.diff", "always")
+        git("mv", "old.py", "new.py")
+        renamed = git_repo / "new.py"
+        _ = renamed.write_text("a = 1\nb = 22\nc = 3\n", encoding="utf-8")
+        assert DiffScope("HEAD").changed_lines(renamed) == frozenset({2})
+
     def test_UnchangedTrackedFile_ReturnsEmptySet(
         self, git_repo: Path, git: Callable[..., None]
     ) -> None:
