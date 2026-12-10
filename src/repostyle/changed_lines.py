@@ -70,9 +70,9 @@ def changed_lines(path: Path, base: str) -> frozenset[int] | None:
     """Returns the new-file line numbers `path` adds or modifies versus `base`.
 
     A file added since `base` always includes line 1, even when it is empty, so
-    a finding anchored to the top of a new file is kept. A file renamed or
-    copied from one in `base` is diffed against that source instead, so only
-    its edited lines count.
+    a finding anchored to the top of a new file is kept. A file renamed from
+    one in `base` is diffed against that source instead, so only its edited
+    lines count; an exact copy of a file in `base` counts no lines.
 
     Returns:
         `None` when the change set cannot be trusted -- git is unavailable,
@@ -107,42 +107,51 @@ def changed_lines(path: Path, base: str) -> frozenset[int] | None:
 def _moved_file_diff(path: Path, base: str) -> list[str] | None:
     """Returns the diff of `path` against the file it was moved or copied from.
 
-    The result is `None` when git pairs `path` with no source in `base`. Copy
-    detection considers every file in `base` as a source, so this diffs the
-    whole tree; the caller runs it only for files the plain diff shows as
-    added.
+    A rename pairs at git's default similarity, but a copy pairs only when it
+    is exact, since a new file that merely resembles an existing one is new
+    code. Both lookups diff the whole tree, so the caller runs this only for
+    files the plain diff shows as added.
+
+    Returns:
+        The rename's diff lines, an empty list for an exact copy, or `None`
+        when git pairs `path` with no source in `base`.
     """
     prefix = _run_git(["rev-parse", "--show-prefix"], path.parent)
     if prefix.returncode != 0:
         return None
     destination = prefix.stdout.strip() + path.name
-    targets = (f"rename to {destination}", f"copy to {destination}")
-    diff = _run_git(
+    renames = _run_git(
         [
             "-c",
             "core.quotePath=false",
             "diff",
             "--unified=0",
-            "-C",
-            "--find-copies-harder",
-            "--diff-filter=RC",
+            "-M",
+            "--diff-filter=R",
             base,
         ],
         path.parent,
     )
-    if diff.returncode != 0:
+    if renames.returncode != 0:
         return None
-    found = False
-    in_target = False
-    section: list[str] = []
-    for line in diff.stdout.splitlines():
-        if line.startswith("diff --git "):
-            in_target = False
-        elif line in targets:
-            found = in_target = True
-        elif in_target:
-            section.append(line)
-    return section if found else None
+    section = _rename_section(renames.stdout, destination)
+    if section is not None:
+        return section
+    copies = _run_git(
+        [
+            "diff",
+            "--name-only",
+            "-z",
+            "-C100%",
+            "--find-copies-harder",
+            "--diff-filter=C",
+            base,
+        ],
+        path.parent,
+    )
+    if copies.returncode == 0 and destination in copies.stdout.split("\0"):
+        return []
+    return None
 
 
 def _new_lines(diff: list[str]) -> frozenset[int]:
@@ -159,6 +168,21 @@ def _new_lines(diff: list[str]) -> frozenset[int]:
             lines.add(new_lineno)
             new_lineno += 1
     return frozenset(lines)
+
+
+def _rename_section(diff: str, destination: str) -> list[str] | None:
+    """Returns the lines of the section renaming a file to `destination`."""
+    found = False
+    in_target = False
+    section: list[str] = []
+    for line in diff.splitlines():
+        if line.startswith("diff --git "):
+            in_target = False
+        elif line == f"rename to {destination}":
+            found = in_target = True
+        elif in_target:
+            section.append(line)
+    return section if found else None
 
 
 def _run_git(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:

@@ -58,6 +58,16 @@ class TestChangedLines:
         git("add", "copy.py")
         assert changed_lines(copy, "HEAD") == frozenset()
 
+    def test_NewFileResemblingExisting_ReportsEveryLine(
+        self, git_repo: Path, git: Callable[..., None]
+    ) -> None:
+        source = "import os\nimport sys\n\n\ndef main():\n    return 1\n"
+        _ = _commit_file(git_repo, git, "a.py", source)
+        added = git_repo / "b.py"
+        _ = added.write_text(source.replace("main", "helper"), encoding="utf-8")
+        git("add", "b.py")
+        assert changed_lines(added, "HEAD") == frozenset(range(1, 7))
+
     def test_AddedFileBesideRename_ReportsEveryLine(
         self, git_repo: Path, git: Callable[..., None]
     ) -> None:
