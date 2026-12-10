@@ -8,11 +8,15 @@ line changes, not on an edit elsewhere in its body.
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
+from typing import NamedTuple
 
-_HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+_HUNK_HEADER = re.compile(rb"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
+_NEW_FILE = re.compile(rb"^new file mode ", re.MULTILINE)
 
 # Refs tried, in order, when no `--diff-base` is given. The remote's recorded
 # default branch comes first; the rest cover a repo whose `origin/HEAD` was
@@ -46,7 +50,7 @@ def resolve_diff_base(start: Path, requested: str | None) -> str | None:
     for ref in _base_candidates(directory):
         merge_base = _run_git(["merge-base", "HEAD", ref], directory)
         if merge_base.returncode == 0:
-            return merge_base.stdout.strip()
+            return os.fsdecode(merge_base.stdout).strip()
     return None
 
 
@@ -57,7 +61,7 @@ def _base_candidates(directory: Path) -> tuple[str, ...]:
     )
     if recorded.returncode != 0:
         return _BASE_CANDIDATES
-    return (recorded.stdout.strip(), *_BASE_CANDIDATES)
+    return (os.fsdecode(recorded.stdout).strip(), *_BASE_CANDIDATES)
 
 
 def _rev_parse(ref: str, directory: Path) -> bool:
@@ -66,130 +70,159 @@ def _rev_parse(ref: str, directory: Path) -> bool:
     return probe.returncode == 0
 
 
-def changed_lines(path: Path, base: str) -> frozenset[int] | None:
-    """Returns the new-file line numbers `path` adds or modifies versus `base`.
+class _Moves(NamedTuple):
+    """The files a diff against one base renamed or copied, by repo path."""
 
-    A file added since `base` always includes line 1, even when it is empty, so
-    a finding anchored to the top of a new file is kept. A file renamed from
-    one in `base` is diffed against that source instead, so only its edited
-    lines count; an exact copy of a file in `base` counts no lines.
+    renames: Mapping[str, str]
+    """Each renamed file's destination mapped to its source."""
+    copies: frozenset[str]
+    """The destinations of exact copies of files in the base."""
 
-    Returns:
-        `None` when the change set cannot be trusted -- git is unavailable,
-        `base` is unknown, or `path` is untracked -- so the caller reports
-        every finding rather than hide one, or an empty set for a tracked file
-        with no diff against `base`.
+
+class DiffScope:
+    """Maps files to the new-file lines a diff against one base touches.
+
+    Finding renames and copies diffs the whole tree, so a scope does it once
+    per repository and reuses the result for every file in it.
     """
-    diff = _run_git(["diff", "--unified=0", base, "--", path.name], path.parent)
-    if diff.returncode != 0:
-        return None
-    output = diff.stdout.splitlines()
-    # Git pairs an empty file with any other empty one as an exact copy, so
-    # only an added file with content is looked up as a rename or copy.
-    added = any(line.startswith("new file mode") for line in output)
-    if added and any(_HUNK_HEADER.match(line) for line in output):
-        moved = _moved_file_diff(path, base)
-        if moved is not None:
-            output = moved
-    lines = _new_lines(output)
-    if not lines:
-        # An untracked file has no diff at all, so an empty result is the only
-        # case mistakable for an unchanged tracked file; fail open when the
-        # file proves untracked.
-        tracked = _run_git(
-            ["ls-files", "--error-unmatch", "--", path.name], path.parent
+
+    def __init__(self, base: str) -> None:
+        """Starts a scope for diffs against the commit `base`."""
+        self._base = base
+        self._moves: dict[str, _Moves] = {}
+
+    def changed_lines(self, path: Path) -> frozenset[int] | None:
+        """Returns the new-file line numbers `path` adds or modifies.
+
+        A file added since the base includes line 1, even when it is empty, so
+        a finding anchored to the top of a new file is kept. A renamed file
+        counts only the lines its rename edited, and an exact copy of a file in
+        the base counts none. An empty file is never a copy, since git pairs
+        any two empty files; it counts line 1 unless it is a rename.
+
+        Returns:
+            `None` when the change set cannot be trusted -- git is unavailable,
+            the base is unknown, or `path` is untracked -- so the caller
+            reports every finding rather than hide one, or an empty set for a
+            tracked file with no diff against the base.
+        """
+        diff = _run_git(
+            ["--literal-pathspecs", "diff", "--unified=0", self._base, "--", path.name],
+            path.parent,
         )
-        if tracked.returncode != 0:
+        if diff.returncode != 0:
             return None
-    return lines
+        lines = _new_lines(diff.stdout)
+        if _NEW_FILE.search(diff.stdout) is not None:
+            moved = self._moved_lines(path)
+            lines = lines | {1} if moved is None else moved
+        if not lines and not _is_tracked(path):
+            # An untracked file has no diff at all, so an empty result is the
+            # only case mistakable for an unchanged tracked file.
+            return None
+        return lines
 
+    def _moved_lines(self, path: Path) -> frozenset[int] | None:
+        """Returns an added file's lines changed against its move source.
 
-def _moved_file_diff(path: Path, base: str) -> list[str] | None:
-    """Returns the diff of `path` against the file it was moved or copied from.
-
-    A rename pairs at git's default similarity, but a copy pairs only when it
-    is exact, since a new file that merely resembles an existing one is new
-    code. Both lookups diff the whole tree, so the caller runs this only for
-    files the plain diff shows as added.
-
-    Returns:
-        The rename's diff lines, an empty list for an exact copy, or `None`
-        when git pairs `path` with no source in `base`.
-    """
-    prefix = _run_git(["rev-parse", "--show-prefix"], path.parent)
-    if prefix.returncode != 0:
+        The result is `None` when the file has no rename or copy source in the
+        base.
+        """
+        location = _run_git(
+            ["rev-parse", "--show-toplevel", "--show-prefix"], path.parent
+        )
+        if location.returncode != 0:
+            return None
+        top, prefix = os.fsdecode(location.stdout).split("\n")[:2]
+        root = Path(top)
+        destination = prefix + path.name
+        if top not in self._moves:
+            self._moves[top] = _find_moves(root, self._base)
+        moves = self._moves[top]
+        source = moves.renames.get(destination)
+        if source is not None:
+            return _rename_lines(root, self._base, source, destination)
+        if destination in moves.copies and path.stat().st_size > 0:
+            return frozenset()
         return None
-    destination = prefix.stdout.strip() + path.name
-    renames = _run_git(
+
+
+def _find_moves(root: Path, base: str) -> _Moves:
+    """Returns the renames and exact copies in the diff of `root` from `base`.
+
+    Git uses one similarity threshold for renames and copies, so a rename pairs
+    at git's default while a copy must match exactly: a new file that merely
+    resembles an existing one is new code.
+    """
+    renames = _move_records(root, base, ["-M", "--diff-filter=R"])
+    copies = _move_records(
+        root, base, ["-C100%", "--find-copies-harder", "--diff-filter=C"]
+    )
+    return _Moves(
+        renames={destination: source for source, destination in renames},
+        copies=frozenset(destination for _, destination in copies),
+    )
+
+
+def _is_tracked(path: Path) -> bool:
+    """Reports whether git tracks `path`."""
+    listed = _run_git(
+        ["--literal-pathspecs", "ls-files", "--error-unmatch", "--", path.name],
+        path.parent,
+    )
+    return listed.returncode == 0
+
+
+def _move_records(root: Path, base: str, detection: list[str]) -> list[tuple[str, str]]:
+    """Returns the (source, destination) pairs a status diff reports."""
+    status = _run_git(
+        ["diff", "--no-relative", "--name-status", "-z", *detection, base], root
+    )
+    if status.returncode != 0:
+        return []
+    # Each record is a status, its source, and its destination
+    fields = [os.fsdecode(field) for field in status.stdout.split(b"\0")]
+    return [(fields[i + 1], fields[i + 2]) for i in range(0, len(fields) - 2, 3)]
+
+
+def _rename_lines(
+    root: Path, base: str, source: str, destination: str
+) -> frozenset[int] | None:
+    """Returns the lines a rename edited, or `None` if git does not pair it."""
+    diff = _run_git(
         [
-            "-c",
-            "core.quotePath=false",
+            "--literal-pathspecs",
             "diff",
+            "--no-relative",
             "--unified=0",
             "-M",
             "--diff-filter=R",
             base,
+            "--",
+            source,
+            destination,
         ],
-        path.parent,
+        root,
     )
-    if renames.returncode != 0:
+    if diff.returncode != 0 or b"\nrename to " not in diff.stdout:
         return None
-    section = _rename_section(renames.stdout, destination)
-    if section is not None:
-        return section
-    copies = _run_git(
-        [
-            "diff",
-            "--name-only",
-            "-z",
-            "-C100%",
-            "--find-copies-harder",
-            "--diff-filter=C",
-            base,
-        ],
-        path.parent,
-    )
-    if copies.returncode == 0 and destination in copies.stdout.split("\0"):
-        return []
-    return None
+    return _new_lines(diff.stdout)
 
 
-def _new_lines(diff: list[str]) -> frozenset[int]:
-    """Returns the new-file line numbers a one-file `--unified=0` diff adds."""
+def _new_lines(diff: bytes) -> frozenset[int]:
+    """Returns the new-file line numbers a `--unified=0` diff's hunks cover."""
     lines: set[int] = set()
-    new_lineno = 0
-    for line in diff:
-        header = _HUNK_HEADER.match(line)
-        if header is not None:
-            new_lineno = int(header.group(1))
-        elif line.startswith("new file mode"):
-            lines.add(1)
-        elif line.startswith("+") and not line.startswith("+++"):
-            lines.add(new_lineno)
-            new_lineno += 1
+    for hunk in _HUNK_HEADER.finditer(diff):
+        start = int(hunk.group(1))
+        count = 1 if hunk.group(2) is None else int(hunk.group(2))
+        lines.update(range(start, start + count))
     return frozenset(lines)
 
 
-def _rename_section(diff: str, destination: str) -> list[str] | None:
-    """Returns the lines of the section renaming a file to `destination`."""
-    found = False
-    in_target = False
-    section: list[str] = []
-    for line in diff.splitlines():
-        if line.startswith("diff --git "):
-            in_target = False
-        elif line == f"rename to {destination}":
-            found = in_target = True
-        elif in_target:
-            section.append(line)
-    return section if found else None
-
-
-def _run_git(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+def _run_git(args: list[str], cwd: Path) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(
         ["git", *args],
         cwd=cwd,
         capture_output=True,
-        text=True,
         check=False,
     )

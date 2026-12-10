@@ -12,7 +12,7 @@ from repostyle import baseline as baseline_file
 from repostyle._cli_args import parse_args, parse_explain_args
 from repostyle._shared import find_config_file
 from repostyle.baseline import DEFAULT_BASELINE_NAME, Baseline
-from repostyle.changed_lines import changed_lines, resolve_diff_base
+from repostyle.changed_lines import DiffScope, resolve_diff_base
 from repostyle.explain import discovery_hint, explain_rule
 from repostyle.rules import (
     ALL_RULE_IDS,
@@ -103,8 +103,8 @@ class _Reporting(NamedTuple):
 
     promoted: frozenset[str]
     """Rule ids that print and fail as errors whatever their default."""
-    diff_base: str | None
-    """The commit `--diff` compares against, or `None` outside a diff run."""
+    diff_scope: DiffScope | None
+    """The diff `--diff` compares against, or `None` outside a diff run."""
     grandfathered: Baseline | None
     """The loaded baseline, or `None` when the repo has none."""
     root: Path
@@ -199,8 +199,8 @@ def _report_path(
     severity.
     """
     violations = sorted(set(lint_path(path, enabled)) | set(extra))
-    if reporting.diff_base is not None:
-        touched = changed_lines(path, reporting.diff_base)
+    if reporting.diff_scope is not None and violations:
+        touched = reporting.diff_scope.changed_lines(path)
         if touched is not None:
             violations = [v for v in violations if v.line in touched]
     if (base := reporting.grandfathered) is not None:
@@ -237,7 +237,7 @@ def _resolve_reporting(options: argparse.Namespace, scope: _Scope) -> _Reporting
             return None
     return _Reporting(
         promoted=scope.promoted,
-        diff_base=diff_base,
+        diff_scope=None if diff_base is None else DiffScope(diff_base),
         grandfathered=_load_baseline(options, scope.roots),
         root=repo_root(scope.roots),
     )
