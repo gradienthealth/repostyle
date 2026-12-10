@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.49.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.48.0...repostyle-v0.49.0) (2026-12-10)
+
+
+### Features
+
+* **PROC-4625:** warn when a package holds too many modules ([#226](https://github.com/gradienthealth/repostyle/issues/226)) ([6df0ea7](https://github.com/gradienthealth/repostyle/commit/6df0ea77859c0b8ad1628017e73401aa289e27fe))
+
 ## [0.48.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.47.1...repostyle-v0.48.0) (2026-12-09)
 
 
