@@ -16,6 +16,7 @@ from repostyle._shared import (
     dir_matches_config_glob,
     find_config_file,
     is_object_list,
+    is_project_root,
     matches_config_glob,
     repostyle_table,
 )
@@ -140,7 +141,9 @@ def _is_unenabled(path: Path) -> bool:
 
 
 def _lintable_files(root: Path) -> Iterator[Path]:
-    return _walk_matching(root, LINTABLE_SUFFIXES, should_apply_excludes=True)
+    return _walk_matching(
+        root, LINTABLE_SUFFIXES, should_apply_excludes=True, should_skip_projects=False
+    )
 
 
 def package_files(root: Path) -> tuple[tuple[Path, str], ...]:
@@ -154,13 +157,21 @@ def package_files(root: Path) -> tuple[tuple[Path, str], ...]:
     `_SKIPPED_DIRS` and nested-checkout prunes and, under `respect-gitignore`,
     the `.gitignore` prune still apply, so a working-tree `venv`, a second
     checkout of the repo, or a gitignored tree is not read: each is outside
-    this package, unlike an excluded file.
+    this package, unlike an excluded file. A subdirectory whose config file
+    holds repostyle settings is another project, so its tree is not read
+    either; a monorepo member whose `pyproject.toml` has no `[tool.repostyle]`
+    table is read as part of this one.
     """
     root = root.resolve()
     base = root if root.is_dir() else root.parent
     files: list[tuple[Path, str]] = []
     for path in sorted(
-        _walk_matching(base, frozenset({".py"}), should_apply_excludes=False)
+        _walk_matching(
+            base,
+            frozenset({".py"}),
+            should_apply_excludes=False,
+            should_skip_projects=True,
+        )
     ):
         try:
             files.append((path, path.read_text(encoding="utf-8-sig")))
@@ -170,7 +181,11 @@ def package_files(root: Path) -> tuple[tuple[Path, str], ...]:
 
 
 def _walk_matching(
-    root: Path, suffixes: frozenset[str], *, should_apply_excludes: bool
+    root: Path,
+    suffixes: frozenset[str],
+    *,
+    should_apply_excludes: bool,
+    should_skip_projects: bool,
 ) -> Iterator[Path]:
     """Yields the files under `root` matching `suffixes`, pruning as it walks.
 
@@ -196,6 +211,9 @@ def _walk_matching(
     excluded file stays readable by the cross-module rules that must still
     count it.
 
+    With `should_skip_projects`, a directory whose config file holds repostyle
+    settings is pruned as well, since it roots a separate project.
+
     Only children below `root` are pruned, never `root` itself, so a run from
     inside a worktree or under a pruned directory walks that tree rather than
     skipping it whole.
@@ -214,6 +232,7 @@ def _walk_matching(
             name
             for name in dirnames
             if not _is_pruned_dir(parent / name, pyproject, exclude_table, gitignore)
+            and not (should_skip_projects and is_project_root(parent / name))
         ]
         for name in filenames:
             path = parent / name

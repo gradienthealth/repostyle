@@ -5,9 +5,10 @@ import pytest
 from repostyle.cli import main
 from repostyle.runner import (
     expand_paths,
+    find_config_file,
     repo_root,
     resolve_baseline_path,
-    resolve_rules_for_paths,
+    resolve_rules,
 )
 
 
@@ -19,7 +20,7 @@ class TestRepostyleToml:
         java = tmp_path / "Widget.java"
         _ = java.write_text("class Widget {}\n", encoding="utf-8")
         _ = (tmp_path / "tool.py").write_text("x = 1\n", encoding="utf-8")
-        assert resolve_rules_for_paths([tmp_path]).enabled == {"RS001"}
+        assert resolve_rules(find_config_file(tmp_path)).enabled == {"RS001"}
         assert expand_paths([tmp_path]) == [java]
 
     def test_BesidePyproject_TakesPrecedence(self, tmp_path: Path) -> None:
@@ -29,7 +30,7 @@ class TestRepostyleToml:
         _ = (tmp_path / "repostyle.toml").write_text(
             'select = ["RS001"]\n', encoding="utf-8"
         )
-        assert resolve_rules_for_paths([tmp_path]).enabled == {"RS001"}
+        assert resolve_rules(find_config_file(tmp_path)).enabled == {"RS001"}
 
     def test_ItsDirectory_AnchorsTheBaseline(self, tmp_path: Path) -> None:
         _ = (tmp_path / "repostyle.toml").write_text(

@@ -75,23 +75,6 @@ class TestMain:
         assert exit_code == 1
         assert f"{target}:2:5: error: RS001" in out
 
-    def test_DirectoryArgumentWithNestedPyproject_ResolvesRootConfig(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        _ = (tmp_path / "pyproject.toml").write_text(
-            '[tool.repostyle]\nselect = ["RS001"]\n', encoding="utf-8"
-        )
-        nested = tmp_path / "aaa_sub"
-        nested.mkdir()
-        _ = (nested / "pyproject.toml").write_text(
-            '[tool.repostyle]\nselect = ["RS002"]\n', encoding="utf-8"
-        )
-        _ = (nested / "x.py").write_text(_ACRONYM_SOURCE, encoding="utf-8")
-        exit_code = main([str(tmp_path)])
-        out = capsys.readouterr().out
-        assert exit_code == 1
-        assert "RS001" in out
-
     def test_EmptyDirectoryArgument_ReturnsZeroAndPrintsNothing(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:

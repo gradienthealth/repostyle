@@ -1,6 +1,8 @@
 # Configuration
 
-`repostyle` reads its settings from the nearest config file above the first target path: a `repostyle.toml`, which holds them at its top level, or a `pyproject.toml`, which holds them under `[tool.repostyle]`. A directory holding both uses `repostyle.toml`, so a repository without Python packaging, such as a Java service, configures the linter without a `pyproject.toml`. The examples below use the `pyproject.toml` form. An absent or empty table enables every rule.
+`repostyle` reads its settings from a config file: a `repostyle.toml`, which holds them at its top level, or a `pyproject.toml`, which holds them under `[tool.repostyle]`. A directory holding both uses `repostyle.toml`, so a repository without Python packaging, such as a Java service, configures the linter without a `pyproject.toml`. The examples below use the `pyproject.toml` form. An absent or empty table enables every rule.
+
+Each file is linted as part of a project: the directory of the nearest config file above it that holds repostyle settings. A monorepo member whose `pyproject.toml` has no `[tool.repostyle]` table stays part of the project above it. One run can name files from several projects; each project's files get that project's `select`, `ignore`, and `error` settings, and its package-wide rules, such as RS029, read only that project's tree, leaving out any project nested in it. Files with no config file above them use every rule and read the tree of the argument that named them. Every project's config is checked before linting starts. The baseline and `--diff` base still come from the first target path.
 
 ## Select and promote rules
 

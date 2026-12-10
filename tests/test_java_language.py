@@ -15,7 +15,7 @@ from repostyle.rules import (
     check_nonstandard_dash_in_comments,
 )
 from repostyle.rules.fill.doc_fill import fix_doc_fill
-from repostyle.runner import expand_paths, resolve_rules_for_paths
+from repostyle.runner import expand_paths, find_config_file, resolve_rules
 from repostyle.suppressions import filter_suppressed
 
 _PATH = Path("src/main/java/io/example/Widget.java")
@@ -172,7 +172,7 @@ class TestJavaOptIn:
             '[tool.repostyle]\nlanguages = ["jav"]\n', encoding="utf-8"
         )
         with pytest.raises(ValueError, match="unknown repostyle language"):
-            _ = resolve_rules_for_paths([tmp_path])
+            _ = resolve_rules(find_config_file(tmp_path))
 
     def test_NonListLanguages_KeepsTheDefaults(self, tmp_path: Path) -> None:
         _ = (tmp_path / "pyproject.toml").write_text(

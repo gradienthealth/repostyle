@@ -25,6 +25,36 @@ def find_config_file(start: Path) -> Path | None:
     return _find_config_file_from(start if start.is_dir() else start.parent)
 
 
+def find_project_config(start: Path) -> Path | None:
+    """Walks up from `start` to the config file of the project holding it.
+
+    A project's config file holds repostyle settings: a `repostyle.toml`, or a
+    `pyproject.toml` with a `[tool.repostyle]` table. A monorepo member whose
+    `pyproject.toml` lacks that table stays part of the project above it. With
+    no such file above `start`, the nearest config file answers.
+    """
+    start = start.resolve()
+    return _find_project_config_from(start if start.is_dir() else start.parent)
+
+
+def is_project_root(directory: Path) -> bool:
+    """Reports whether `directory` holds a config file with repostyle settings.
+
+    Such a directory roots a project of its own.
+    """
+    return _project_config(directory) is not None
+
+
+@lru_cache(maxsize=128)
+def _find_project_config_from(directory: Path) -> Path | None:
+    """Walks up from `directory` to the config file of its project."""
+    for candidate in (directory, *directory.parents):
+        config = _project_config(candidate)
+        if config is not None:
+            return config
+    return _find_config_file_from(directory)
+
+
 @lru_cache(maxsize=128)
 def _find_config_file_from(directory: Path) -> Path | None:
     """Walks up from `directory` to the nearest repostyle config file.
@@ -42,6 +72,15 @@ def _find_config_file_from(directory: Path) -> Path | None:
             if config.is_file():
                 return config
     return None
+
+
+def _project_config(directory: Path) -> Path | None:
+    """Returns the config file in `directory` that holds repostyle settings."""
+    config = directory / "repostyle.toml"
+    if config.is_file():
+        return config
+    config = directory / "pyproject.toml"
+    return config if config_table(config) is not None else None
 
 
 _CONFIG_FILE_NAMES = ("repostyle.toml", "pyproject.toml")

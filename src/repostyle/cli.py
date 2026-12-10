@@ -14,6 +14,12 @@ from repostyle._shared import find_config_file
 from repostyle.baseline import DEFAULT_BASELINE_NAME, Baseline
 from repostyle.changed_lines import DiffScope, resolve_diff_base
 from repostyle.explain import discovery_hint, explain_rule
+from repostyle.projects import (
+    Project,
+    baseline_findings,
+    lint_projects,
+    resolve_projects,
+)
 from repostyle.rules import (
     ALL_RULE_IDS,
     Severity,
@@ -22,15 +28,12 @@ from repostyle.rules import (
     severity_of,
 )
 from repostyle.runner import (
-    baseline_findings,
     baseline_opted_out,
     expand_paths,
     fix_path,
-    lint_package,
     lint_path,
     repo_root,
     resolve_baseline_path,
-    resolve_rules_for_paths,
 )
 
 
@@ -102,8 +105,6 @@ class _PathReport(NamedTuple):
 class _Reporting(NamedTuple):
     """Everything reporting a path needs beyond the path and its findings."""
 
-    promoted: frozenset[str]
-    """Rule ids that print and fail as errors whatever their default."""
     diff_scope: DiffScope | None
     """The diff `--diff` compares against, or `None` outside a diff run."""
     grandfathered: Baseline | None
@@ -116,11 +117,11 @@ class _Scope(NamedTuple):
     """The files a run covers and the rules it runs over them."""
 
     roots: list[Path]
-    """The path arguments as given, for config discovery and package scans."""
+    """The path arguments as given, for the baseline and diff base."""
     paths: Sequence[Path]
     """The path arguments with each directory expanded to its files."""
-    enabled: frozenset[str]
-    promoted: frozenset[str]
+    projects: tuple[Project, ...]
+    """The expanded files grouped by config root, each with its own rules."""
 
 
 def _run_lint(argv: list[str]) -> int:
@@ -128,10 +129,9 @@ def _run_lint(argv: list[str]) -> int:
 
     A directory argument is expanded to the lintable files beneath it before
     reporting, so a directory recurses instead of silently linting nothing.
-    Config discovery and the whole-package scan root are resolved from the
-    original arguments rather than the expanded file list, so a directory
-    argument still finds the `pyproject.toml` and package root it pointed at
-    instead of one belonging to an arbitrary file inside it.
+    Each file is linted, promoted, and package-scanned with its own project's
+    settings, and reported in expansion order. The baseline and diff base come
+    from the first argument.
     """
     options = parse_args(argv)
     scope = _resolve_scope(options)
@@ -141,7 +141,7 @@ def _run_lint(argv: list[str]) -> int:
     if writing and baseline_opted_out(scope.roots):
         print(_OPTED_OUT, file=sys.stderr)
         return 2
-    package = lint_package(scope.paths, scope.enabled, root_paths=scope.roots)
+    package = lint_projects(scope.projects)
     if writing:
         return _write_baseline(options, scope, package)
     reporting = _resolve_reporting(options, scope)
@@ -151,11 +151,13 @@ def _run_lint(argv: list[str]) -> int:
     fixed: list[Path] = []
     fired: set[str] = set()
     tolerated = 0
+    project_of = {path: project for project in scope.projects for path in project.paths}
     for path in scope.paths:
-        if options.fix and fix_path(path, scope.enabled):
+        project = project_of[path]
+        if options.fix and fix_path(path, project.enabled):
             fixed.append(path)
         extra = package.get(path.resolve(), [])
-        report = _report_path(path, scope.enabled, reporting, extra)
+        report = _report_path(path, project, reporting, extra)
         failed = report.has_failure or failed
         fired |= report.fired
         tolerated += report.tolerated
@@ -188,7 +190,7 @@ def _print_run_summary(
 
 def _report_path(
     path: Path,
-    enabled: frozenset[str],
+    project: Project,
     reporting: _Reporting,
     extra: Sequence[Violation],
 ) -> _PathReport:
@@ -196,10 +198,10 @@ def _report_path(
 
     `extra` carries whole-package findings already scoped to this path, merged
     with the per-file findings before the diff and baseline filters run. A rule
-    in `reporting.promoted` prints and fails as an error whatever its default
+    in `project.promoted` prints and fails as an error whatever its default
     severity.
     """
-    violations = sorted(set(lint_path(path, enabled)) | set(extra))
+    violations = sorted(set(lint_path(path, project.enabled)) | set(extra))
     if reporting.diff_scope is not None and violations:
         touched = reporting.diff_scope.changed_lines(path)
         if touched is not None:
@@ -212,7 +214,7 @@ def _report_path(
     fired: set[str] = set()
     tolerated = 0
     for line, col, rule, message in violations:
-        severity = Severity.ERROR if rule in reporting.promoted else severity_of(rule)
+        severity = Severity.ERROR if rule in project.promoted else severity_of(rule)
         print(f"{path}:{line}:{col}: {severity.value}: {rule} {message}")
         failed = failed or severity is Severity.ERROR
         tolerated += severity is Severity.WARNING
@@ -237,7 +239,6 @@ def _resolve_reporting(options: argparse.Namespace, scope: _Scope) -> _Reporting
             print(_UNRESOLVED_BASE.format(ref=named), file=sys.stderr)
             return None
     return _Reporting(
-        promoted=scope.promoted,
         diff_scope=None if diff_base is None else DiffScope(diff_base),
         grandfathered=_load_baseline(options, scope.roots),
         root=repo_root(scope.roots),
@@ -265,8 +266,8 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
     """Resolves the files to lint and the rules to lint them with.
 
     Returns `None` after reporting the problem on stderr when a path argument
-    does not exist or the config names an unknown rule id, so neither is
-    mistaken for a clean run. Writing a baseline with no path argument scans
+    does not exist or any project's config holds an invalid setting, so neither
+    is mistaken for a clean run. Writing a baseline with no path argument scans
     the working directory, since a baseline covers a tree rather than a file
     list.
     """
@@ -277,8 +278,9 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
         return None
     writing = options.write_baseline or options.update_baseline
     roots = options.paths or ([Path.cwd()] if writing else [])
+    paths = expand_paths(roots)
     try:
-        enabled, promoted = resolve_rules_for_paths(roots)
+        projects = resolve_projects(paths, roots)
     except ValueError as error:
         print(f"repostyle: {error}", file=sys.stderr)
         return None
@@ -286,9 +288,8 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
         promoted = (
             frozenset(ALL_RULE_IDS) if options.warnings_as_errors else frozenset[str]()
         )
-    return _Scope(
-        roots=roots, paths=expand_paths(roots), enabled=enabled, promoted=promoted
-    )
+        projects = tuple(project._replace(promoted=promoted) for project in projects)
+    return _Scope(roots=roots, paths=paths, projects=projects)
 
 
 def _write_baseline(
@@ -314,11 +315,12 @@ def _write_baseline(
         return 2
     root = repo_root(scope.roots)
     try:
-        findings = baseline_findings(scope.paths, scope.enabled, package)
+        findings = baseline_findings(scope.projects, package)
     except ValueError as error:
         print(f"repostyle: {error}", file=sys.stderr)
         return 2
-    current = baseline_file.build(findings, root, frozenset(scope.enabled))
+    enabled = frozenset[str]().union(*(project.enabled for project in scope.projects))
+    current = baseline_file.build(findings, root, enabled)
     existing = baseline_file.load(path) if path.is_file() else None
     written = (
         baseline_file.refresh(existing, current, baseline_file.keys(findings, root))

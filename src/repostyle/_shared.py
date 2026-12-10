@@ -23,6 +23,12 @@ from repostyle._config_files import (
     find_config_file as find_config_file,
 )
 from repostyle._config_files import (
+    find_project_config as find_project_config,
+)
+from repostyle._config_files import (
+    is_project_root as is_project_root,
+)
+from repostyle._config_files import (
     repostyle_table as repostyle_table,
 )
 from repostyle._config_values import (
