@@ -245,6 +245,11 @@ class TestLintPathParseFailure:
         violations = lint_path(target, set())
         assert [(v.line, v.col, v.rule) for v in violations] == [(1, 1, PARSE_FAILURE)]
 
+    def test_ByteOrderMark_ParsesLikePython(self, tmp_path: Path) -> None:
+        target = tmp_path / "x.py"
+        _ = target.write_text("\ufeffx = 1\n", encoding="utf-8")
+        assert lint_path(target, set()) == []
+
     def test_NoRulesEnabled_StillReportsTheParseFailure(self, tmp_path: Path) -> None:
         target = tmp_path / "x.py"
         _ = target.write_text("def broken(:\n", encoding="utf-8")

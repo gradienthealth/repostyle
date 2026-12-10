@@ -326,8 +326,10 @@ def lint_path(path: Path, enabled: AbstractSet[str]) -> Sequence[Violation]:
         The findings no suppression drops, sorted, or none for a file that
         cannot be read as UTF-8.
     """
+    # Python ignores a leading byte-order mark, so read past it as Python does
+    encoding = "utf-8-sig" if path.suffix == ".py" else "utf-8"
     try:
-        source = path.read_text(encoding="utf-8")
+        source = path.read_text(encoding=encoding)
     except (OSError, UnicodeDecodeError):
         return []
     violations: list[Violation] = []
