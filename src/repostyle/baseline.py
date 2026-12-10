@@ -16,8 +16,6 @@ refresh, which is the ratchet: the backlog only shrinks.
 from __future__ import annotations
 
 import json
-import os
-import tempfile
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
@@ -81,11 +79,7 @@ def load(path: Path) -> Baseline | None:
 
 
 def save(path: Path, baseline: Baseline) -> None:
-    """Writes a baseline file, sorted so a refresh produces a readable diff.
-
-    The file is written beside `path` and then renamed over it, so a failed
-    write leaves the old file whole.
-    """
+    """Writes a baseline file, sorted so a refresh produces a readable diff."""
     payload = {
         "schema": _SCHEMA,
         "rules": sorted(baseline.rules),
@@ -95,15 +89,7 @@ def save(path: Path, baseline: Baseline) -> None:
             if baseline.counts[file]
         },
     }
-    with tempfile.NamedTemporaryFile(
-        "w", encoding="utf-8", dir=path.parent, suffix=".tmp", delete=False
-    ) as file:
-        _ = file.write(json.dumps(payload, indent=2) + "\n")
-    try:
-        os.replace(file.name, path)
-    except OSError:
-        Path(file.name).unlink(missing_ok=True)
-        raise
+    _ = path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
 def build(

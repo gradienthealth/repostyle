@@ -1,9 +1,11 @@
 import json
+import os
 from pathlib import Path
 
 import pytest
 
 from repostyle.cli import main
+from repostyle.runner import find_config_file
 
 _ONE_FINDING = (
     '__all__ = ["run"]\n\n\ndef helper():\n    return 1\n\n\n'
@@ -19,24 +21,52 @@ type _Counts = dict[str, dict[str, int]]
 _SETTINGS = '[tool.repostyle]\nselect = ["RS029"]\nerror = ["RS029"]\n'
 
 
-class TestSplittingAProject:
-    def test_UpdateBaseline_MovesCountsWithoutRaisingThem(
+class TestMovedFiles:
+    def test_UpdateAfterASplit_RefusesUntilRewritten(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         _write(tmp_path / "pyproject.toml", _SETTINGS)
         member = tmp_path / "pkg" / "app.py"
         _write(member, _ONE_FINDING)
         assert main(["--write-baseline", str(tmp_path)]) == 0
+        root_baseline = tmp_path / ".repostyle-baseline.json"
+        before = root_baseline.read_bytes()
         _write(tmp_path / "pkg" / "pyproject.toml", _SETTINGS)
         _write(member, _TWO_FINDINGS)
-        assert main(["--update-baseline", str(tmp_path)]) == 0
-        root_counts = _counts(tmp_path / ".repostyle-baseline.json")
-        member_counts = _counts(tmp_path / "pkg" / ".repostyle-baseline.json")
-        assert "pkg/app.py" not in root_counts
-        assert member_counts == {"app.py": {"RS029": 1}}
         _ = capsys.readouterr()
-        assert main(["--no-explain-hint", str(member)]) == 1
-        assert capsys.readouterr().out.count("error: RS029") == 1
+        assert main(["--update-baseline", str(tmp_path)]) == 2
+        err = capsys.readouterr().err
+        assert f"{root_baseline} lists {member}" in err
+        assert str(tmp_path / "pkg" / ".repostyle-baseline.json") in err
+        assert root_baseline.read_bytes() == before
+        assert not (tmp_path / "pkg" / ".repostyle-baseline.json").exists()
+        assert main(["--write-baseline", str(tmp_path)]) == 0
+        assert main(["--update-baseline", str(tmp_path)]) == 0
+        assert "pkg/app.py" not in _counts(root_baseline)
+
+    def test_UpdateAfterRemovingAProject_RefusesWhileItsBaselineLists(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        _write(tmp_path / "pyproject.toml", _SETTINGS)
+        member = tmp_path / "pkg" / "app.py"
+        _write(member, _ONE_FINDING)
+        _write(tmp_path / "pkg" / "pyproject.toml", _SETTINGS)
+        assert main(["--write-baseline", str(tmp_path)]) == 0
+        (tmp_path / "pkg" / "pyproject.toml").unlink()
+        _ = capsys.readouterr()
+        assert main(["--update-baseline", str(tmp_path)]) == 2
+        old = tmp_path / "pkg" / ".repostyle-baseline.json"
+        assert f"{old} lists {member}" in capsys.readouterr().err
+
+    def test_ConfiglessParentOfAProject_Updates(self, tmp_path: Path) -> None:
+        if find_config_file(tmp_path) is not None:
+            pytest.skip("temp tree has an ancestor config file")
+        _write(tmp_path / "child" / "pyproject.toml", _SETTINGS)
+        _write(tmp_path / "child" / "app.py", _ONE_FINDING)
+        assert main(["--update-baseline", str(tmp_path)]) == 0
+        assert _counts(tmp_path / "child" / ".repostyle-baseline.json") == {
+            "app.py": {"RS029": 1}
+        }
 
 
 class TestCheckedDestinations:
@@ -70,6 +100,26 @@ class TestCheckedDestinations:
         assert main(["--write-baseline", str(alpha), str(beta)]) == 2
         assert f"cannot write {beta / 'missing' / 'b.json'}" in capsys.readouterr().err
         assert (alpha / ".repostyle-baseline.json").read_bytes() == before
+
+    def test_DestinationThatIsNotAFile_WritesNothing(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        _write(tmp_path / "pyproject.toml", _SETTINGS)
+        _write(tmp_path / "app.py", _ONE_FINDING)
+        os.mkfifo(tmp_path / ".repostyle-baseline.json")
+        assert main(["--update-baseline", str(tmp_path)]) == 2
+        assert "it is not a regular file" in capsys.readouterr().err
+
+    def test_SymlinkToAFile_IsWrittenThrough(self, tmp_path: Path) -> None:
+        _write(tmp_path / "pyproject.toml", _SETTINGS)
+        _write(tmp_path / "app.py", _ONE_FINDING)
+        target = tmp_path / "kept.json"
+        _write(target, "{}\n")
+        link = tmp_path / ".repostyle-baseline.json"
+        link.symlink_to(target)
+        assert main(["--write-baseline", str(tmp_path)]) == 0
+        assert link.is_symlink()
+        assert _counts(target) == {"app.py": {"RS029": 1}}
 
     def test_EmptyTargetThatOptsOut_RefusesTheWrite(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]

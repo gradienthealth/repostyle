@@ -103,7 +103,9 @@ jobs:
         # The latest published repostyle, matching what the consumer's own
         # hooks resolve, so the baseline records the rule set the repo is
         # actually held to. A repo with several projects keeps one baseline per
-        # project, so every file the CLI reports writing is staged.
+        # project, so every file the CLI reports writing is staged. The action
+        # splits `add-paths` on commas, so a baseline path holding a comma is
+        # not supported.
         run: |
           log="$RUNNER_TEMP/refresh.log"
           status=0

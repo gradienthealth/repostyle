@@ -25,7 +25,6 @@ from repostyle.runner import (
 )
 
 type _Findings = Mapping[Path, Sequence[Violation]]
-type _Counts = dict[str, dict[str, int]]
 
 _NO_ANCHOR = (
     "no repostyle.toml or pyproject.toml found, so there is nowhere to anchor a "
@@ -44,26 +43,31 @@ def write_baselines(
 
     Every destination is checked and every baseline computed before any is
     written. With `should_refresh`, an existing baseline is refreshed rather
-    than replaced, and its entries for files another anchor of the run now owns
-    move to that anchor's baseline.
+    than replaced.
 
     Raises:
         ValueError: When a file has no config file to anchor its baseline, two
-            anchors share a destination, a destination cannot be written, or a
-            scanned file does not parse.
+            anchors share a destination, a destination cannot be written, a
+            scanned file does not parse, or a refresh would read a baseline
+            that lists a file another project now owns.
     """
     grouped = projects_by_anchor(projects, roots)
+    if not grouped:
+        raise ValueError(_NO_ANCHOR)
     destinations = _destinations(grouped)
-    findings = {
-        anchor: _baseline_findings(grouped[anchor], package) for anchor in destinations
-    }
+    members = {anchor: grouped[anchor] for anchor in destinations}
     existing = {
         anchor: baseline_file.load(path) if should_refresh else None
         for anchor, path in destinations.items()
     }
+    if should_refresh:
+        _refuse_moved_files(members, destinations, existing)
+        _refuse_abandoned_baselines(members, destinations)
     planned = {
-        anchor: _plan(anchor, grouped[anchor], findings[anchor], previous)
-        for anchor, previous in _rehome(existing, findings).items()
+        anchor: _plan(
+            anchor, members[anchor], _baseline_findings(members[anchor], package), base
+        )
+        for anchor, base in existing.items()
     }
     reports: list[str] = []
     for anchor, written in planned.items():
@@ -88,7 +92,8 @@ def _destinations(grouped: Mapping[Path | None, object]) -> Mapping[Path, Path]:
 
     Raises:
         ValueError: When an anchor is missing, two anchors share a destination,
-            or a destination's directory is missing or not writable.
+            a destination's directory is missing or not writable, or the
+            destination exists but is not a regular file.
     """
     destinations: dict[Path, Path] = {}
     owners: dict[Path, Path] = {}
@@ -107,8 +112,8 @@ def _destinations(grouped: Mapping[Path | None, object]) -> Mapping[Path, Path]:
         if not path.parent.is_dir() or not os.access(path.parent, os.W_OK):
             message = f"cannot write {path}: its directory is missing or read-only"
             raise ValueError(message)
-        if path.is_dir():
-            message = f"cannot write {path}: it is a directory"
+        if path.exists() and not path.is_file():
+            message = f"cannot write {path}: it is not a regular file"
             raise ValueError(message)
         destinations[anchor] = path
     return destinations
@@ -132,58 +137,70 @@ def _plan(
     )
 
 
-def _rehome(
-    existing: Mapping[Path, Baseline | None], findings: Mapping[Path, _Findings]
-) -> Mapping[Path, Baseline | None]:
-    """Moves each existing entry for a file another anchor scanned to it.
+def _refuse_abandoned_baselines(
+    grouped: Mapping[Path, Iterable[Project]], destinations: Mapping[Path, Path]
+) -> None:
+    """Refuses a refresh while a removed project's baseline lists its files.
 
-    A moved entry is rekeyed from its new anchor's directory and carries its
-    old baseline's rules, so a refresh still caps it at the old count. An
-    anchor's own entry for a file wins over a moved one.
+    Raises:
+        ValueError: When such a baseline still lists a scanned file.
     """
-    counts = {
-        anchor: {} if base is None else base.counts for anchor, base in existing.items()
-    }
-    rules = {
-        anchor: frozenset[str]() if base is None else base.rules
-        for anchor, base in existing.items()
-    }
-    for (source, base), target in product(existing.items(), findings):
+    for anchor, members in grouped.items():
+        for path in (path for member in members for path in member.paths):
+            old = _abandoned_baseline(path, anchor.parent)
+            if old is not None:
+                message = (
+                    f"{old} lists {path}, which now belongs to the project "
+                    + f"whose baseline is {destinations[anchor]}, so no baseline "
+                    + "was written; remove the old file and run "
+                    + "`--write-baseline` to re-record the counts"
+                )
+                raise ValueError(message)
+
+
+def _abandoned_baseline(path: Path, root: Path) -> Path | None:
+    """Returns a default baseline below `root` that still lists `path`.
+
+    Such a file sat beside a project config that has since been removed, so
+    `path` now belongs to the project at `root`.
+    """
+    resolved = path.resolve()
+    top = root.resolve()
+    if top not in resolved.parents:
+        return None
+    for directory in resolved.parents:
+        if directory == top:
+            return None
+        candidate = directory / DEFAULT_BASELINE_NAME
+        base = baseline_file.load(candidate) if candidate.is_file() else None
+        if base is not None and baseline_file.key(path, directory) in base.counts:
+            return candidate
+    return None
+
+
+def _refuse_moved_files(
+    grouped: Mapping[Path, Iterable[Project]],
+    destinations: Mapping[Path, Path],
+    existing: Mapping[Path, Baseline | None],
+) -> None:
+    """Refuses a refresh whose baselines list files another project owns.
+
+    Raises:
+        ValueError: When a baseline the refresh reads lists a file scanned
+            under another anchor.
+    """
+    for (source, base), (target, members) in product(existing.items(), grouped.items()):
         if base is None or target == source:
             continue
-        counts[source], moved = _split(
-            counts[source], source.parent, target.parent, findings[target]
-        )
-        if moved:
-            counts[target] = moved | counts[target]
-            rules[target] |= base.rules
-    return {
-        anchor: None
-        if base is None and not counts[anchor]
-        else Baseline(rules[anchor], counts[anchor])
-        for anchor, base in existing.items()
-    }
-
-
-def _split(
-    counts: _Counts, source_root: Path, target_root: Path, scanned: Iterable[Path]
-) -> tuple[_Counts, _Counts]:
-    """Splits off the entries for `scanned` files, rekeyed to `target_root`.
-
-    Returns:
-        The entries left under `source_root`, and the split-off entries.
-    """
-    rekeyed = {
-        baseline_file.key(path, source_root): baseline_file.key(path, target_root)
-        for path in scanned
-    }
-    remaining = {
-        file: per_rule for file, per_rule in counts.items() if file not in rekeyed
-    }
-    moved = {
-        rekeyed[file]: per_rule for file, per_rule in counts.items() if file in rekeyed
-    }
-    return remaining, moved
+        for path in (path for member in members for path in member.paths):
+            if baseline_file.key(path, source.parent) in base.counts:
+                message = (
+                    f"{destinations[source]} lists {path}, which now belongs to "
+                    + f"the project whose baseline is {destinations[target]}, so "
+                    + "no baseline was written; run `--write-baseline` to "
+                    + "re-record both"
+                )
+                raise ValueError(message)
 
 
 def projects_by_anchor(
@@ -193,7 +210,8 @@ def projects_by_anchor(
 
     A project whose files have different anchors is split into one project per
     anchor. Each path argument's own anchor is included even when the argument
-    holds no files, so its opt-out and baseline still count.
+    holds no files, so its opt-out and baseline still count. The `None` anchor
+    appears only when a scanned file has no config file above it.
     """
     grouped: dict[Path | None, list[Project]] = {}
     for project in projects:
@@ -203,7 +221,9 @@ def projects_by_anchor(
         for anchor, paths in split.items():
             grouped.setdefault(anchor, []).append(project._replace(paths=tuple(paths)))
     for root in roots:
-        _ = grouped.setdefault(find_project_config(root) or find_config_file(root), [])
+        anchor = find_project_config(root) or find_config_file(root)
+        if anchor is not None:
+            _ = grouped.setdefault(anchor, [])
     return {anchor: tuple(members) for anchor, members in grouped.items()}
 
 

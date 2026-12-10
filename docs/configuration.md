@@ -45,7 +45,7 @@ After fixes, lower the recorded counts:
 repostyle --update-baseline .
 ```
 
-An update never raises the count for a known rule, but it can admit findings from rules added after the baseline. A partial scan preserves records for unscanned files. When part of a project becomes a project of its own, an update over both moves the part's records into the new project's baseline, where they still cannot rise. Use `--no-baseline` to audit the full tree.
+An update never raises the count for a known rule, but it can admit findings from rules added after the baseline. A partial scan preserves records for unscanned files. An update exits with status 2 without writing when a baseline it reads lists a file that another project in the run now owns, or when a baseline left beside a removed project config still lists one of the run's files; remove any such leftover file and run `--write-baseline` to re-record the counts. Use `--no-baseline` to audit the full tree.
 
 Set `baseline = "path/to/file.json"` to use another location.
 
