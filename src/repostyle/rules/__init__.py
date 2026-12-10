@@ -6,16 +6,10 @@ so callers can import any rule symbol from `repostyle.rules`.
 
 from typing import TYPE_CHECKING
 
-from repostyle.rules import (
-    _exports_code_checks,
-    _exports_core,
-    _exports_ids,
-    _exports_prose_checks,
-)
-from repostyle.rules._exports_code_checks import *
+from repostyle.rules import _exports_checks, _exports_core, _exports_ids
+from repostyle.rules._exports_checks import *
 from repostyle.rules._exports_core import *
 from repostyle.rules._exports_ids import *
-from repostyle.rules._exports_prose_checks import *
 
 if TYPE_CHECKING:
     __all__: list[str]
@@ -25,8 +19,7 @@ else:
         for module in (
             _exports_core,
             _exports_ids,
-            _exports_prose_checks,
-            _exports_code_checks,
+            _exports_checks,
         )
         for name in vars(module)
         if not name.startswith("_")
