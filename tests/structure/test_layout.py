@@ -119,6 +119,38 @@ class TestCheckModuleElementOrder:
         target = _target(tmp_path, source)
         assert list(check_module_element_order(target, source)) == []
 
+    @pytest.mark.parametrize(
+        "header",
+        ["", "from __future__ import annotations\n\n\n"],
+        ids=["deferred", "future"],
+    )
+    @pytest.mark.parametrize(
+        "field",
+        ["    value: Model\n", "    if True:\n        value: Model\n"],
+        ids=["direct", "conditional"],
+    )
+    def test_FieldAnnotationNamesClassAbove_NoViolation(
+        self, tmp_path: Path, header: str, field: str
+    ) -> None:
+        # An annotation is never a body call, whether Python defers it or the
+        # future import leaves it a string, so the class it names stays above.
+        source = f"{header}class Model:\n    pass\n\n\nclass Record:\n{field}"
+        target = _target(tmp_path, source)
+        assert list(check_module_element_order(target, source)) == []
+
+    def test_MethodBodyUsesClassAboveBesideConditionalField_FlagsViolation(
+        self, tmp_path: Path
+    ) -> None:
+        source = (
+            "class Model:\n    pass\n\n\n"
+            + "class Record:\n    if True:\n        value: Model\n\n"
+            + "    def build(self):\n        return Model()\n"
+        )
+        target = _target(tmp_path, source)
+        violations = list(check_module_element_order(target, source))
+        assert [violation.line for violation in violations] == [1]
+        assert violations[0].rule == RS_ELEMENT_ORDER
+
     def test_MethodBodyUsesHelperBelow_FlagsViolation(self, tmp_path: Path) -> None:
         # A method body defers to call time, so a helper it reads is a top-down
         # dependency: with the callee above its caller, the class should move
