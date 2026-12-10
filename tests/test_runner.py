@@ -12,6 +12,7 @@ from repostyle.rules import (
     severity_of,
 )
 from repostyle.runner import (
+    PARSE_FAILURE,
     find_config_file,
     fix_path,
     lint_path,
@@ -206,6 +207,29 @@ class TestLintPathWithEnabledRules:
             RS_NO_DOUBLE_BACKTICKS
         ]
         assert [v.rule for v in lint_path(python, enabled)] == [RS_NO_DOUBLE_BACKTICKS]
+
+
+class TestLintPathParseFailure:
+    def test_UnparsablePythonFile_ReportsOneErrorAtTheFault(
+        self, tmp_path: Path
+    ) -> None:
+        target = tmp_path / "x.py"
+        _ = target.write_text("x = 1\ndef broken(:\n", encoding="utf-8")
+        violations = lint_path(target, set(ALL_RULE_IDS))
+        assert [(v.line, v.rule) for v in violations] == [(2, PARSE_FAILURE)]
+        assert "does not parse under Python" in violations[0].message
+        assert "broken" not in violations[0].message
+        assert severity_of(PARSE_FAILURE) is Severity.ERROR
+
+    def test_NoRulesEnabled_StillReportsTheParseFailure(self, tmp_path: Path) -> None:
+        target = tmp_path / "x.py"
+        _ = target.write_text("def broken(:\n", encoding="utf-8")
+        assert [v.rule for v in lint_path(target, set())] == [PARSE_FAILURE]
+
+    def test_UnparsableNonPythonFile_NoParseFailure(self, tmp_path: Path) -> None:
+        target = tmp_path / "doc.md"
+        _ = target.write_text("def broken(:\n", encoding="utf-8")
+        assert lint_path(target, set(ALL_RULE_IDS)) == []
 
 
 class TestLoadConfig:

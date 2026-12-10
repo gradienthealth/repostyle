@@ -173,6 +173,35 @@ class TestCheckModuleElementOrder:
         target = _target(tmp_path, source)
         assert list(check_module_element_order(target, source)) == []
 
+    def test_AnnotatedLocalReadsHelperAbove_FlagsViolationOnEveryVersion(
+        self, tmp_path: Path
+    ) -> None:
+        source = (
+            "class _Marker: ...\n"
+            + "def build() -> int:\n"
+            + "    value: _Marker | None = None\n"
+            + "    return 0 if value is None else 1\n"
+        )
+        target = _target(tmp_path, source)
+        messages = [v.message for v in check_module_element_order(target, source)]
+        assert messages == [
+            "'_Marker' is used by 'build' below it; order a caller above the "
+            + "definitions it uses"
+        ]
+
+    def test_AnnotatedLocalUnderFutureAnnotations_NoViolation(
+        self, tmp_path: Path
+    ) -> None:
+        source = (
+            "from __future__ import annotations\n"
+            + "class _Marker: ...\n"
+            + "def build() -> int:\n"
+            + "    value: _Marker | None = None\n"
+            + "    return 0 if value is None else 1\n"
+        )
+        target = _target(tmp_path, source)
+        assert list(check_module_element_order(target, source)) == []
+
     def test_SyntaxError_NoViolation(self, tmp_path: Path) -> None:
         source = "def broken(\n"
         target = _target(tmp_path, source)

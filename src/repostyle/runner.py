@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import ast
+import sys
 from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from pathlib import Path
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
 from repostyle._config_values import validate_rule_settings
 from repostyle._discovery import (
@@ -25,7 +27,7 @@ from repostyle._shared import (
     find_config_file as find_config_file,
 )
 from repostyle.baseline import DEFAULT_BASELINE_NAME
-from repostyle.languages import LANGUAGES
+from repostyle.languages import LANGUAGES, parse_python
 from repostyle.rules import (
     ALL_RULE_IDS,
     ASSERTION_LIBRARIES,
@@ -37,6 +39,12 @@ from repostyle.rules import (
     run_rule,
 )
 from repostyle.suppressions import filter_suppressed, suppressed_lines
+
+PARSE_FAILURE: Final = "parse-error"
+"""Labels the finding for a Python file the interpreter cannot parse.
+
+It names no rule, so no config, suppression, or baseline can silence it.
+"""
 
 
 class _ResolvedRules(NamedTuple):
@@ -278,6 +286,15 @@ def _rule_id_set(config: Mapping[str, object], key: str) -> frozenset[str]:
 
 
 def lint_path(path: Path, enabled: AbstractSet[str]) -> Sequence[Violation]:
+    """Lints one file with the enabled rules.
+
+    Every syntax-tree rule skips a Python file that does not parse, so the file
+    also gets one `PARSE_FAILURE` error.
+
+    Returns:
+        The findings no suppression drops, sorted, or none for a file that
+        cannot be read as UTF-8.
+    """
     try:
         source = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
@@ -286,7 +303,28 @@ def lint_path(path: Path, enabled: AbstractSet[str]) -> Sequence[Violation]:
     for rule_id in enabled:
         violations.extend(run_rule(rule_id, path, source))
     filtered = filter_suppressed(path, violations, source)
+    if path.suffix == ".py" and (failure := _parse_failure(source)) is not None:
+        filtered = [*filtered, failure]
     return sorted(set(filtered))
+
+
+def _parse_failure(source: str) -> Violation | None:
+    """Returns the finding at the point where `source` stops parsing, if any.
+
+    The message leaves out the parser's own text, which can quote the source.
+    """
+    if parse_python(source) is not None:
+        return None
+    try:
+        _ = ast.parse(source)
+    except SyntaxError as exc:
+        version = f"{sys.version_info.major}.{sys.version_info.minor}"
+        message = (
+            f"file does not parse under Python {version}, so syntax-tree "
+            + "rules skipped it"
+        )
+        return Violation(exc.lineno or 1, exc.offset or 1, PARSE_FAILURE, message)
+    return None
 
 
 def lint_package(

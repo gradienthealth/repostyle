@@ -11,9 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # 3.11 is the floor `requires-python` allows; 3.13 is the ceiling a
-        # consuming repo runs.
-        python-version: ["3.11", "3.13"]
+        # 3.11 is the floor `requires-python` allows; consuming repos run 3.13
+        # and 3.14, whose parsers and `symtable` differ.
+        python-version: ["3.11", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v4
         with:

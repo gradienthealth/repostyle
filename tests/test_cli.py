@@ -400,6 +400,18 @@ class TestBaseline:
         assert "unreadable baseline" in captured.err
         assert captured.out.count("RS001") == 2
 
+    def test_WrittenBaseline_LeavesAParseFailureReported(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        target = _write_project(tmp_path, "def broken(:\n", '["RS001"]')
+        assert main(["--write-baseline", str(tmp_path)]) == 0
+        _ = capsys.readouterr()
+        exit_code = main([str(target)])
+        out = capsys.readouterr().out
+        assert exit_code == 1
+        assert f"{target}:1:" in out
+        assert "error: parse-error file does not parse" in out
+
 
 class TestBaselineOptOut:
     def test_WriteBaseline_RefusesAndWritesNothing(

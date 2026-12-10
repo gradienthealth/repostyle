@@ -22,6 +22,7 @@ from repostyle.rules import (
     severity_of,
 )
 from repostyle.runner import (
+    PARSE_FAILURE,
     baseline_opted_out,
     expand_paths,
     fix_path,
@@ -297,6 +298,8 @@ def _write_baseline(
 ) -> int:
     """Records the scanned tree's findings as grandfathered and reports where.
 
+    A file that does not parse is left out, so a later run still reports it.
+
     Returns 2 when no `repostyle.toml` or `pyproject.toml` marks the repo root,
     since a baseline whose keys are relative to a guessed root would not match
     the keys a later run computes.
@@ -312,7 +315,7 @@ def _write_baseline(
     root = repo_root(scope.roots)
     findings = {
         scanned: sorted(
-            set(lint_path(scanned, scope.enabled))
+            {v for v in lint_path(scanned, scope.enabled) if v.rule != PARSE_FAILURE}
             | set(package.get(scanned.resolve(), []))
         )
         for scanned in scope.paths
