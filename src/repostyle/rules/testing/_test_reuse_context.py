@@ -70,15 +70,16 @@ class ReuseFunction:
 def import_context(tree: ast.Module, path: Path) -> ImportContext:
     """Returns the conservative module identities visible from `path`."""
     imports = _direct_imports(tree, path)
-    rebound_names = _rebound_module_names(tree)
+    collector = _module_binding_collector(tree)
+    rebound_names = _rebound_module_names(tree, collector)
     for name in rebound_names:
         _ = imports.pop(name, None)
     return ImportContext(
         imports,
-        frozenset(_module_bindings(tree)),
+        frozenset(_raw_imports(tree) | collector.names),
         frozenset(rebound_names),
         path,
-        _has_wildcard_import(tree),
+        _has_wildcard_import(tree, collector),
     )
 
 
@@ -174,19 +175,23 @@ class _ModuleBindingCollector:
             self._record(node.rest)
 
 
-def _has_wildcard_import(tree: ast.Module) -> bool:
+def _has_wildcard_import(tree: ast.Module, collector: _ModuleBindingCollector) -> bool:
     """Reports whether module execution can bind names through `import *`."""
     direct = any(
         isinstance(statement, ast.ImportFrom)
         and any(alias.name == "*" for alias in statement.names)
         for statement in tree.body
     )
-    return direct or _module_binding_collector(tree).has_wildcard_import
+    return direct or collector.has_wildcard_import
 
 
-def _module_bindings(tree: ast.Module) -> set[str]:
-    """Returns every name bound directly in a module."""
-    return _raw_imports(tree) | _module_binding_collector(tree).names
+def _module_binding_collector(tree: ast.Module) -> _ModuleBindingCollector:
+    """Returns bindings introduced outside direct module imports."""
+    collector = _ModuleBindingCollector()
+    for statement in tree.body:
+        if not isinstance(statement, ast.Import | ast.ImportFrom):
+            collector.visit(statement)
+    return collector
 
 
 def _raw_imports(tree: ast.Module) -> set[str]:
@@ -200,7 +205,9 @@ def _raw_imports(tree: ast.Module) -> set[str]:
     }
 
 
-def _rebound_module_names(tree: ast.Module) -> set[str]:
+def _rebound_module_names(
+    tree: ast.Module, collector: _ModuleBindingCollector
+) -> set[str]:
     """Returns names whose module identity can change during definition."""
     direct_imports = Counter(
         alias.asname or alias.name.split(".", 1)[0]
@@ -209,18 +216,8 @@ def _rebound_module_names(tree: ast.Module) -> set[str]:
         for alias in statement.names
         if alias.name != "*"
     )
-    collector = _module_binding_collector(tree)
     counts = direct_imports + collector.counts
     return {name for name, count in counts.items() if count > 1}
-
-
-def _module_binding_collector(tree: ast.Module) -> _ModuleBindingCollector:
-    """Returns bindings introduced outside direct module imports."""
-    collector = _ModuleBindingCollector()
-    for statement in tree.body:
-        if not isinstance(statement, ast.Import | ast.ImportFrom):
-            collector.visit(statement)
-    return collector
 
 
 def unsupported_reuse(function: ReuseFunction) -> bool:
