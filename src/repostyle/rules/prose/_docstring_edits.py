@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Final
 
 from repostyle._shared import (
+    BACKTICK_SPAN_PATTERN,
     EMPTY_LINES,
     LIST_ITEM_PATTERN,
     join_source_lines,
@@ -21,7 +22,6 @@ from repostyle.rules._violation import (
     Violation,
 )
 from repostyle.rules.prose._docstring_source import (
-    InternalBACKTICK_SPAN_PATTERN,
     InternalBulletItem,
     internal_doc_lines,
     internal_docstring_constant,
@@ -139,7 +139,7 @@ def internal_backticks_a_code_symbol(units: Sequence[InternalProseUnit]) -> bool
     return any(
         internal_is_distinctive_code_token(match.group())
         for unit in units
-        for span in InternalBACKTICK_SPAN_PATTERN.finditer(unit.text)
+        for span in BACKTICK_SPAN_PATTERN.finditer(unit.text)
         for match in InternalIDENTIFIER_PATTERN.finditer(span.group().strip("`"))
     )
 

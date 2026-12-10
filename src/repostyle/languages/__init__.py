@@ -6,7 +6,13 @@ a block directive covers, where its tests live -- sits in this package behind a
 record rather than as edits across the rules.
 """
 
-from repostyle.languages._java import JavaImport, JavaToken, java_imports, lex_java
+from repostyle.languages._java import (
+    JAVA_COMMENT_KINDS,
+    JavaImport,
+    JavaToken,
+    java_imports,
+    lex_java,
+)
 from repostyle.languages._java_declarations import (
     JavaDeclaration,
     JavaParameter,
@@ -47,6 +53,7 @@ __all__ = [
     "COMMENT_SUFFIXES",
     "DEFAULT_LANGUAGES",
     "JAVA",
+    "JAVA_COMMENT_KINDS",
     "LANGUAGES",
     "LINTABLE_SUFFIXES",
     "MARKDOWN",

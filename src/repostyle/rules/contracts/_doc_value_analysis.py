@@ -7,6 +7,7 @@ import re
 from collections.abc import Callable, Iterator
 from typing import Final
 
+from repostyle._shared import BACKTICK_SPAN_PATTERN
 from repostyle.rules._violation import (
     RS_DOC_VALUE_SIGNAL,
     Violation,
@@ -234,7 +235,4 @@ _EXCEPTION_REFERENCE_PATTERN = re.compile("`([A-Za-z_][\\w.]*(?:Error|Exception)
 
 def _mask_code_spans(clause: str) -> str:
     """Replaces each backticked span in the clause with one placeholder."""
-    return _CODE_SPAN_PATTERN.sub(_CODE_SPAN_MASK, clause)
-
-
-_CODE_SPAN_PATTERN = re.compile("`[^`]*`")
+    return BACKTICK_SPAN_PATTERN.sub(_CODE_SPAN_MASK, clause)

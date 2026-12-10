@@ -14,8 +14,9 @@ import re
 from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
+from repostyle._paths import posix
 from repostyle.languages._model import CommentToken
 
 
@@ -101,8 +102,8 @@ def is_java_test_file(path: Path) -> bool:
     A file under a Maven or Gradle `src/test/` tree is a test source, as is a
     class named for the `Test`, `Tests`, or `IT` suffix convention outside it.
     """
-    posix = str(path).replace("\\", "/")
-    return "src/test/" in posix or _TEST_NAME_PATTERN.search(posix) is not None
+    text = posix(path)
+    return "src/test/" in text or _TEST_NAME_PATTERN.search(text) is not None
 
 
 _TEST_NAME_PATTERN = re.compile(r"(Test|Tests|IT)\.java$")
@@ -129,7 +130,7 @@ def java_imports(source: str) -> Iterator[JavaImport]:
     opened, so an identifier named `import` cannot occur and a type body is
     never read.
     """
-    tokens = [t for t in lex_java(source) if t.kind not in _COMMENT_KINDS]
+    tokens = [t for t in lex_java(source) if t.kind not in JAVA_COMMENT_KINDS]
     index = 0
     while index < len(tokens) and tokens[index].text != "{":
         token = tokens[index]
@@ -146,7 +147,7 @@ def java_imports(source: str) -> Iterator[JavaImport]:
         yield JavaImport(name, token.line, token.column, is_static)
 
 
-_COMMENT_KINDS = frozenset({"line_comment", "block_comment", "doc_comment"})
+JAVA_COMMENT_KINDS: Final = frozenset({"line_comment", "block_comment", "doc_comment"})
 
 
 @lru_cache(maxsize=128)

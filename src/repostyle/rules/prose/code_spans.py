@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._shared import (
+    BACKTICK_SPAN_PATTERN,
     EMPTY_LINES,
     join_source_lines,
     parse_python,
@@ -22,7 +23,6 @@ from repostyle.rules.prose._docstring_edits import (
     internal_check_double_backticks_in_lines,
 )
 from repostyle.rules.prose._docstring_source import (
-    InternalBACKTICK_SPAN_PATTERN,
     internal_docstring_constant,
     internal_docstring_prose_units,
 )
@@ -208,7 +208,7 @@ def _glued_code_span_columns(text: str) -> Iterator[int]:
     a span's closing backtick is the glued suffix; a hyphen (a compound like
     `-typed`) and any other character are left alone.
     """
-    for match in InternalBACKTICK_SPAN_PATTERN.finditer(text):
+    for match in BACKTICK_SPAN_PATTERN.finditer(text):
         end = match.end()
         if end - match.start() <= 2 or end >= len(text):
             continue

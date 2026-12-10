@@ -51,6 +51,7 @@ from repostyle._config_values import (
 from repostyle._config_values import (
     string_list as string_list,
 )
+from repostyle._paths import posix as posix
 from repostyle._punctuation import (
     strip_trailing_closers as strip_trailing_closers,
 )
@@ -92,6 +93,8 @@ _SENTENCE_ABBREVIATIONS = frozenset(
 LIST_ITEM_PATTERN: Final = re.compile(r"^(?:[-*+]|\d+[.)]) ")
 
 VERBATIM_LINE_PATTERN: Final = re.compile(r"^\||^[-+=][-+=|\s]*$")
+
+SECTION_ENTRY_PATTERN: Final = re.compile(r"^\S+:(\s|$)")
 
 
 def bool_config(table: Mapping[str, object], key: str) -> bool:
@@ -233,6 +236,17 @@ def join_source_lines(source: str, lines: Sequence[str]) -> str:
     return rejoined + newline if source.endswith("\n") else rejoined
 
 
+def is_excluded(path: Path) -> bool:
+    """Reports whether `path` is excluded from scanning by its config table.
+
+    Matches `path` against the `[tool.repostyle] exclude` globs of its nearest
+    `pyproject.toml`. An `exclude` match drops the file from every rule, not
+    just the RS033 filename rule that `filename-ignore` governs.
+    """
+    pyproject = find_config_file(path)
+    return matches_config_glob(path, pyproject, repostyle_table(pyproject), "exclude")
+
+
 def matches_config_glob(
     path: Path, pyproject: Path | None, table: Mapping[str, object], key: str
 ) -> bool:
@@ -273,19 +287,15 @@ def relative_to_pyproject(path: Path, pyproject: Path | None) -> str:
         return posix(path)
 
 
-def posix(path: Path) -> str:
-    return str(path).replace("\\", "/")
-
-
 _TEMPORAL_MARKER_PATTERN = re.compile(
     r"\b(previously|used to|formerly|originally|as discussed|we decided"
     + r"|for now|changed to|switched to)\b",
     re.IGNORECASE,
 )
 
-_BACKTICK_SPAN_PATTERN = re.compile(r"`[^`]*`")
+BACKTICK_SPAN_PATTERN: Final = re.compile(r"`[^`]*`")
 
-_PROSE_URI = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*://\S+")
+URI_PATTERN: Final = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*://\S+")
 
 STANDARD_SENTENCE_DASH: Final = " -- "
 
@@ -339,10 +349,10 @@ def blank_prose_spans(text: str) -> str:
     Keeping the run's length preserves every other character's offset, so a
     token position found in the blanked text indexes the original `text`.
     """
-    without_spans = _BACKTICK_SPAN_PATTERN.sub(
+    without_spans = BACKTICK_SPAN_PATTERN.sub(
         lambda match: " " * len(match.group()), text
     )
-    return _PROSE_URI.sub(lambda match: " " * len(match.group()), without_spans)
+    return URI_PATTERN.sub(lambda match: " " * len(match.group()), without_spans)
 
 
 def temporal_markers(text: str) -> tuple[str, ...]:
@@ -353,7 +363,7 @@ def temporal_markers(text: str) -> tuple[str, ...]:
     lowercased and listed once, in first-mention order, so one prose unit
     yields at most one finding per distinct marker.
     """
-    bare = _BACKTICK_SPAN_PATTERN.sub(" ", text)
+    bare = BACKTICK_SPAN_PATTERN.sub(" ", text)
     seen: list[str] = []
     for match in _TEMPORAL_MARKER_PATTERN.finditer(bare):
         marker = match.group(1).lower()

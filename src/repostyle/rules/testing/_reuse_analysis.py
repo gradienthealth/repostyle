@@ -10,11 +10,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from repostyle._shared import (
-    find_config_file,
+    is_excluded,
     is_test_file,
-    matches_config_glob,
     parse_python,
-    repostyle_table,
 )
 from repostyle.rules.testing._test_reuse_context import (
     ReuseFunction,
@@ -99,18 +97,12 @@ def internal_shared_helper_candidates(
 ) -> Iterator[_SharedHelperCandidate]:
     """Yields each eligible helper beside its category and syntax key."""
     for path, source in files:
-        if not internal_is_reuse_test_file(path) or _is_excluded_reuse_file(path):
+        if not internal_is_reuse_test_file(path) or is_excluded(path):
             continue
         for function in internal_reuse_functions(path, source):
             candidate = _shared_helper_candidate(function)
             if candidate is not None:
                 yield candidate
-
-
-def _is_excluded_reuse_file(path: Path) -> bool:
-    """Reports whether config excludes `path` from findings."""
-    pyproject = find_config_file(path)
-    return matches_config_glob(path, pyproject, repostyle_table(pyproject), "exclude")
 
 
 def internal_is_reuse_test_file(path: Path) -> bool:

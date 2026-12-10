@@ -7,6 +7,7 @@ from typing import NamedTuple
 
 from repostyle._shared import (
     LIST_ITEM_PATTERN,
+    SECTION_ENTRY_PATTERN,
 )
 
 
@@ -74,16 +75,12 @@ def internal_hanging_indent(unit: list[InternalFillLine]) -> int:
     text = unit[0].text
     if match := LIST_ITEM_PATTERN.match(text):
         return first_indent + match.end()
-    if InternalSECTION_ENTRY_PATTERN.match(text) or InternalLABEL_LINE_PATTERN.match(
-        text
-    ):
+    if SECTION_ENTRY_PATTERN.match(text) or InternalLABEL_LINE_PATTERN.match(text):
         return first_indent + 4
     return first_indent
 
 
 InternalLABEL_LINE_PATTERN = re.compile("^[A-Z][A-Za-z]*([ -][A-Z][A-Za-z]*)*:(\\s|$)")
-
-InternalSECTION_ENTRY_PATTERN = re.compile("^\\S+:(\\s|$)")
 
 
 def internal_holds_triple_quote(unit: list[InternalFillLine]) -> bool:

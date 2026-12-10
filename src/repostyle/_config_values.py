@@ -6,6 +6,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Final, TypeGuard
 
+# A banned-import rule: a path `glob` and the module sources it forbids
 BannedImportRule = tuple[str, frozenset[str]]
 
 _POSITIVE_INT_SETTINGS: Final[Mapping[str, int]] = {

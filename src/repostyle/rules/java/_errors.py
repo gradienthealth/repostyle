@@ -6,7 +6,13 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle.languages import JAVA, JavaToken, comment_text, lex_java
+from repostyle.languages import (
+    JAVA,
+    JAVA_COMMENT_KINDS,
+    JavaToken,
+    comment_text,
+    lex_java,
+)
 from repostyle.rules._violation import RS_EMPTY_CATCH_REASON, Violation
 
 
@@ -59,7 +65,7 @@ def _empty_block_after(
     for token in tokens[index + 1 :]:
         if token.text == "}":
             return variable, comments
-        if token.kind not in _COMMENT_KINDS:
+        if token.kind not in JAVA_COMMENT_KINDS:
             return None
         comments.append(token)
     return None
@@ -83,9 +89,6 @@ def _catch_parameter(tokens: tuple[JavaToken, ...], index: int) -> tuple[str, in
         if depth == 0 and token.text == ")":
             break
     return variable, index
-
-
-_COMMENT_KINDS = frozenset({"line_comment", "block_comment", "doc_comment"})
 
 
 def _comment_prose(comment: JavaToken) -> str:

@@ -17,9 +17,9 @@ from repostyle._shared import (
     dir_matches_config_glob,
     find_config_file,
     find_project_config,
+    is_excluded,
     is_object_list,
     is_project_root,
-    matches_config_glob,
     repostyle_table,
 )
 from repostyle.languages import DEFAULT_LANGUAGES, language_for
@@ -108,19 +108,8 @@ def _kept_candidates(paths: Iterable[Path]) -> Iterator[Path]:
     for path in paths:
         candidates = sorted(_lintable_files(path)) if path.is_dir() else [path]
         for candidate in candidates:
-            if not _is_excluded(candidate) and not _is_unenabled(candidate):
+            if not is_excluded(candidate) and not _is_unenabled(candidate):
                 yield candidate
-
-
-def _is_excluded(path: Path) -> bool:
-    """Reports whether `path` is excluded from scanning by its config table.
-
-    Matches `path` against the `[tool.repostyle] exclude` globs of its nearest
-    `pyproject.toml`. An `exclude` match drops the file from every rule, not
-    just the RS033 filename rule that `filename-ignore` governs.
-    """
-    pyproject = find_config_file(path)
-    return matches_config_glob(path, pyproject, repostyle_table(pyproject), "exclude")
 
 
 def _is_unenabled(path: Path) -> bool:

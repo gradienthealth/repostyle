@@ -12,7 +12,7 @@ from collections.abc import Iterator, Set
 from fnmatch import fnmatch
 from pathlib import Path
 
-from repostyle._config_values import banned_imports
+from repostyle._config_values import BannedImportRule, banned_imports
 from repostyle._shared import (
     cache_by_file,
     find_config_file,
@@ -60,12 +60,8 @@ def check_banned_import_by_path(path: Path, source: str) -> Iterator[Violation]:
                 )
 
 
-# A banned-import rule: a path `glob` and the module sources it forbids
-_BannedImportRule = tuple[str, frozenset[str]]
-
-
 @cache_by_file
-def _banned_imports(pyproject: Path) -> tuple[_BannedImportRule, ...]:
+def _banned_imports(pyproject: Path) -> tuple[BannedImportRule, ...]:
     """Reads the `banned-imports` glob-to-sources table from `pyproject`."""
     return banned_imports(repostyle_table(pyproject))
 

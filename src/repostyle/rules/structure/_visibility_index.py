@@ -20,7 +20,7 @@ from repostyle._scan import scan_cached
 from repostyle._shared import (
     find_config_file,
     parse_python,
-    posix,
+    relative_to_pyproject,
     walk_tree,
 )
 from repostyle.rules.structure._signature_facts import SignatureFacts, signature_facts
@@ -264,10 +264,7 @@ def _is_public_module(path: Path) -> bool:
     pyproject = find_config_file(path)
     if pyproject is None:
         return False
-    try:
-        relative = posix(path.resolve().relative_to(pyproject.parent))
-    except ValueError:
-        relative = posix(path)
+    relative = relative_to_pyproject(path, pyproject)
     return any(fnmatch(relative, glob) for glob in public_modules(pyproject))
 
 

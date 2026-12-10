@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
+from repostyle._paths import posix
 from repostyle._scan import scan_cached
 from repostyle.languages._model import CommentToken
 
@@ -101,8 +102,8 @@ def _parse_outcome(source: str) -> ast.Module | ParseFailure:
 
 def is_python_test_file(path: Path) -> bool:
     """Reports whether a path is a Python test module by location or name."""
-    posix = str(path).replace("\\", "/")
-    return "tests/" in posix or _TEST_FILE_PATTERN.search(posix) is not None
+    text = posix(path)
+    return "tests/" in text or _TEST_FILE_PATTERN.search(text) is not None
 
 
 _TEST_FILE_PATTERN = re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$")
