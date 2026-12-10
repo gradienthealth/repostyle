@@ -103,8 +103,9 @@ class TestCheckStdlibTypeCheckingImport:
             '[project]\nname = "pkg"\nrequires-python = ">=3.13"\n',
             '[project]\nname = "pkg"\n',
             '[project]\nrequires-python = ">=3.14"\n[tool.ruff]\ntarget-version = "py312"\n',
+            '[project\nrequires-python = ">=3.14"\n',
         ],
-        ids=["requires_313", "no_target", "ruff_target_wins"],
+        ids=["requires_313", "no_target", "ruff_target_wins", "malformed_toml"],
     )
     def test_TargetBelow314_NoViolation(self, tmp_path: Path, pyproject: str) -> None:
         target = _module(tmp_path, _STDLIB_BLOCK, pyproject)
@@ -123,6 +124,21 @@ class TestCheckStdlibTypeCheckingImport:
         target = _module(tmp_path, _STDLIB_BLOCK, pyproject)
         violations = list(check_stdlib_type_checking_import(target, _STDLIB_BLOCK))
         assert [v.line for v in violations] == [3]
+
+    def test_LoneCarriageReturnPyproject_ReadsItsTarget(self, tmp_path: Path) -> None:
+        target = _module(tmp_path, _STDLIB_BLOCK)
+        _ = (tmp_path / "pyproject.toml").write_bytes(
+            b'[project]\rname = "pkg"\rrequires-python = ">=3.14"\r'
+        )
+        violations = list(check_stdlib_type_checking_import(target, _STDLIB_BLOCK))
+        assert [v.line for v in violations] == [3]
+
+    def test_NonUtf8Pyproject_ReadsAsNoTarget(self, tmp_path: Path) -> None:
+        target = _module(tmp_path, _STDLIB_BLOCK)
+        _ = (tmp_path / "pyproject.toml").write_bytes(
+            b'[project]\nrequires-python = ">=3.14"\n# \xff\n'
+        )
+        assert list(check_stdlib_type_checking_import(target, _STDLIB_BLOCK)) == []
 
 
 def _module(tmp_path: Path, source: str, pyproject: str = _PY314) -> Path:

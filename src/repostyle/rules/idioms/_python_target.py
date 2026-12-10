@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Final
 
 from repostyle._config_values import is_str_mapping
-from repostyle._shared import cache_by_file
+from repostyle._shared import cache_by_file, read_toml_text
 
 _RUFF_TARGET: Final = re.compile(r"py3(\d+)")
 _LOWER_BOUND: Final = re.compile(r"(?:>=|~=|==|>)\s*3\.(\d+)")
@@ -36,10 +36,15 @@ def _target_minor_from(directory: Path) -> int | None:
 
 @cache_by_file
 def _read_target_minor(pyproject: Path) -> int | None:
-    """Returns the target minor version one `pyproject.toml` declares."""
+    """Returns the target minor version one `pyproject.toml` declares.
+
+    A file that cannot be read, decoded, or parsed declares none.
+    """
     try:
-        data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError):
+        data = read_toml_text(pyproject)
+    except OSError:
+        return None
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
         return None
     tool = data.get("tool")
     ruff = tool.get("ruff") if is_str_mapping(tool) else None

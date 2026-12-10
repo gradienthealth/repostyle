@@ -31,6 +31,9 @@ from repostyle._config_files import (
     is_project_root as is_project_root,
 )
 from repostyle._config_files import (
+    read_toml_text as read_toml_text,
+)
+from repostyle._config_files import (
     repostyle_table as repostyle_table,
 )
 from repostyle._config_values import (

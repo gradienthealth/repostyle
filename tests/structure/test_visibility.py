@@ -1,4 +1,6 @@
+import tomllib
 from pathlib import Path
+from typing import Any, BinaryIO
 
 import pytest
 
@@ -130,6 +132,45 @@ class TestCheckShouldBePrivate:
             pyproject='[project.scripts]\nmytool = "pkg.cli:main"\n',
         )
         assert list(check_should_be_private(files)) == []
+
+    def test_NonUtf8PyprojectBesideRepostyleToml_ReadsAsNoEntryPoints(
+        self, tmp_path: Path
+    ) -> None:
+        files = _pkg(tmp_path, {"mod.py": _LEAKED})
+        _ = (tmp_path / "repostyle.toml").write_text("", encoding="utf-8")
+        _ = (tmp_path / "pyproject.toml").write_bytes(
+            b'[project.scripts]\nmytool = "pkg.mod:helper"\n# \xff\n'
+        )
+        violations = list(check_should_be_private(files))
+        assert [v.rule for _, v in violations] == [RS_SHOULD_BE_PRIVATE]
+
+    def test_LoneCarriageReturnPyproject_IsParsedOncePerVersion(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        files = _pkg(tmp_path, {"mod.py": _LEAKED})
+        _ = (tmp_path / "repostyle.toml").write_text("", encoding="utf-8")
+        pyproject = tmp_path / "pyproject.toml"
+        _ = pyproject.write_bytes(b'[project.scripts]\rmytool = "pkg.mod:helper"\r')
+        parses: list[str] = []
+        load, loads = tomllib.load, tomllib.loads
+
+        def counting_load(file: BinaryIO) -> dict[str, Any]:
+            if file.name == str(pyproject):
+                parses.append("strict")
+            return load(file)
+
+        def counting_loads(text: str) -> dict[str, Any]:
+            parses.append("text")
+            return loads(text)
+
+        monkeypatch.setattr(tomllib, "load", counting_load)
+        monkeypatch.setattr(tomllib, "loads", counting_loads)
+        repeated = [list(check_should_be_private(files)) for _ in range(10)]
+        _ = pyproject.write_bytes(b'[project.scripts]\rmytool = "pkg.mod:run"\r')
+        rewritten = list(check_should_be_private(files))
+        assert repeated == [[]] * 10
+        assert [v.rule for _, v in rewritten] == [RS_SHOULD_BE_PRIVATE]
+        assert parses == ["strict", "text", "strict", "text"]
 
     def test_NameInPublicNamesAllowlist_NoViolation(self, tmp_path: Path) -> None:
         files = _pkg(

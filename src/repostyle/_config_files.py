@@ -190,7 +190,6 @@ def _directories_up(start: Path) -> Iterator[Path]:
     yield from directory.parents
 
 
-@cache_by_file
 def _read_table(config: Path) -> Mapping[str, object] | None:
     """Reads the repostyle settings from `config`.
 
@@ -202,8 +201,7 @@ def _read_table(config: Path) -> Mapping[str, object] | None:
             rules.
     """
     try:
-        with config.open("rb") as file:
-            data = tomllib.load(file)
+        data = _read_toml(config)
     except FileNotFoundError:
         return None
     except UnicodeDecodeError:
@@ -222,3 +220,39 @@ def _read_table(config: Path) -> Mapping[str, object] | None:
         return None
     table = tool.get("repostyle")
     return table if is_str_mapping(table) else None
+
+
+def read_toml_text(path: Path) -> Mapping[str, object]:
+    """Parses the TOML file at `path` as text read with universal newlines.
+
+    A bare carriage return reads as a line break. A file the strict parse of
+    the settings accepts reads the same here, so this shares that cached
+    document and reads the file again only when the strict parse rejects it.
+    That second read is not cached, so a caller reading a file more than once
+    caches its own outcome.
+
+    Raises:
+        OSError: When the file is missing or cannot be read.
+        UnicodeDecodeError: When the file is not UTF-8.
+        tomllib.TOMLDecodeError: When the text is not valid TOML.
+    """
+    try:
+        return _read_toml(path)
+    except tomllib.TOMLDecodeError:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+@cache_by_file
+def _read_toml(path: Path) -> Mapping[str, object]:
+    """Parses the TOML file at `path`, cached until the file changes.
+
+    The bytes are parsed as they are, so a bare carriage return line break is
+    malformed. Every caller shares the parsed document, so none may change it.
+
+    Raises:
+        OSError: When the file is missing or cannot be read.
+        UnicodeDecodeError: When the file is not UTF-8.
+        tomllib.TOMLDecodeError: When the file is not valid TOML.
+    """
+    with path.open("rb") as file:
+        return tomllib.load(file)
