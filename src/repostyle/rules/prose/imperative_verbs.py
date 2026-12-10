@@ -1,33 +1,49 @@
 """RS034's imperative-verb vocabulary and conjugation.
 
-Kept separate from the docstring-form checks in `docstrings.py`: this data
-(which bare-infinitive verbs to recognize, and how each conjugates) is a
-distinct "vocabulary" concern from the AST-walking check that consumes it, and
-this module's own top-level `IMPERATIVE_VERB_CONJUGATIONS` needs `conjugate`
-defined above it, a constraint the `_effective_conjugations` in `docstrings.py`
-(which also calls `conjugate`) cannot satisfy from within the same file without
-an ordering conflict.
+The vocabulary loads from the bundled `imperative-verbs.toml` at import time.
 """
 
 from __future__ import annotations
 
 import re
+import tomllib
+from collections.abc import Mapping
+from importlib.resources import files
 from typing import Final
 
-from repostyle.rules.prose._imperative_data import (
-    ES_CONJUGATION_SUFFIXES,
-    IRREGULAR_CONJUGATIONS,
-)
-from repostyle.rules.prose._imperative_data import (
-    IMPERATIVE_VERBS as IMPERATIVE_VERBS,
-)
+from repostyle._config_values import is_object_list
+
+
+def _load_verbs() -> tuple[str, ...]:
+    """Loads the bundled imperative-verb vocabulary."""
+    resource = files("repostyle.rules.prose").joinpath("imperative-verbs.toml")
+    with resource.open("rb") as vocabulary_file:
+        value = tomllib.load(vocabulary_file).get("verbs")
+    if not is_object_list(value):
+        message = "imperative verb vocabulary must contain a string array"
+        raise TypeError(message)
+    verbs: list[str] = []
+    for verb in value:
+        if not isinstance(verb, str):
+            message = "imperative verb vocabulary must contain a string array"
+            raise TypeError(message)
+        verbs.append(verb)
+    if len(verbs) != len(set(verbs)):
+        message = "imperative verb vocabulary contains duplicates"
+        raise ValueError(message)
+    return tuple(verbs)
+
+
+IMPERATIVE_VERBS: Final = _load_verbs()
+_IRREGULAR_CONJUGATIONS: Final[Mapping[str, str]] = {"Have": "Has"}
+_ES_CONJUGATION_SUFFIXES: Final = ("s", "x", "z", "ch", "sh", "o")
 
 
 def conjugate(verb: str) -> str:
     """Conjugates a bare-infinitive `verb` to third-person singular."""
-    if verb in IRREGULAR_CONJUGATIONS:
-        return IRREGULAR_CONJUGATIONS[verb]
-    if verb.endswith(ES_CONJUGATION_SUFFIXES):
+    if verb in _IRREGULAR_CONJUGATIONS:
+        return _IRREGULAR_CONJUGATIONS[verb]
+    if verb.endswith(_ES_CONJUGATION_SUFFIXES):
         return f"{verb}es"
     if len(verb) > 1 and verb.endswith("y") and verb[-2].lower() not in "aeiou":
         return f"{verb[:-1]}ies"
