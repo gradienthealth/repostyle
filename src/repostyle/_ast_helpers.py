@@ -24,6 +24,7 @@ class TypeAliasNode(Protocol):
     """PEP 695 `type X = ...` AST node added in Python 3.12."""
 
     name: ast.Name
+    type_params: list[ast.AST]
     value: ast.expr
     lineno: int
     col_offset: int

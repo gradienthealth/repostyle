@@ -41,6 +41,11 @@ class TestCheckDuplicateTypeDefinition:
                 "from typing import TypeAlias\n\n_Row: TypeAlias = Mapping[str, Any]\n",
                 marks=_REQUIRES_PEP695,
             ),
+            pytest.param(
+                'type _Row = "Mapping[str, Any]"\n',
+                "from typing import TypeAlias\n\n_Row: TypeAlias = 'Mapping[str, Any]'\n",
+                marks=_REQUIRES_PEP695,
+            ),
             (
                 "class Keep(enum.StrEnum):\n    KEEP = 'keep'\n    OTHER = 'other'\n",
                 "class _Choice(StrEnum):\n    OTHER = 'other'\n    KEEP = 'keep'\n",
@@ -56,6 +61,7 @@ class TestCheckDuplicateTypeDefinition:
             "alias-formatting",
             "type-alias-annotations",
             "type-statement-and-annotation",
+            "quoted-type-statement",
             "enums-in-any-order",
             "enum-with-method",
         ],
@@ -115,6 +121,10 @@ class TestCheckDuplicateTypeDefinition:
                 "pkg/b.py": "class Keep(enum.Enum):\n    KEEP = 1\n    OTHER = 2\n",
             },
             {
+                "pkg/a.py": "class Mode(enum.Flag):\n    READ = 1\n",
+                "pkg/b.py": "class Mode(enum.Enum):\n    READ = 1\n",
+            },
+            {
                 "pkg/a.py": "class Keep:\n    KEEP = 1\n",
                 "pkg/b.py": "class Hold:\n    KEEP = 1\n",
             },
@@ -147,6 +157,7 @@ class TestCheckDuplicateTypeDefinition:
         ids=[
             "different-values",
             "extra-member",
+            "different-enum-bases",
             "plain-classes",
             "memberless-enums",
             "single-name-aliases",
@@ -160,6 +171,18 @@ class TestCheckDuplicateTypeDefinition:
         self, write_tree: _TreeWriter, modules: dict[str, str]
     ) -> None:
         files = write_tree(modules)
+        assert list(check_duplicate_type_definition(files)) == []
+
+    @_REQUIRES_PEP695
+    def test_AliasesWithDifferentTypeParameterBounds_NoViolation(
+        self, write_tree: _TreeWriter
+    ) -> None:
+        files = write_tree(
+            {
+                "pkg/a.py": "type Items[T: int] = list[T]\n",
+                "pkg/b.py": "type Values[T: str] = list[T]\n",
+            }
+        )
         assert list(check_duplicate_type_definition(files)) == []
 
     def test_ConfiguredScopes_ComparedSeparately(self, write_tree: _TreeWriter) -> None:

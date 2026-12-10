@@ -34,21 +34,22 @@ def check_duplicate_type_definition(
 ) -> Iterator[tuple[Path, Violation]]:
     """Flags an enum or type alias whose body another definition repeats.
 
-    Two top-level enums match when they hold the same set of member names, each
-    bound to the same value expression; member order does not matter. Two
-    top-level type aliases, a `type` statement or a `TypeAlias` annotation,
-    match when their right-hand sides parse to the same expression, so spacing,
-    line breaks, and a quoted alias value do not matter. Names do not count,
-    and private names are included: copies of one definition drift apart as
-    each module edits its own, so keep one definition and import it. Each
-    definition in a matching group is reported. Two definitions that match but
-    mean different things, such as a clock and a jitter source that are both
-    `Callable[[], float]`, keep both with a suppression that says so. The scope
-    is the one RS075 uses: the top-level package, or a directory a
-    `type-name-scopes` glob matches. Test modules and modules outside any
-    package are skipped, as are an enum with no members and an alias that only
-    renames another single name, such as `type SiteCode = str`, since such an
-    alias exists to give one type a second meaning.
+    Two top-level enums match when they name the same base classes and hold the
+    same set of member names, each bound to the same value expression; member
+    order does not matter. Two top-level type aliases, a `type` statement or a
+    `TypeAlias` annotation, match when their type parameters and right-hand
+    sides parse to the same expressions, so spacing, line breaks, and a quoted
+    alias value do not matter. Names do not count, and private names are
+    included: copies of one definition drift apart as each module edits its
+    own, so keep one definition and import it. Each definition in a matching
+    group is reported. Two definitions that match but mean different things,
+    such as a clock and a jitter source that are both `Callable[[], float]`,
+    keep both with a suppression that says so. The scope is the one RS075 uses:
+    the top-level package, or a directory a `type-name-scopes` glob matches.
+    Test modules and modules outside any package are skipped, as are an enum
+    with no members and an alias that only renames another single name, such as
+    `type SiteCode = str`, since such an alias exists to give one type a second
+    meaning.
     """
     for definitions in _definitions_by_body(files).values():
         if len(definitions) < 2:
@@ -124,21 +125,24 @@ def _body_key(node: ast.stmt) -> tuple[str, str] | None:
         members = _enum_members(node)
         if not members:
             return None
-        return node.name, "enum:" + repr(sorted(members))
+        bases = sorted(str(_base_name(base)) for base in node.bases)
+        return node.name, f"enum:{bases}:{sorted(members)}"
     name = type_alias_name(node)
     value = _alias_value(node)
     if name is None or value is None or isinstance(value, ast.Name | ast.Attribute):
         return None
-    return name, "alias:" + ast.dump(value)
+    params = node.type_params if is_type_alias(node) else []
+    return name, "alias:" + "".join(map(ast.dump, [*params, value]))
 
 
 def _alias_value(node: ast.stmt) -> ast.expr | None:
     """Returns an alias statement's right-hand side, parsing a quoted one."""
-    if is_type_alias(node):
-        return node.value
-    if not isinstance(node, ast.AnnAssign) or node.value is None:
+    if is_type_alias(node) or (
+        isinstance(node, ast.AnnAssign) and node.value is not None
+    ):
+        value = node.value
+    else:
         return None
-    value = node.value
     if isinstance(value, ast.Constant) and isinstance(value.value, str):
         return parse_annotation_string(value.value)
     return value
