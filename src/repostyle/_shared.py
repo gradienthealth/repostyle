@@ -17,6 +17,9 @@ from typing import Final
 
 from repostyle._ast_helpers import has_decorator as has_decorator
 from repostyle._config_files import (
+    clear_project_cache as clear_project_cache,
+)
+from repostyle._config_files import (
     config_table as config_table,
 )
 from repostyle._config_files import (

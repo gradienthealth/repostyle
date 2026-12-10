@@ -1,9 +1,12 @@
 import json
+import tomllib
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from repostyle.cli import main
+from repostyle.projects import resolve_projects
 from repostyle.runner import find_config_file
 
 _HELPER_MODULE = (
@@ -214,6 +217,115 @@ class TestFixAndBaseline:
             (tmp_path / ".repostyle-baseline.json").read_text(encoding="utf-8")
         )
         assert written["rules"] == ["RS029"]
+
+
+class TestProjectBoundaries:
+    def test_OuterExclude_LeavesNestedProjectFilesLinted(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """An outer `exclude` glob does not reach into a nested project."""
+        outer = tmp_path / "outer"
+        inner = outer / "inner"
+        _write_config(outer, 'select = ["RS001"]\nexclude = ["inner/src/*"]\n')
+        _write_config(inner, 'select = ["RS001"]\n')
+        (inner / "src").mkdir()
+        _ = (inner / "src" / "x.py").write_text(_ACRONYM_SOURCE, encoding="utf-8")
+        exit_code, out = _lint(capsys, outer)
+        assert exit_code == 1
+        assert f"{inner / 'src' / 'x.py'}:4:5: error: RS001" in out
+
+    def test_SymlinkIntoSiblingProject_AddsNoReferences(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        _write_config(tmp_path / "alpha", 'select = ["RS029"]\nerror = ["RS029"]\n')
+        _write_config(tmp_path / "beta", 'select = ["RS029"]\n')
+        target = tmp_path / "alpha" / "app.py"
+        _ = target.write_text(_HELPER_MODULE, encoding="utf-8")
+        caller = tmp_path / "beta" / "caller.py"
+        _ = caller.write_text(_HELPER_CALLER, encoding="utf-8")
+        (tmp_path / "alpha" / "link.py").symlink_to(caller)
+        exit_code, out = _lint(capsys, target)
+        assert exit_code == 1
+        assert f"{target}:4:1: error: RS029" in out
+
+    def test_SymlinkToConfiglessFile_GetsTheSameRulesEitherWay(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """A link takes its target's rules, however the run names it."""
+        if find_config_file(tmp_path) is not None:
+            pytest.skip("temp tree has an ancestor config file")
+        project = tmp_path / "project"
+        _write_config(project, 'select = ["RS029"]\n')
+        (tmp_path / "loose").mkdir()
+        target = tmp_path / "loose" / "t.py"
+        _ = target.write_text(_ACRONYM_SOURCE, encoding="utf-8")
+        link = project / "link.py"
+        link.symlink_to(target)
+        _, directory_out = _lint(capsys, project)
+        _, file_out = _lint(capsys, link)
+        assert directory_out == file_out
+        assert f"{link}:4:5: error: RS001" in file_out
+
+    @pytest.mark.parametrize("first", ["file", "directory"])
+    def test_OverlappingConfiglessArguments_ScanTheWidestTree(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], first: str
+    ) -> None:
+        if find_config_file(tmp_path) is not None:
+            pytest.skip("temp tree has an ancestor config file")
+        (tmp_path / "sub").mkdir()
+        target = tmp_path / "sub" / "app.py"
+        _ = target.write_text(_HELPER_MODULE, encoding="utf-8")
+        _ = (tmp_path / "caller.py").write_text(_HELPER_CALLER, encoding="utf-8")
+        paths = (target, tmp_path) if first == "file" else (tmp_path, target)
+        _, out = _lint(capsys, *paths)
+        assert "RS029 'helper'" not in out
+
+    def test_BatchUnderOneConfig_ScansItsRootOnce(self, tmp_path: Path) -> None:
+        """Files in many directories under one config share one scan."""
+        _ = (tmp_path / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+        paths: list[Path] = []
+        for index in range(8):
+            directory = tmp_path / f"pkg{index}"
+            directory.mkdir()
+            path = directory / "mod.py"
+            _ = path.write_text("x = 1\n", encoding="utf-8")
+            paths.append(path)
+        projects = resolve_projects(paths, paths)
+        assert [project.root for project in projects] == [tmp_path.resolve()]
+
+    def test_ManyDirectories_ReadTheConfigOnce(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _write_config(tmp_path, 'select = ["RS029"]\n')
+        for index in range(200):
+            directory = tmp_path / f"pkg{index}"
+            directory.mkdir()
+            _ = (directory / "mod.py").write_text("x = 1\n", encoding="utf-8")
+        parses: list[str] = []
+        loads = tomllib.loads
+
+        def counting_loads(text: str) -> dict[str, Any]:
+            parses.append(text)
+            return loads(text)
+
+        monkeypatch.setattr(tomllib, "loads", counting_loads)
+        assert main([str(tmp_path)]) == 0
+        assert len(parses) < 10
+
+    def test_NonUtf8Config_FailsAtStartup(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        config = tmp_path / "pyproject.toml"
+        _ = config.write_bytes(b'[tool.repostyle]\nselect = ["RS001"]\n# \xff\n')
+        target = tmp_path / "x.py"
+        _ = target.write_text("x = 1\n", encoding="utf-8")
+        exit_code = main([str(target)])
+        captured = capsys.readouterr()
+        assert exit_code == 2
+        assert captured.err == (
+            f"repostyle: cannot read {config}: it is not valid UTF-8\n"
+        )
+        assert captured.out == ""
 
 
 def _lint(capsys: pytest.CaptureFixture[str], *paths: Path) -> tuple[int, str]:

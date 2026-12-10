@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import tomllib
 from collections.abc import Mapping
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 from repostyle._config_values import is_str_mapping
@@ -40,6 +40,12 @@ def find_project_config(start: Path) -> Path | None:
     return _find_project_config_from(start if start.is_dir() else start.parent)
 
 
+def clear_project_cache() -> None:
+    """Forgets the project boundaries found so far, so a run reads afresh."""
+    _find_project_config_from.cache_clear()
+    _project_config.cache_clear()
+
+
 def is_project_root(directory: Path) -> bool:
     """Reports whether `directory` holds a config file with repostyle settings.
 
@@ -67,23 +73,35 @@ def _find_config_file_from(directory: Path) -> Path | None:
     return None
 
 
-@lru_cache(maxsize=128)
+@cache
 def _find_project_config_from(directory: Path) -> Path | None:
-    """Walks up from `directory` to the config file of its project."""
-    for candidate in (directory, *directory.parents):
-        config = _project_config(candidate)
-        if config is not None:
-            return config
-    return None
+    """Walks up from `directory` to the config file of its project.
+
+    Every directory on the way up is cached, so a run reads each config file
+    for its boundary once however many files sit below it.
+    """
+    config = _project_config(directory)
+    if config is not None or directory.parent == directory:
+        return config
+    return _find_project_config_from(directory.parent)
 
 
+@cache
 def _project_config(directory: Path) -> Path | None:
-    """Returns the config file in `directory` that holds repostyle settings."""
+    """Returns the config file in `directory` that holds repostyle settings.
+
+    A `pyproject.toml` that is not UTF-8 marks no boundary here; reading it for
+    the settings of a file it governs reports the problem.
+    """
     config = directory / "repostyle.toml"
     if config.is_file():
         return config
     config = directory / "pyproject.toml"
-    return config if config_table(config) is not None else None
+    try:
+        table = config_table(config)
+    except ValueError:
+        return None
+    return config if table is not None else None
 
 
 _CONFIG_FILE_NAMES = ("repostyle.toml", "pyproject.toml")
@@ -102,11 +120,19 @@ def repostyle_table(pyproject: Path | None) -> Mapping[str, object]:
 
 
 def config_table(config: Path | None) -> Mapping[str, object] | None:
-    """Returns the repostyle settings in a config file, or `None` for none."""
+    """Returns the repostyle settings in a config file, or `None` for none.
+
+    Raises:
+        ValueError: When the file is not UTF-8, so its settings cannot be read
+            and silently ignoring them would lint with the wrong rules.
+    """
     if config is None:
         return None
     try:
         data = tomllib.loads(config.read_text(encoding="utf-8"))
+    except UnicodeDecodeError:
+        message = f"cannot read {config}: it is not valid UTF-8"
+        raise ValueError(message) from None
     except (OSError, tomllib.TOMLDecodeError):
         return None
     if config.name == "repostyle.toml":

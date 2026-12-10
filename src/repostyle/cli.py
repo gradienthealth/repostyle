@@ -10,7 +10,7 @@ from typing import NamedTuple
 
 from repostyle import baseline as baseline_file
 from repostyle._cli_args import parse_args, parse_explain_args
-from repostyle._shared import find_config_file
+from repostyle._shared import clear_project_cache, find_config_file
 from repostyle.baseline import DEFAULT_BASELINE_NAME, Baseline
 from repostyle.changed_lines import DiffScope, resolve_diff_base
 from repostyle.explain import discovery_hint, explain_rule
@@ -279,8 +279,9 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
         return None
     writing = options.write_baseline or options.update_baseline
     roots = options.paths or ([Path.cwd()] if writing else [])
-    paths = expand_paths(roots)
+    clear_project_cache()
     try:
+        paths = expand_paths(roots)
         projects = resolve_projects(paths, roots)
     except ValueError as error:
         print(f"repostyle: {error}", file=sys.stderr)

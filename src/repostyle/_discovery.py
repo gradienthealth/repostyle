@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 from repostyle._gitignore import (
     GitignoreRules,
@@ -15,6 +16,7 @@ from repostyle._shared import (
     bool_config,
     dir_matches_config_glob,
     find_config_file,
+    find_project_config,
     is_object_list,
     is_project_root,
     matches_config_glob,
@@ -160,24 +162,30 @@ def package_files(root: Path) -> tuple[tuple[Path, str], ...]:
     this package, unlike an excluded file. A subdirectory whose config file
     holds repostyle settings is another project, so its tree is not read
     either; a monorepo member whose `pyproject.toml` has no `[tool.repostyle]`
-    table is read as part of this one.
+    table is read as part of this one. A file symlink is read only when its
+    target belongs to the same project and is not already read through another
+    path, so a link into a sibling project adds none of its references.
     """
     root = root.resolve()
     base = root if root.is_dir() else root.parent
+    project = find_project_config(base)
+    walked = _walk_matching(
+        base, frozenset({".py"}), should_apply_excludes=False, should_skip_projects=True
+    )
+    seen: set[Path] = set()
     files: list[tuple[Path, str]] = []
-    for path in sorted(
-        _walk_matching(
-            base,
-            frozenset({".py"}),
-            should_apply_excludes=False,
-            should_skip_projects=True,
-        )
-    ):
+    for path in sorted(walked, key=lambda path: (path.is_symlink(), path)):
+        resolved = path.resolve()
+        if resolved in seen or (
+            path.is_symlink() and find_project_config(resolved) != project
+        ):
+            continue
+        seen.add(resolved)
         try:
             files.append((path, path.read_text(encoding="utf-8-sig")))
         except (OSError, UnicodeDecodeError):
             continue
-    return tuple(files)
+    return tuple(sorted(files))
 
 
 def _walk_matching(
@@ -211,33 +219,67 @@ def _walk_matching(
     excluded file stays readable by the cross-module rules that must still
     count it.
 
-    With `should_skip_projects`, a directory whose config file holds repostyle
-    settings is pruned as well, since it roots a separate project.
+    A directory whose config file holds repostyle settings roots a separate
+    project: with `should_skip_projects` it is pruned, and otherwise its own
+    `exclude` globs and `.gitignore` prune its subtree in place of the outer
+    project's.
 
     Only children below `root` are pruned, never `root` itself, so a run from
     inside a worktree or under a pruned directory walks that tree rather than
     skipping it whole.
     """
-    pyproject = find_config_file(root)
-    table = repostyle_table(pyproject)
-    gitignore = (
-        parse_gitignore(pyproject.parent / ".gitignore")
-        if pyproject is not None and bool_config(table, "respect-gitignore")
-        else parse_gitignore(None)
-    )
-    exclude_table: Mapping[str, object] = table if should_apply_excludes else {}
+    contexts = {
+        Path(root): _walk_context(
+            find_config_file(root), should_apply_excludes=should_apply_excludes
+        )
+    }
     for dirpath, dirnames, filenames in os.walk(root):
         parent = Path(dirpath)
-        dirnames[:] = [
-            name
-            for name in dirnames
-            if not _is_pruned_dir(parent / name, pyproject, exclude_table, gitignore)
-            and not (should_skip_projects and is_project_root(parent / name))
-        ]
+        context = contexts.pop(parent)
+        for name in dirnames:
+            child_context = _child_context(
+                parent / name,
+                context,
+                should_apply_excludes=should_apply_excludes,
+                should_skip_projects=should_skip_projects,
+            )
+            if child_context is not None:
+                contexts[parent / name] = child_context
+        dirnames[:] = [name for name in dirnames if parent / name in contexts]
         for name in filenames:
             path = parent / name
             if path.suffix in suffixes and path.is_file():
                 yield path
+
+
+class _WalkContext(NamedTuple):
+    """The config a walk prunes a project's directories by."""
+
+    pyproject: Path | None
+    table: Mapping[str, object]
+    """The `exclude` globs' table, empty for a walk that applies none."""
+    gitignore: GitignoreRules
+
+
+def _child_context(
+    child: Path,
+    context: _WalkContext,
+    *,
+    should_apply_excludes: bool,
+    should_skip_projects: bool,
+) -> _WalkContext | None:
+    """Returns the context to walk `child` under, or `None` to prune it.
+
+    A child that roots a project of its own is pruned under
+    `should_skip_projects` and otherwise walked under its own config.
+    """
+    if is_project_root(child):
+        if should_skip_projects:
+            return None
+        context = _walk_context(
+            find_config_file(child), should_apply_excludes=should_apply_excludes
+        )
+    return None if _is_pruned_dir(child, *context) else context
 
 
 def _is_pruned_dir(
@@ -286,3 +328,16 @@ def _is_nested_checkout(directory: Path) -> bool:
     second module referencing every name the original defines.
     """
     return (directory / ".git").exists()
+
+
+def _walk_context(
+    pyproject: Path | None, *, should_apply_excludes: bool
+) -> _WalkContext:
+    """Returns the pruning context of the project `pyproject` configures."""
+    table = repostyle_table(pyproject)
+    gitignore = (
+        parse_gitignore(pyproject.parent / ".gitignore")
+        if pyproject is not None and bool_config(table, "respect-gitignore")
+        else parse_gitignore(None)
+    )
+    return _WalkContext(pyproject, table if should_apply_excludes else {}, gitignore)

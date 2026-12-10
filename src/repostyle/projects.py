@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._shared import find_project_config
+from repostyle._shared import find_config_file, find_project_config
 from repostyle.rules import Violation
 from repostyle.runner import PARSE_FAILURE, lint_package, lint_path, resolve_rules
 
@@ -15,10 +16,12 @@ class Project(NamedTuple):
     """The files of one run that share a config root, and their rules."""
 
     root: Path
-    """The directory that locates the project's package scan.
+    """The directory the project's package rules scan.
 
-    It is the config file's directory, or for files with no repostyle settings
-    above them, the directory of the argument that named them.
+    It is the directory of the config file holding the project's settings. For
+    files with no settings above them, it is the directory of the nearest
+    config file of any kind above the widest argument naming them, or of that
+    argument itself.
     """
     paths: tuple[Path, ...]
     """The project's files, in the order the run expanded them."""
@@ -33,34 +36,44 @@ def resolve_projects(
 
     A file belongs to the project of the nearest config file above it that
     holds repostyle settings, so a project nested in another's tree is its own
-    project. Files with no settings above them group by the argument in `roots`
-    that named them. The project config of every path and root argument is
-    validated, so a bad setting in any of them fails the run before a file is
-    linted.
+    project. Files with no settings above them run every rule and group by the
+    directory their package scan starts from. The project config of every path
+    and root argument is validated, so a bad setting in any of them fails the
+    run before a file is linted.
 
     Raises:
         ValueError: When any of those config files holds an invalid setting.
     """
     configs = dict.fromkeys(find_project_config(path) for path in (*roots, *paths))
     rules = {config: resolve_rules(config) for config in configs}
-    grouped: dict[Path, list[Path]] = {}
+    grouped: dict[tuple[Path, Path | None], list[Path]] = {}
     for path in paths:
-        grouped.setdefault(_project_root(path, roots), []).append(path)
+        config = find_project_config(path)
+        key = (_scan_root(path, config, roots), config)
+        grouped.setdefault(key, []).append(path)
     return tuple(
-        Project(root, tuple(group), *rules[find_project_config(root)])
-        for root, group in grouped.items()
+        Project(root, tuple(group), *rules[config])
+        for (root, config), group in grouped.items()
     )
 
 
-def _project_root(path: Path, roots: Sequence[Path]) -> Path:
-    """Returns the directory the project holding `path` is rooted at."""
-    config = find_project_config(path)
+def _scan_root(path: Path, config: Path | None, roots: Sequence[Path]) -> Path:
+    """Returns the directory the package scan covering `path` starts from."""
     if config is not None:
         return config.parent
-    argument = next(
-        root for root in roots if root == path or root in path.parents
-    ).resolve()
-    return argument if argument.is_dir() else argument.parent
+    spelled = os.path.abspath(path)
+    widest = min(
+        (
+            root
+            for root in roots
+            if os.path.commonpath([os.path.abspath(root), spelled])
+            == os.path.abspath(root)
+        ),
+        key=lambda root: len(Path(os.path.abspath(root)).parts),
+    )
+    directory = (widest if widest.is_dir() else widest.parent).resolve()
+    nearest = find_config_file(directory)
+    return directory if nearest is None else nearest.parent
 
 
 def lint_projects(
