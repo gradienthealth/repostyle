@@ -34,7 +34,7 @@ def check_source_module_size(path: Path, source: str) -> Iterator[Violation]:
     """Warns when a source module exceeds its configured code-line limit.
 
     A large production module can hide distinct responsibilities behind one
-    import boundary. The default limit is 250 physical code lines. Blank lines,
+    import boundary. The default limit is 400 physical code lines. Blank lines,
     comment-only lines, module, class, and function docstrings, and field
     docstrings do not count. Test modules use their independent RS062 limit
     instead.

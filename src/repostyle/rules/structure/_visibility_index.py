@@ -5,12 +5,16 @@ constant, the names and modules it imports, and the identifiers it references,
 then derives the public surface the package declares. Only a public module, a
 package `__init__.py` or a `public-modules` glob, contributes its `__all__`; a
 module that a public module star-imports contributes its own.
+
+The entry points, public decorators, public modules, and public names a project
+configures are read from its `pyproject.toml`.
 """
 
 from __future__ import annotations
 
 import ast
 import re
+import tomllib
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
@@ -18,18 +22,16 @@ from pathlib import Path
 
 from repostyle._scan import scan_cached
 from repostyle._shared import (
+    cache_by_file,
     find_config_file,
+    is_object_list,
+    is_str_mapping,
     parse_python,
     relative_to_pyproject,
+    repostyle_table,
     walk_tree,
 )
 from repostyle.rules.structure._signature_facts import SignatureFacts, signature_facts
-from repostyle.rules.structure._visibility_config import (
-    entry_point_names,
-    public_decorators,
-    public_modules,
-    public_names,
-)
 
 
 def build_index(files: Sequence[tuple[Path, str]]) -> _VisibilityIndex | None:
@@ -54,7 +56,7 @@ def _build_index(files: tuple[tuple[Path, str], ...]) -> _VisibilityIndex | None
     return _VisibilityIndex(
         modules=tuple(modules),
         public=frozenset(_public_surface(modules, anchor)),
-        decorators=public_decorators(anchor),
+        decorators=_public_decorators(anchor),
         referencing=_referencing_paths(modules),
     )
 
@@ -265,7 +267,7 @@ def _is_public_module(path: Path) -> bool:
     if pyproject is None:
         return False
     relative = relative_to_pyproject(path, pyproject)
-    return any(fnmatch(relative, glob) for glob in public_modules(pyproject))
+    return any(fnmatch(relative, glob) for glob in _public_modules(pyproject))
 
 
 def _public_surface(modules: Sequence[ModuleFacts], anchor: Path) -> set[str]:
@@ -276,7 +278,7 @@ def _public_surface(modules: Sequence[ModuleFacts], anchor: Path) -> set[str]:
     of star imports, limited to its `__all__` when it has one, since that is
     what the star import re-exports.
     """
-    public: set[str] = set(entry_point_names(anchor)) | set(public_names(anchor))
+    public: set[str] = set(_entry_point_names(anchor)) | set(_public_names(anchor))
     star_imported: set[_ModuleKey] = set()
     for module in modules:
         if module.is_public:
@@ -308,11 +310,63 @@ def is_imported(path: Path, imported: set[_ModuleKey]) -> bool:
     return any(key[-len(parts) :] == parts for parts in imported)
 
 
+def _entry_point_names(anchor: Path) -> tuple[str, ...]:
+    """Lists the functions `[project.scripts]` names as entry points.
+
+    The table is read from the `pyproject.toml` in the config file's directory,
+    whether repostyle's settings live in that file or in a `repostyle.toml`
+    beside it.
+    """
+    config = find_config_file(anchor)
+    if config is None:
+        return ()
+    pyproject = config.parent / "pyproject.toml"
+    project = _load_pyproject(pyproject).get("project")
+    if not is_str_mapping(project):
+        return ()
+    scripts = project.get("scripts")
+    if not is_str_mapping(scripts):
+        return ()
+    return tuple(
+        target.rsplit(":", 1)[1].split(".", 1)[0]
+        for target in scripts.values()
+        if isinstance(target, str) and ":" in target
+    )
+
+
+@cache_by_file
+def _load_pyproject(pyproject: Path) -> Mapping[str, object]:
+    try:
+        return tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+
+
 def _module_key(path: Path) -> _ModuleKey:
     """Names the module at `path` by its path parts, without the suffix."""
     if path.name == "__init__.py":
         return path.parent.parts
     return (*path.parent.parts, path.stem)
+
+
+def _public_decorators(anchor: Path) -> frozenset[str]:
+    """Reads the `public-decorators` allowlist from the file's pyproject."""
+    pyproject = find_config_file(anchor)
+    if pyproject is None:
+        return frozenset()
+    return frozenset(_string_list(pyproject, key="public-decorators"))
+
+
+@cache_by_file
+def _public_modules(pyproject: Path) -> tuple[str, ...]:
+    """Reads the `public-modules` glob list from a pyproject file."""
+    return _string_list(pyproject, key="public-modules")
+
+
+def _public_names(anchor: Path | None) -> tuple[str, ...]:
+    """Reads the `public-names` allowlist from the anchor's pyproject."""
+    pyproject = find_config_file(anchor) if anchor is not None else None
+    return _string_list(pyproject, key="public-names") if pyproject is not None else ()
 
 
 def _referencing_paths(modules: Sequence[ModuleFacts]) -> dict[str, frozenset[Path]]:
@@ -333,3 +387,10 @@ def _star_exported_names(module: ModuleFacts) -> set[str]:
     if module.exported:
         return set(module.exported)
     return module.imported | {name for name, _, _, _ in module.public_defs}
+
+
+@cache_by_file
+def _string_list(pyproject: Path, key: str) -> tuple[str, ...]:
+    """Returns a configured list-of-strings setting, empty when it is unset."""
+    value = repostyle_table(pyproject).get(key, [])
+    return tuple(str(entry) for entry in value) if is_object_list(value) else ()

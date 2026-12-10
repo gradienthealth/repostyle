@@ -1,4 +1,7 @@
-"""Console-script entry point invoked by the pre-commit hook."""
+"""Console-script entry point invoked by the pre-commit hook.
+
+Parses the lint and `explain` commands and runs them.
+"""
 
 from __future__ import annotations
 
@@ -10,7 +13,6 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._cli_args import parse_args, parse_explain_args
 from repostyle._parallel import ScopeFindings, lint_scope
 from repostyle._reporting import prepare_reporting, report_scope
 from repostyle.explain import explain_rule
@@ -59,7 +61,7 @@ def _run_explain(argv: list[str]) -> int:
     Returns 2 when any named id is unknown, after printing the cards for the
     ids that resolve.
     """
-    parser, options = parse_explain_args(argv)
+    parser, options = _parse_explain_args(argv)
     if options.all:
         rule_ids = sorted(ALL_RULE_IDS)
     elif options.rules:
@@ -102,7 +104,7 @@ def _run_lint(argv: list[str], default_jobs: int) -> int:
     settings and baseline, and reported in expansion order. The diff base comes
     from the first argument's repository.
     """
-    options = parse_args(argv, default_jobs=default_jobs)
+    options = _parse_args(argv, default_jobs=default_jobs)
     scope = _resolve_scope(options)
     if scope is None:
         return 2
@@ -152,6 +154,108 @@ def _lint_scope(
             print(f"repostyle: {error}", file=sys.stderr)
             return 2
         return finish(found)
+
+
+def _parse_args(argv: list[str], *, default_jobs: int) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="repostyle")
+    _ = parser.add_argument("paths", nargs="*", type=Path)
+    _ = parser.add_argument(
+        "--diff",
+        action="store_true",
+        help=(
+            "deprecated: report only findings on lines changed versus "
+            + "--diff-base; use --write-baseline instead"
+        ),
+    )
+    _ = parser.add_argument(
+        "--diff-base",
+        default=None,
+        metavar="REF",
+        help=(
+            "the ref --diff compares against (default: the merge-base with "
+            + "the repo's default branch)"
+        ),
+    )
+    _ = parser.add_argument(
+        "--fix",
+        action="store_true",
+        help="fix the mechanically-fixable findings in place before reporting",
+    )
+    _ = parser.add_argument(
+        "--jobs",
+        type=_job_count,
+        default=default_jobs,
+        metavar="N",
+        help=(
+            "lint files in up to N worker processes; 1 lints in this process "
+            + "(default: one per CPU for the repostyle command)"
+        ),
+    )
+    _ = parser.add_argument(
+        "--warnings-as-errors",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help=(
+            "fail on every finding, whatever its default severity (default: "
+            + "off; config may promote individual rules)"
+        ),
+    )
+    _ = parser.add_argument(
+        "--write-baseline",
+        action="store_true",
+        help="record the tree's current findings as grandfathered and exit",
+    )
+    _ = parser.add_argument(
+        "--update-baseline",
+        action="store_true",
+        help=(
+            "refresh the baseline: drop findings since fixed, admit only the "
+            + "backlog of rules the baseline predates, and exit"
+        ),
+    )
+    _ = parser.add_argument(
+        "--no-baseline",
+        action="store_true",
+        help="report every finding, ignoring the repo's baseline",
+    )
+    _ = parser.add_argument(
+        "--no-explain-hint",
+        action="store_true",
+        help="suppress the per-rule 'run explain' pointer printed on findings",
+    )
+    return parser.parse_args(argv)
+
+
+def _job_count(text: str) -> int:
+    """Parses a `--jobs` value, which must be a whole number of at least 1.
+
+    Raises:
+        argparse.ArgumentTypeError: When `text` is not a positive integer.
+    """
+    try:
+        count = int(text)
+    except ValueError:
+        count = 0
+    if count < 1:
+        message = f"expected a positive integer, got {text!r}"
+        raise argparse.ArgumentTypeError(message)
+    return count
+
+
+def _parse_explain_args(
+    argv: list[str],
+) -> tuple[argparse.ArgumentParser, argparse.Namespace]:
+    """Parses arguments for the `repostyle explain` subcommand.
+
+    Returns:
+        The configured argument parser and its parsed options namespace.
+    """
+    parser = argparse.ArgumentParser(prog="repostyle explain")
+    _ = parser.add_argument("rules", nargs="*", metavar="RSnnn")
+    _ = parser.add_argument(
+        "--all", action="store_true", help="print every rule's card"
+    )
+    return parser, parser.parse_args(argv)
 
 
 def _refuse(scope: _Scope, messages: Sequence[str]) -> int:

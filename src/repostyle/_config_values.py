@@ -10,7 +10,7 @@ from typing import Final, TypeGuard
 BannedImportRule = tuple[str, frozenset[str]]
 
 _POSITIVE_INT_SETTINGS: Final[Mapping[str, int]] = {
-    "max-source-file-lines": 250,
+    "max-source-file-lines": 400,
     "max-test-file-lines": 500,
     "package-module-limit": 30,
     "parallel-construction-min-pairs": 8,

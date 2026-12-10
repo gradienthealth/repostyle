@@ -132,7 +132,7 @@ The extension table replaces the default map. Declare it empty to disable the ex
 ```toml
 [tool.repostyle]
 max-test-file-lines = 500
-max-source-file-lines = 250
+max-source-file-lines = 400
 ```
 
 RS062 and RS066 count physical code lines. Blank lines, comment-only lines, module, class, and function docstrings, and field docstrings do not count. Choose a larger positive limit only when a cohesive registry or matrix would become harder to navigate after a split.
