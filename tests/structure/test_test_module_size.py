@@ -160,7 +160,7 @@ class TestCheckTestModuleSize:
 class TestCheckSourceModuleSize:
     @pytest.mark.parametrize(
         ("line_count", "expected_count"),
-        [(250, 0), (251, 1)],
+        [(400, 0), (401, 1)],
         ids=["at-limit", "over-limit"],
     )
     def test_DefaultLimit_UsesStrictBoundary(
@@ -174,7 +174,7 @@ class TestCheckSourceModuleSize:
             RS_SOURCE_MODULE_SIZE
         ] * expected_count
         assert (
-            sum("251 code lines (limit: 250)" in item.message for item in violations)
+            sum("401 code lines (limit: 400)" in item.message for item in violations)
             == expected_count
         )
 
@@ -213,7 +213,7 @@ class TestCheckSourceModuleSize:
 
     @pytest.mark.parametrize(
         "configured",
-        ["0", "-1", "true", '"250"', "250.0"],
+        ["0", "-1", "true", '"400"', "400.0"],
         ids=["zero", "negative", "boolean", "string", "float"],
     )
     def test_InvalidLimit_RaisesValueError(
