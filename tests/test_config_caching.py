@@ -4,7 +4,7 @@ import tomllib
 import tracemalloc
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, BinaryIO, cast
 
 import pytest
 
@@ -59,14 +59,14 @@ class TestFileCaches:
         _write_config(tmp_path, "max-source-file-lines = 400\n")
         target = tmp_path / "x.py"
         _ = target.write_text("x = 1\n", encoding="utf-8")
-        parses: list[str] = []
-        loads = tomllib.loads
+        parses: list[BinaryIO] = []
+        load = tomllib.load
 
-        def counting_loads(text: str) -> dict[str, Any]:
-            parses.append(text)
-            return loads(text)
+        def counting_load(file: BinaryIO) -> dict[str, Any]:
+            parses.append(file)
+            return load(file)
 
-        monkeypatch.setattr(tomllib, "loads", counting_loads)
+        monkeypatch.setattr(tomllib, "load", counting_load)
         findings = [
             list(check_source_module_size(target, "x = 1\n")) for _ in range(500)
         ]
@@ -126,10 +126,10 @@ class TestFileStamps:
         assert load_config(config) == {"select": ["RS001"]}
         config.chmod(0)
         try:
-            unreadable = load_config(config)
+            with pytest.raises(ValueError, match="Permission denied"):
+                _ = load_config(config)
         finally:
             config.chmod(0o644)
-        assert unreadable is None
 
     def test_DanglingConfigSymlink_IsFoundOnceItsTargetExists(
         self, tmp_path: Path

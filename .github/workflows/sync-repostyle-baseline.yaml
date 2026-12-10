@@ -98,11 +98,25 @@ jobs:
         if: steps.opt-out.outputs.skip != 'true'
 
       - name: Refresh the baseline
+        id: refresh
         if: steps.opt-out.outputs.skip != 'true'
         # The latest published repostyle, matching what the consumer's own
         # hooks resolve, so the baseline records the rule set the repo is
-        # actually held to.
-        run: uvx repostyle --update-baseline --no-explain-hint .
+        # actually held to. A repo with several projects keeps one baseline per
+        # project, so every file the CLI reports writing is staged. The action
+        # splits `add-paths` on commas, so a baseline path holding a comma is
+        # not supported.
+        run: |
+          log="$RUNNER_TEMP/refresh.log"
+          status=0
+          uvx repostyle --update-baseline --no-explain-hint . 2> "$log" || status=$?
+          cat "$log" >&2
+          if [ "$status" -ne 0 ]; then exit "$status"; fi
+          {
+            echo "paths<<PATHS"
+            sed -n 's/^repostyle: wrote \(.*\) grandfathering .*$/\1/p' "$log"
+            echo "PATHS"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Open a refresh pull request
         if: steps.opt-out.outputs.skip != 'true'
@@ -110,7 +124,7 @@ jobs:
         with:
           token: ${{ steps.app-token.outputs.token }}
           branch: sync/repostyle-baseline
-          add-paths: .repostyle-baseline.json
+          add-paths: ${{ steps.refresh.outputs.paths }}
           commit-message: "chore: refresh the repostyle baseline"
           title: "chore(NO-ISSUE): refresh the repostyle baseline"
           body: |

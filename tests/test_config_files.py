@@ -6,7 +6,6 @@ from repostyle.cli import main
 from repostyle.runner import (
     expand_paths,
     find_config_file,
-    repo_root,
     resolve_baseline_path,
     resolve_rules,
 )
@@ -38,8 +37,9 @@ class TestRepostyleToml:
         )
         nested = tmp_path / "src"
         nested.mkdir()
-        assert repo_root([nested]) == tmp_path
-        assert resolve_baseline_path([nested]) == tmp_path / "style-baseline.json"
+        assert resolve_baseline_path(find_config_file(nested)) == (
+            tmp_path / "style-baseline.json"
+        )
 
 
 class TestMalformedRuleSettingsCli:

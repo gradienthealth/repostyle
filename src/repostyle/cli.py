@@ -10,17 +10,15 @@ from typing import NamedTuple
 
 from repostyle import baseline as baseline_file
 from repostyle._cli_args import parse_args, parse_explain_args
-from repostyle._shared import find_config_file
-from repostyle.baseline import DEFAULT_BASELINE_NAME, Baseline
+from repostyle.baseline import Baseline
 from repostyle.changed_lines import DiffScope, resolve_diff_base
 from repostyle.explain import discovery_hint, explain_rule
-from repostyle.projects import (
-    Project,
-    baseline_findings,
-    baseline_rules,
-    lint_projects,
-    resolve_projects,
+from repostyle.project_baselines import (
+    baseline_anchor,
+    projects_by_anchor,
+    write_baselines,
 )
+from repostyle.projects import Project, lint_projects, resolve_projects
 from repostyle.rules import (
     ALL_RULE_IDS,
     Severity,
@@ -33,7 +31,6 @@ from repostyle.runner import (
     expand_paths,
     fix_path,
     lint_path,
-    repo_root,
     resolve_baseline_path,
 )
 
@@ -89,8 +86,8 @@ _UNRESOLVED_BASE = (
 
 
 _OPTED_OUT = (
-    "repostyle: `[tool.repostyle] baseline = false` opts this repo out of a "
-    + "baseline, so none was written; fix the findings instead"
+    "repostyle: `[tool.repostyle] baseline = false` opts a project this run "
+    + "covers out of a baseline, so none was written; fix the findings instead"
 )
 
 
@@ -108,17 +105,15 @@ class _Reporting(NamedTuple):
 
     diff_scope: DiffScope | None
     """The diff `--diff` compares against, or `None` outside a diff run."""
-    grandfathered: Baseline | None
-    """The loaded baseline, or `None` when the repo has none."""
-    root: Path
-    """The directory the baseline's keys are relative to."""
+    baselines: Mapping[Path | None, Baseline | None]
+    """Each anchor config's loaded baseline, or `None` where there is none."""
 
 
 class _Scope(NamedTuple):
     """The files a run covers and the rules it runs over them."""
 
     roots: list[Path]
-    """The path arguments as given, for the baseline and diff base."""
+    """The path arguments as given; the first locates the diff base."""
     paths: Sequence[Path]
     """The path arguments with each directory expanded to its files."""
     projects: tuple[Project, ...]
@@ -133,15 +128,27 @@ def _run_lint(argv: list[str]) -> int:
     A directory argument is expanded to the lintable files beneath it before
     reporting, so a directory recurses instead of silently linting nothing.
     Each file is linted, promoted, and package-scanned with its own project's
-    settings, and reported in expansion order. The baseline and diff base come
-    from the first argument.
+    settings and baseline, and reported in expansion order. The diff base comes
+    from the first argument's repository.
     """
     options = parse_args(argv)
     scope = _resolve_scope(options)
     if scope is None:
         return 2
     if options.write_baseline or options.update_baseline:
-        return _write_baseline(options, scope)
+        try:
+            reports = write_baselines(
+                scope.projects,
+                scope.package,
+                scope.roots,
+                should_refresh=options.update_baseline,
+            )
+        except ValueError as error:
+            print(f"repostyle: {error}", file=sys.stderr)
+            return 2
+        for line in reports:
+            print(f"repostyle: {line}", file=sys.stderr)
+        return 0
     reporting = _resolve_reporting(options, scope)
     if reporting is None:
         return 2
@@ -204,10 +211,11 @@ def _report_path(
         touched = reporting.diff_scope.changed_lines(path)
         if touched is not None:
             violations = [v for v in violations if v.line in touched]
-    if (base := reporting.grandfathered) is not None:
-        violations = list(
-            baseline_file.filter_baselined(path, violations, base, reporting.root)
-        )
+    anchor = baseline_anchor(project, path)
+    base = reporting.baselines.get(anchor)
+    if base is not None and anchor is not None:
+        root = anchor.parent
+        violations = list(baseline_file.filter_baselined(path, violations, base, root))
     failed = False
     fired: set[str] = set()
     tolerated = 0
@@ -238,16 +246,18 @@ def _resolve_reporting(options: argparse.Namespace, scope: _Scope) -> _Reporting
             return None
     return _Reporting(
         diff_scope=None if diff_base is None else DiffScope(diff_base),
-        grandfathered=_load_baseline(options, scope.roots),
-        root=repo_root(scope.roots),
+        baselines={
+            anchor: _load_baseline(options, anchor)
+            for anchor in projects_by_anchor(scope.projects, scope.roots)
+        },
     )
 
 
-def _load_baseline(options: argparse.Namespace, roots: list[Path]) -> Baseline | None:
-    """Reads the repo's baseline, or `None` when there is none to apply."""
+def _load_baseline(options: argparse.Namespace, anchor: Path | None) -> Baseline | None:
+    """Reads a project's baseline, or `None` when there is none to apply."""
     if options.no_baseline:
         return None
-    path = resolve_baseline_path(roots)
+    path = resolve_baseline_path(anchor)
     if path is None or not path.is_file():
         return None
     loaded = baseline_file.load(path)
@@ -265,10 +275,10 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
 
     Returns `None` after reporting the problem on stderr when a path argument
     does not exist or any config the run consults cannot be read or holds an
-    invalid setting, so neither is mistaken for a clean run, and when a repo
-    opted out of a baseline refuses to write one, before any package scan.
-    Writing a baseline with no path argument scans the working directory, since
-    a baseline covers a tree rather than a file list.
+    invalid setting, so neither is mistaken for a clean run, and when a project
+    the run covers opted out of a baseline refuses to write one, before any
+    package scan. Writing a baseline with no path argument scans the working
+    directory, since a baseline covers a tree rather than a file list.
     """
     missing = [path for path in options.paths if not path.exists()]
     if missing:
@@ -278,11 +288,13 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
     writing = options.write_baseline or options.update_baseline
     roots = options.paths or ([Path.cwd()] if writing else [])
     try:
-        if writing and baseline_opted_out(roots):
-            print(_OPTED_OUT, file=sys.stderr)
-            return None
         paths = expand_paths(roots)
         projects = resolve_projects(paths, roots)
+        if writing and any(
+            map(baseline_opted_out, projects_by_anchor(projects, roots))
+        ):
+            print(_OPTED_OUT, file=sys.stderr)
+            return None
         package = lint_projects(projects)
     except ValueError as error:
         print(f"repostyle: {error}", file=sys.stderr)
@@ -293,57 +305,6 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
         )
         projects = tuple(project._replace(promoted=promoted) for project in projects)
     return _Scope(roots=roots, paths=paths, projects=projects, package=package)
-
-
-def _write_baseline(options: argparse.Namespace, scope: _Scope) -> int:
-    """Records the scanned tree's findings as grandfathered and reports where.
-
-    Returns 2 when no `repostyle.toml` or `pyproject.toml` marks the repo root,
-    since a baseline whose keys are relative to a guessed root would not match
-    the keys a later run computes. Returns 2 as well when a scanned file does
-    not parse, since its rule findings are unknown and recording none would
-    erase its counts.
-    """
-    path = resolve_baseline_path(scope.roots) or _default_baseline_path(scope.roots)
-    if path is None:
-        print(
-            "repostyle: no repostyle.toml or pyproject.toml found, so there is "
-            + "nowhere to anchor a baseline; run from inside the repo",
-            file=sys.stderr,
-        )
-        return 2
-    root = repo_root(scope.roots)
-    try:
-        findings = baseline_findings(scope.projects, scope.package)
-    except ValueError as error:
-        print(f"repostyle: {error}", file=sys.stderr)
-        return 2
-    enabled = baseline_rules(scope.projects, scope.roots)
-    current = baseline_file.build(findings, root, enabled)
-    existing = baseline_file.load(path) if path.is_file() else None
-    written = (
-        baseline_file.refresh(existing, current, baseline_file.keys(findings, root))
-        if options.update_baseline and existing is not None
-        else current
-    )
-    baseline_file.save(path, written)
-    total = sum(
-        count for per_rule in written.counts.values() for count in per_rule.values()
-    )
-    print(
-        f"repostyle: wrote {path} grandfathering {total} finding(s) across "
-        + f"{len(written.counts)} file(s)",
-        file=sys.stderr,
-    )
-    return 0
-
-
-def _default_baseline_path(roots: list[Path]) -> Path | None:
-    """Returns where a first baseline goes: beside the pyproject file."""
-    if not roots:
-        return None
-    pyproject = find_config_file(roots[0])
-    return None if pyproject is None else pyproject.parent / DEFAULT_BASELINE_NAME
 
 
 if __name__ == "__main__":

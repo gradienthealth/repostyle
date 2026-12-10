@@ -77,62 +77,37 @@ def resolve_rules(pyproject: Path | None) -> _ResolvedRules:
     return _ResolvedRules(resolve_enabled_rules(config), resolve_promoted_rules(config))
 
 
-def baseline_opted_out(paths: Iterable[Path]) -> bool:
-    """Reports whether the repo holding `paths` sets `baseline = false`.
+def baseline_opted_out(config: Path | None) -> bool:
+    """Reports whether `config` sets `baseline = false`.
 
-    An opted-out repo keeps no baseline: every finding counts against it, and
-    writing or refreshing a baseline file is refused.
+    An opted-out project keeps no baseline: every finding counts against it,
+    and writing or refreshing a baseline file is refused.
     """
-    paths = list(paths)
-    if not paths:
-        return False
-    return repostyle_table(find_config_file(paths[0])).get("baseline") is False
+    return repostyle_table(config).get("baseline") is False
 
 
-def resolve_baseline_path(paths: Iterable[Path]) -> Path | None:
-    """Returns the baseline file the repo holding `paths` uses, if any.
+def resolve_baseline_path(config: Path | None) -> Path | None:
+    """Returns the baseline file the project `config` anchors uses, if any.
 
     The path is `[tool.repostyle] baseline` resolved against the directory of
-    the `pyproject.toml` that declares it, so a run from any directory reads
-    one file. An unset key falls back to `DEFAULT_BASELINE_NAME` beside the
-    `pyproject.toml`, which is only consulted when it exists, so a repo that
-    has not adopted a baseline needs no config.
+    `config`, so a run from any directory reads one file. An unset key falls
+    back to `DEFAULT_BASELINE_NAME` beside `config`, which is only consulted
+    when it exists, so a repo that has not adopted a baseline needs no config.
 
     Returns:
-        The baseline file's path, or `None` when there is no `pyproject.toml`,
-        no configured or default file, or the repo sets `baseline = false`,
+        The baseline file's path, or `None` when there is no config, no
+        configured or default file, or the config sets `baseline = false`,
         which opts out even when the default file exists.
     """
-    paths = list(paths)
-    if not paths:
+    if config is None:
         return None
-    pyproject = find_config_file(paths[0])
-    if pyproject is None:
-        return None
-    configured = repostyle_table(pyproject).get("baseline")
+    configured = repostyle_table(config).get("baseline")
     if configured is False:
         return None
     if isinstance(configured, str) and configured:
-        return pyproject.parent / configured
-    default = pyproject.parent / DEFAULT_BASELINE_NAME
+        return config.parent / configured
+    default = config.parent / DEFAULT_BASELINE_NAME
     return default if default.is_file() else None
-
-
-def repo_root(paths: Iterable[Path]) -> Path:
-    """Returns the directory baseline keys are relative to.
-
-    The `pyproject.toml` directory is the root, falling back to the first
-    path's own directory outside a project, so a key is stable wherever the run
-    is invoked from.
-    """
-    paths = list(paths)
-    if not paths:
-        return Path.cwd()
-    pyproject = find_config_file(paths[0])
-    if pyproject is not None:
-        return pyproject.parent
-    first = paths[0].resolve()
-    return first if first.is_dir() else first.parent
 
 
 def load_config(pyproject: Path) -> Mapping[str, object] | None:

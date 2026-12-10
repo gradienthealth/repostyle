@@ -16,6 +16,9 @@ refresh, which is the ratchet: the backlog only shrinks.
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import tempfile
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
@@ -79,7 +82,12 @@ def load(path: Path) -> Baseline | None:
 
 
 def save(path: Path, baseline: Baseline) -> None:
-    """Writes a baseline file, sorted so a refresh produces a readable diff."""
+    """Writes a baseline file, sorted so a refresh produces a readable diff.
+
+    The JSON goes to a temporary file beside the resolved destination, which
+    then replaces it, so a failed write leaves the old file whole, a symlink
+    stays a symlink, and the file keeps its mode.
+    """
     payload = {
         "schema": _SCHEMA,
         "rules": sorted(baseline.rules),
@@ -89,7 +97,33 @@ def save(path: Path, baseline: Baseline) -> None:
             if baseline.counts[file]
         },
     }
-    _ = path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    target = path.resolve()
+    file = tempfile.NamedTemporaryFile(  # noqa: SIM115 -- closed before replace
+        "w",
+        encoding="utf-8",
+        dir=target.parent,
+        prefix=f".{target.name}.",
+        suffix=".tmp",
+        delete=False,
+    )
+    temporary = Path(file.name)
+    try:
+        with file:
+            _ = file.write(json.dumps(payload, indent=2) + "\n")
+        if target.exists():
+            shutil.copymode(target, temporary)
+        else:
+            temporary.chmod(0o666 & ~_umask())
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _umask() -> int:
+    """Returns the process umask, which can only be read by setting it."""
+    mask = os.umask(0)
+    _ = os.umask(mask)
+    return mask
 
 
 def build(
@@ -100,7 +134,7 @@ def build(
     for path, violations in findings.items():
         if not violations:
             continue
-        counts[_key(path, root)] = dict(
+        counts[key(path, root)] = dict(
             Counter(violation.rule for violation in violations)
         )
     return Baseline(rules=frozenset(rules), counts=counts)
@@ -108,7 +142,7 @@ def build(
 
 def keys(findings: Mapping[Path, Sequence[Violation]], root: Path) -> frozenset[str]:
     """Returns the baseline keys for the files a scan covered."""
-    return frozenset(_key(path, root) for path in findings)
+    return frozenset(key(path, root) for path in findings)
 
 
 def refresh(
@@ -162,7 +196,7 @@ def filter_baselined(
     an identity -- but reporting the tail means an addition at the top of a
     file is not mistaken for the one already grandfathered at the bottom.
     """
-    allowance = dict(baseline.counts.get(_key(path, root), {}))
+    allowance = dict(baseline.counts.get(key(path, root), {}))
     kept: list[Violation] = []
     for violation in violations:
         remaining = (
@@ -175,7 +209,7 @@ def filter_baselined(
     return kept
 
 
-def _key(path: Path, root: Path) -> str:
+def key(path: Path, root: Path) -> str:
     """Returns `path` as a POSIX path relative to `root`, or its resolved name.
 
     A path outside `root` keeps its absolute form, which no relative key can

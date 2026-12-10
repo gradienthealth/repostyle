@@ -186,7 +186,7 @@ class TestFixAndBaseline:
         assert alpha != _UNDERWRAPPED_DOCSTRING
         assert beta == _UNDERWRAPPED_DOCSTRING
 
-    def test_WriteBaseline_CountsEachProjectWithItsOwnRules(
+    def test_WriteBaseline_WritesEachProjectItsOwnBaseline(
         self, tmp_path: Path
     ) -> None:
         outer = tmp_path / "outer"
@@ -198,14 +198,16 @@ class TestFixAndBaseline:
             _HELPER_MODULE + "\n\n" + _UNDERWRAPPED_DOCSTRING, encoding="utf-8"
         )
         assert main(["--write-baseline", str(outer)]) == 0
-        written = json.loads(
+        outer_baseline = json.loads(
             (outer / ".repostyle-baseline.json").read_text(encoding="utf-8")
         )
-        assert written["rules"] == ["RS009", "RS029"]
-        assert written["counts"] == {
-            "app.py": {"RS029": 1},
-            "inner/app.py": {"RS009": 1},
-        }
+        inner_baseline = json.loads(
+            (inner / ".repostyle-baseline.json").read_text(encoding="utf-8")
+        )
+        assert outer_baseline["rules"] == ["RS029"]
+        assert outer_baseline["counts"] == {"app.py": {"RS029": 1}}
+        assert inner_baseline["rules"] == ["RS009"]
+        assert inner_baseline["counts"] == {"app.py": {"RS009": 1}}
 
     def test_WriteBaselineOverNoFiles_RecordsTheConfiguredRules(
         self, tmp_path: Path
