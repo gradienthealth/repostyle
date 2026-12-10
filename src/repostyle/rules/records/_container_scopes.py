@@ -17,6 +17,7 @@ from repostyle._ast_helpers import (
     COMPREHENSION_NODES,
     SCOPE_DEF_NODES,
     FunctionNode,
+    definition_header_nodes,
     import_bound_names,
 )
 from repostyle.rules.records._record_imports import ModuleParts, count_bindings
@@ -49,9 +50,9 @@ def direct_scope_bindings(statements: Sequence[ast.stmt]) -> frozenset[str]:
         node = pending.pop()
         if isinstance(node, SCOPE_DEF_NODES):
             bound.add(node.name)
-            pending.extend(_definition_header_nodes(node))
+            pending.extend(definition_header_nodes(node))
         elif isinstance(node, ast.Lambda):
-            pending.extend(_definition_header_nodes(node))
+            pending.extend(definition_header_nodes(node))
         elif isinstance(node, COMPREHENSION_NODES):
             bound.update(_walrus_targets(node))
         else:
@@ -126,21 +127,8 @@ def _walrus_targets(node: ast.AST) -> Iterator[str]:
     while pending:
         current = pending.pop()
         if isinstance(current, (*SCOPE_DEF_NODES, ast.Lambda)):
-            pending.extend(_definition_header_nodes(current))
+            pending.extend(definition_header_nodes(current))
             continue
         if isinstance(current, ast.NamedExpr):
             yield current.target.id
         pending.extend(ast.iter_child_nodes(current))
-
-
-def _definition_header_nodes(node: ast.AST) -> list[ast.AST]:
-    """Returns header expressions evaluated in the enclosing scope."""
-    if isinstance(node, FunctionNode):
-        kw_defaults = [d for d in node.args.kw_defaults if d is not None]
-        return [*node.decorator_list, *node.args.defaults, *kw_defaults]
-    if isinstance(node, ast.ClassDef):
-        return [*node.decorator_list, *node.bases, *node.keywords]
-    if isinstance(node, ast.Lambda):
-        kw_defaults = [d for d in node.args.kw_defaults if d is not None]
-        return [*node.args.defaults, *kw_defaults]
-    return []

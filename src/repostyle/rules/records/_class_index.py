@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 
-from repostyle._ast_helpers import FunctionNode, parse_annotation_string
+from repostyle._ast_helpers import FunctionNode, has_decorator, parse_annotation_string
 from repostyle._scan import scan_cached
 from repostyle._shared import (
     find_config_file,
@@ -26,6 +26,8 @@ from repostyle._shared import (
     walk_tree,
 )
 from repostyle.rules.records._record_imports import ModuleImports, collect_imports
+
+_DATACLASS_DECORATOR = frozenset({"dataclass"})
 
 
 @dataclass(frozen=True)
@@ -141,7 +143,7 @@ def _class_facts(path: Path, node: ast.ClassDef) -> ClassFacts:
         declared = [*positional, *arguments.kwonlyargs]
         params = tuple(argument.arg for argument in declared)
         positional_params = tuple(argument.arg for argument in positional)
-    elif _is_dataclass(node):
+    elif has_decorator(node, _DATACLASS_DECORATOR):
         params = tuple(
             member.target.id
             for member in node.body
@@ -194,18 +196,6 @@ def _first_party_roots(files: Sequence[tuple[Path, str]]) -> frozenset[str]:
             top = top.parent
         roots.add(top.stem)
     return frozenset(roots)
-
-
-def _is_dataclass(node: ast.ClassDef) -> bool:
-    """Reports whether a class carries a `dataclass` decorator."""
-    for decorator in node.decorator_list:
-        target = decorator.func if isinstance(decorator, ast.Call) else decorator
-        name = target.attr if isinstance(target, ast.Attribute) else None
-        if isinstance(target, ast.Name):
-            name = target.id
-        if name == "dataclass":
-            return True
-    return False
 
 
 def _is_exception(node: ast.ClassDef) -> bool:

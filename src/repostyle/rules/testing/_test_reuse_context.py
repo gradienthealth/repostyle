@@ -9,7 +9,12 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from repostyle._ast_helpers import FunctionNode, ScopeDefNode
+from repostyle._ast_helpers import (
+    FunctionNode,
+    ScopeDefNode,
+    import_bound_names,
+    is_star_import,
+)
 
 _BUILTINS = frozenset(dir(builtins))
 _DYNAMIC_NAMES = frozenset({"eval", "exec", "globals", "locals", "vars"})
@@ -158,15 +163,10 @@ class _ModuleBindingCollector:
 
     def _record_import(self, node: ast.Import | ast.ImportFrom) -> None:
         """Records bindings from an import nested in module control flow."""
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                self._record(alias.asname or alias.name.split(".", 1)[0])
-            return
-        for alias in node.names:
-            if alias.name == "*":
-                self.has_wildcard_import = True
-            else:
-                self._record(alias.asname or alias.name)
+        for name in import_bound_names(node):
+            self._record(name)
+        if is_star_import(node):
+            self.has_wildcard_import = True
 
     def _record_pattern(self, node: ast.AST) -> None:
         """Records capture names on a pattern before visiting its children."""
@@ -178,11 +178,7 @@ class _ModuleBindingCollector:
 
 def _has_wildcard_import(tree: ast.Module, collector: _ModuleBindingCollector) -> bool:
     """Reports whether module execution can bind names through `import *`."""
-    direct = any(
-        isinstance(statement, ast.ImportFrom)
-        and any(alias.name == "*" for alias in statement.names)
-        for statement in tree.body
-    )
+    direct = any(is_star_import(statement) for statement in tree.body)
     return direct or collector.has_wildcard_import
 
 
@@ -198,11 +194,10 @@ def _module_binding_collector(tree: ast.Module) -> _ModuleBindingCollector:
 def _raw_imports(tree: ast.Module) -> set[str]:
     """Returns names introduced by direct module imports."""
     return {
-        alias.asname or alias.name.split(".", 1)[0]
+        name
         for statement in tree.body
         if isinstance(statement, ast.Import | ast.ImportFrom)
-        for alias in statement.names
-        if alias.name != "*"
+        for name in import_bound_names(statement)
     }
 
 
@@ -211,11 +206,10 @@ def _rebound_module_names(
 ) -> set[str]:
     """Returns names whose module identity can change during definition."""
     direct_imports = Counter(
-        alias.asname or alias.name.split(".", 1)[0]
+        name
         for statement in tree.body
         if isinstance(statement, ast.Import | ast.ImportFrom)
-        for alias in statement.names
-        if alias.name != "*"
+        for name in import_bound_names(statement)
     )
     counts = direct_imports + collector.counts
     return {name for name, count in counts.items() if count > 1}

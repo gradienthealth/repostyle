@@ -18,7 +18,7 @@ import ast
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from repostyle._ast_helpers import FunctionNode
+from repostyle._ast_helpers import FunctionNode, is_string_statement
 from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import (
     RS_DELETED_PARAMETER,
@@ -49,7 +49,7 @@ def _deleted_parameter_violations(
     parameters = _parameter_names(node.args)
     if not parameters:
         return
-    start = 1 if _has_docstring(node.body) else 0
+    start = 1 if node.body and is_string_statement(node.body[0]) else 0
     for stmt in node.body[start:]:
         if not isinstance(stmt, ast.Delete):
             break
@@ -70,18 +70,6 @@ def _deleted_parameter_violations(
                 is_pure_param_delete = False
         if not is_pure_param_delete:
             break
-
-
-def _has_docstring(body: Sequence[ast.stmt]) -> bool:
-    """Reports whether `body` opens with a string-literal docstring."""
-    if not body:
-        return False
-    first = body[0]
-    return (
-        isinstance(first, ast.Expr)
-        and isinstance(first.value, ast.Constant)
-        and isinstance(first.value.value, str)
-    )
 
 
 def _iter_delete_targets(targets: Sequence[ast.expr]) -> Iterator[ast.expr]:

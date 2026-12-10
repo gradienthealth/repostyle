@@ -11,6 +11,8 @@ from repostyle._ast_helpers import (
     SCOPE_DEF_NODES,
     ComprehensionNode,
     ScopeDefNode,
+    import_bound_names,
+    is_star_import,
     is_type_alias,
 )
 from repostyle._shared import walk_tree
@@ -18,9 +20,9 @@ from repostyle._shared import walk_tree
 
 def has_wildcard_import(tree: ast.Module) -> bool:
     """Reports whether `tree` has any `from ... import *` in module scope."""
-    if not any(_is_wildcard_import(node) for node in walk_tree(tree)):
+    if not any(is_star_import(node) for node in walk_tree(tree)):
         return False
-    return any(_is_wildcard_import(node) for node in module_scope_nodes(tree))
+    return any(is_star_import(node) for node in module_scope_nodes(tree))
 
 
 def module_binding_counts(tree: ast.Module) -> Mapping[str, int]:
@@ -65,13 +67,6 @@ def nested_global_write_counts(tree: ast.Module) -> Mapping[str, int]:
         else:
             pending.extend(ast.iter_child_nodes(node))
     return counts
-
-
-def _is_wildcard_import(node: ast.AST) -> bool:
-    """Reports whether `node` is a `from ... import *` statement."""
-    return isinstance(node, ast.ImportFrom) and any(
-        alias.name == "*" for alias in node.names
-    )
 
 
 def _scope_global_writes(scope: ScopeDefNode) -> Counter[str]:
@@ -133,14 +128,8 @@ def _comprehension_outer_nodes(node: ComprehensionNode) -> list[ast.AST]:
 
 def _direct_module_bindings(node: ast.AST) -> Iterator[str]:
     """Yields every name bound directly at `node` in its enclosing scope."""
-    if isinstance(node, ast.Import):
-        for alias in node.names:
-            yield (alias.asname or alias.name).split(".")[0]
-        return
-    if isinstance(node, ast.ImportFrom):
-        for alias in node.names:
-            if alias.name != "*":
-                yield alias.asname or alias.name
+    if isinstance(node, ast.Import | ast.ImportFrom):
+        yield from import_bound_names(node)
         return
     yield from non_import_bindings(node)
 

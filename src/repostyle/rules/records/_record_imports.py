@@ -17,7 +17,9 @@ from pathlib import Path
 
 from repostyle._ast_helpers import (
     ScopeDefNode,
+    bare_target_names,
     import_bound_names,
+    is_star_import,
     is_type_alias,
     is_type_param,
 )
@@ -155,7 +157,7 @@ def _scan_module(
         for name in _direct_bindings(node):
             counts[name] += 1
         if isinstance(node, ast.Import | ast.ImportFrom):
-            has_star = has_star or _is_star_import(node)
+            has_star = has_star or is_star_import(node)
             has_aliased = has_aliased or _aliases_typing_import(node)
         else:
             assigned.update(_assignment_targets(node))
@@ -182,9 +184,9 @@ def _assignment_targets(node: ast.AST) -> Iterator[str]:
     """Yields bare target names bound by an assignment or type-alias node."""
     if isinstance(node, ast.Assign):
         for target in node.targets:
-            yield from _target_names(target)
+            yield from bare_target_names(target)
     elif isinstance(node, ast.AnnAssign) and node.value is not None:
-        yield from _target_names(node.target)
+        yield from bare_target_names(node.target)
     elif isinstance(node, ast.AugAssign | ast.NamedExpr) and isinstance(
         node.target, ast.Name
     ):
@@ -224,13 +226,6 @@ def _from_import_bindings(
         symbols[bound] = (alias.name, mod_parts)
         modules[bound] = (*mod_parts, alias.name)
     return symbols, modules
-
-
-def _is_star_import(node: ast.Import | ast.ImportFrom) -> bool:
-    """Reports whether `node` is a `from ... import *` statement."""
-    return isinstance(node, ast.ImportFrom) and any(
-        alias.name == "*" for alias in node.names
-    )
 
 
 def _is_type_checking_guard(node: ast.If) -> bool:
@@ -314,16 +309,3 @@ def _resolved_from_parts(node: ast.ImportFrom, relative: str) -> ModuleParts:
         return module_parts
     base = parent_parts[: len(parent_parts) - trim] if trim else parent_parts
     return (*base, *module_parts)
-
-
-def _target_names(target: ast.expr) -> Iterator[str]:
-    """Yields bare `Name` identifiers unpacked from an assignment target."""
-    pending: list[ast.expr] = [target]
-    while pending:
-        current = pending.pop()
-        if isinstance(current, ast.Name):
-            yield current.id
-        elif isinstance(current, ast.Tuple | ast.List):
-            pending.extend(current.elts)
-        elif isinstance(current, ast.Starred):
-            pending.append(current.value)

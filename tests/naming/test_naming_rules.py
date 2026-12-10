@@ -326,6 +326,8 @@ class TestCheckEqHashPairing:
             "class Plain:\n    x = 1\n",
             "@dataclass\nclass Money:\n    def __eq__(self, other): return True\n",
             "@attrs.define\nclass Money:\n    def __eq__(self, other): return True\n",
+            "@dataclass(eq=True)\nclass Money:\n    def __eq__(self, o): return True\n",
+            "@dc.dataclass\nclass Money:\n    def __eq__(self, other): return True\n",
             "class Money:\n"
             + "    def __eq__(self, other): return True\n"
             + "    __hash__ = None\n",
@@ -336,6 +338,8 @@ class TestCheckEqHashPairing:
             "neither-defined",
             "dataclass-exempt",
             "attrs-exempt",
+            "called-dataclass-exempt",
+            "module-alias-dataclass-exempt",
             "explicit-hash-none",
             "hash-without-eq-inherits-base",
         ],
