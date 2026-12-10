@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from functools import lru_cache
 from pathlib import Path
 
 from repostyle._shared import (
@@ -11,6 +12,7 @@ from repostyle._shared import (
     positive_int,
     relative_to_pyproject,
     repostyle_table,
+    string_list,
 )
 from repostyle.rules._violation import RS_PACKAGE_MODULE_COUNT, Violation
 
@@ -26,9 +28,10 @@ def check_package_module_count(path: Path) -> Iterator[Violation]:
     matches, file symlinks, and the modules of its subdirectories. A directory
     without `__init__.py`, such as `tests/`, counts the same way. The limit is
     `package-module-limit` (default 30) in the config file above the directory.
-    Over the limit, each counted module gets one finding at its first line. A
-    wide flat package hides its structure; subpackages grouped by concept make
-    the boundaries visible and enforceable with import contracts.
+    Over the limit, each counted module gets one finding at its first line; a
+    directory that cannot be listed gives none. A wide flat package hides its
+    structure; subpackages grouped by concept make the boundaries visible and
+    enforceable with import contracts.
     """
     if path.suffix != ".py" or path.name == "__init__.py" or path.is_symlink():
         return
@@ -38,15 +41,12 @@ def check_package_module_count(path: Path) -> Iterator[Violation]:
     limit = positive_int(
         table, _PACKAGE_MODULE_LIMIT_KEY, _DEFAULT_PACKAGE_MODULE_LIMIT
     )
-    count = sum(
-        1
-        for sibling in directory.iterdir()
-        if sibling.suffix == ".py"
-        and sibling.name != "__init__.py"
-        and sibling.is_file()
-        and not sibling.is_symlink()
-        and not matches_config_glob(sibling, config, table, "exclude")
-    )
+    excludes = string_list(table, "exclude")
+    try:
+        mtime_ns = directory.stat().st_mtime_ns
+        count = _module_count(directory, mtime_ns, config, excludes)
+    except OSError:
+        return
     if count <= limit:
         return
     name = relative_to_pyproject(directory, config)
@@ -56,4 +56,31 @@ def check_package_module_count(path: Path) -> Iterator[Violation]:
         RS_PACKAGE_MODULE_COUNT,
         f"package '{name}' has {count} modules (limit {limit}); "
         + "group them into subpackages by concept",
+    )
+
+
+@lru_cache(maxsize=256)
+def _module_count(
+    directory: Path,
+    _mtime_ns: int,
+    config: Path | None,
+    excludes: tuple[str, ...],
+) -> int:
+    """Counts the direct modules of `directory` that RS085 limits.
+
+    `_mtime_ns` only keys the cache: adding or removing an entry changes the
+    directory's modification time, so a cached count is never stale.
+
+    Raises:
+        OSError: When the directory cannot be listed.
+    """
+    exclude_table = {"exclude": excludes}
+    return sum(
+        1
+        for sibling in directory.iterdir()
+        if sibling.suffix == ".py"
+        and sibling.name != "__init__.py"
+        and sibling.is_file()
+        and not sibling.is_symlink()
+        and not matches_config_glob(sibling, config, exclude_table, "exclude")
     )

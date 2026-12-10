@@ -78,6 +78,12 @@ class TestExpandPaths:
         second = target if second_arg == "file" else nested
         assert expand_paths([tmp_path, second]) == [target]
 
+    def test_SymlinkSortedFirst_KeepsTheRealFile(self, tmp_path: Path) -> None:
+        target = tmp_path / "m0.py"
+        _ = target.write_text("x = 1\n", encoding="utf-8")
+        (tmp_path / "alias.py").symlink_to(target.name)
+        assert expand_paths([tmp_path]) == [target]
+
     @pytest.mark.parametrize(
         ("globs", "dropped", "kept"),
         [

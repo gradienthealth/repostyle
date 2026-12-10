@@ -10,6 +10,7 @@ from repostyle.rules import (
     check_package_module_count,
     severity_of,
 )
+from repostyle.runner import lint_path
 
 _LIMITED = "[tool.repostyle]\npackage-module-limit = 3\n"
 
@@ -89,13 +90,26 @@ class TestCheckPackageModuleCount:
         violations = list(check_package_module_count(modules[0]))
         assert "has 2 modules (limit 1)" in violations[0].message
 
-    def test_UndecodableSiblings_StillCount(self, tmp_path: Path) -> None:
+    def test_UndecodableSiblingsOfADecodableModule_StillCount(
+        self, tmp_path: Path
+    ) -> None:
         checked = _write_modules(tmp_path, "src/wren", 1, _LIMITED)[0]
-        for index in range(3):
-            latin = tmp_path / "src" / "wren" / f"latin_{index}.py"
-            _ = latin.write_bytes(b"NAME = '\xff'\n")
+        latin = [tmp_path / "src" / "wren" / f"latin_{index}.py" for index in range(3)]
+        for path in latin:
+            _ = path.write_bytes(b"NAME = '\xff'\n")
         violations = list(check_package_module_count(checked))
         assert "has 4 modules (limit 3)" in violations[0].message
+        assert lint_path(latin[0], {RS_PACKAGE_MODULE_COUNT}) == []
+
+    def test_UnlistableDirectory_ReportsNothing(self, tmp_path: Path) -> None:
+        modules = _write_modules(tmp_path, "src/wren", 4, _LIMITED)
+        directory = modules[0].parent
+        directory.chmod(0o300)
+        try:
+            violations = list(check_package_module_count(modules[0]))
+        finally:
+            directory.chmod(0o755)
+        assert violations == []
 
     def test_Severity_IsWarning(self) -> None:
         assert severity_of(RS_PACKAGE_MODULE_COUNT) is Severity.WARNING
