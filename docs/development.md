@@ -79,7 +79,7 @@ Read the existing check's docstring before changing behavior. A new rule needs e
 1. Implement the check in the subject module of its theme package.
 1. Register its checker in the per-file table that fits (`_python_rules.py`, `_documentation_rules.py`, or `_testing_rules.py`), in `PACKAGE_RULES` in `_registry.py` for a whole-package rule, or in `rules/java/__init__.py` for a Java rule. A warning also goes in `RULE_SEVERITY` in `_registry.py`.
 1. For a fixable rule, add `(rule_id, fixer)` to `FIXERS` in `_fixers.py` at the position it must run in.
-1. Re-export the public surface with explicit same-name aliases in the matching `rules/_exports_*.py` module (`_exports_core.py`, `_exports_ids_a_to_m.py`, `_exports_ids_n_to_z.py`, `_exports_prose_checks.py`, `_exports_code_checks.py`, or `_exports_fixes.py`); `rules/__init__.py` star-imports them and derives `__all__` from them. Raise the export count in `tests/test_rules.py` to match.
+1. Re-export the public surface with explicit same-name aliases in the matching `rules/_exports_*.py` module (`_exports_core.py` for the core API and fixers, `_exports_ids.py`, `_exports_prose_checks.py`, or `_exports_code_checks.py`); `rules/__init__.py` star-imports them and derives `__all__` from them. Raise the export count in `tests/test_rules.py` to match.
 1. Add its explanation metadata to `rules/catalog.toml`.
 1. Add focused behavior tests under the matching `tests/` subdirectory. In `docs/rules.md`, add its row and update the rule total and severity counts; a fixable rule also gets a row in `docs/configuration.md`.
 
