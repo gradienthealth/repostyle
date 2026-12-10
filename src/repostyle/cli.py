@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 from contextlib import ExitStack
@@ -19,7 +20,15 @@ from repostyle.rules import ALL_RULE_IDS
 from repostyle.runner import baseline_opted_out, expand_paths
 
 
-def main(argv: list[str] | None = None) -> int:
+def console_main() -> int:
+    """Runs the `repostyle` command, linting in up to one worker per CPU.
+
+    The console script and `python -m repostyle.cli` start here.
+    """
+    return main(default_jobs=os.cpu_count() or 1)
+
+
+def main(argv: list[str] | None = None, *, default_jobs: int = 1) -> int:
     """Lints the given paths, or explains a rule, and returns the exit code.
 
     Dispatches to the `explain` subcommand when it leads the arguments;
@@ -27,11 +36,16 @@ def main(argv: list[str] | None = None) -> int:
     cannot be resolved, or a baseline write is refused; 1 when an
     error-severity finding remains or a file was fixed; and 0 otherwise.
     `explain` returns 2 for an unknown id and 0 otherwise.
+
+    Args:
+        default_jobs: The worker count when the arguments pass no `--jobs`. It
+            is 1 by default, since a spawned worker re-runs the calling script,
+            which may call `main` again outside a `__main__` guard.
     """
     args = sys.argv[1:] if argv is None else argv
     if args and args[0] == "explain":
         return _run_explain(args[1:])
-    return _run_lint(args)
+    return _run_lint(args, default_jobs)
 
 
 def _run_explain(argv: list[str]) -> int:
@@ -74,7 +88,7 @@ class _Scope(NamedTuple):
     """The expanded files grouped by config root, each with its own rules."""
 
 
-def _run_lint(argv: list[str]) -> int:
+def _run_lint(argv: list[str], default_jobs: int) -> int:
     """Resolves the rule set, optionally fixes, and reports each path.
 
     A directory argument is expanded to the lintable files beneath it before
@@ -83,7 +97,7 @@ def _run_lint(argv: list[str]) -> int:
     settings and baseline, and reported in expansion order. The diff base comes
     from the first argument's repository.
     """
-    options = parse_args(argv)
+    options = parse_args(argv, default_jobs=default_jobs)
     scope = _resolve_scope(options)
     if scope is None:
         return 2
@@ -170,4 +184,4 @@ def _write_baselines(
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(console_main())

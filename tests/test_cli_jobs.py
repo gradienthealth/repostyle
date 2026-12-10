@@ -53,6 +53,8 @@ def test_value(input_path):
 
 _SELECT = '["RS001", "RS005", "RS029"]'
 
+_IMPORT_MAIN = "from repostyle.cli import main\n"
+
 # A per-file finding (RS001) and a package one (RS029), which only the second
 # of two sibling projects promotes to an error; each module names its own
 # helper, so no module uses another's.
@@ -147,16 +149,81 @@ class TestJobs:
     def test_ScriptFromStandardInput_LintsWithoutWorkers(self, tmp_path: Path) -> None:
         """A spawned worker cannot import a script read from standard input."""
         _ = _write_tree(tmp_path)
-        script = "from repostyle.cli import main\nraise SystemExit(main(['.']))\n"
-        result = subprocess.run(
-            [sys.executable, "-"],
-            input=script,
-            cwd=tmp_path,
-            env=_environment(),
-            capture_output=True,
-            text=True,
-            check=False,
+        script = f"{_IMPORT_MAIN}raise SystemExit(main(['--jobs', '2', '.']))\n"
+        result = _run_python(tmp_path, "-", stdin=script)
+        assert result.returncode == 1
+        assert result.stdout.count("RS001") == _FILE_COUNT
+
+    def test_ScriptCallingMainUnguarded_LintsWithoutWorkers(
+        self, tmp_path: Path
+    ) -> None:
+        """A worker would re-run the script, so `main` lints in one process."""
+        _ = _write_tree(tmp_path)
+        script = tmp_path / "lint.py"
+        _ = script.write_text(
+            f"{_IMPORT_MAIN}raise SystemExit(main(['.']))\n", encoding="utf-8"
         )
+        result = _run_python(tmp_path, str(script))
+        assert result.returncode == 1
+        assert result.stdout.count("RS001") == _FILE_COUNT
+        assert result.stderr == _run_cli(tmp_path, "--jobs", "1", ".").stderr
+
+    def test_ConsoleEntry_PrintsWhatASerialRunPrints(self, tmp_path: Path) -> None:
+        """`python -m repostyle.cli` uses workers when given no `--jobs`."""
+        _ = _write_tree(tmp_path)
+        default = _run_cli(tmp_path, ".")
+        serial = _run_cli(tmp_path, "--jobs", "1", ".")
+        assert default.returncode == serial.returncode == 1
+        assert default.stdout == serial.stdout
+        assert default.stderr == serial.stderr
+
+    def test_ContextAwareWarnings_CallerFilterTurnsWarningsIntoParseFailures(
+        self, tmp_path: Path
+    ) -> None:
+        """Context-aware filters are missing from `warnings.filters`."""
+        _ = _write_tree(tmp_path, extra="regex = '\\d'\n", select='["RS001"]')
+        script = (
+            f"import warnings\n{_IMPORT_MAIN}"
+            + "with warnings.catch_warnings():\n"
+            + "    warnings.simplefilter('error', SyntaxWarning)\n"
+            + "    code = main(['--jobs', '2', '.'])\n"
+            + "raise SystemExit(code)\n"
+        )
+        result = _run_python(tmp_path, "-X", "context_aware_warnings=1", "-c", script)
+        assert result.returncode == 1
+        assert result.stdout.count("parse-error") == _FILE_COUNT
+
+    def test_ContextAwareWarnings_WriteBaselineRefusesParseFailures(
+        self, tmp_path: Path
+    ) -> None:
+        _ = _write_tree(tmp_path, extra="regex = '\\d'\n", select='["RS001"]')
+        script = (
+            f"import warnings\n{_IMPORT_MAIN}"
+            + "with warnings.catch_warnings():\n"
+            + "    warnings.simplefilter('error', SyntaxWarning)\n"
+            + "    code = main(['--write-baseline', '--jobs', '2', '.'])\n"
+            + "raise SystemExit(code)\n"
+        )
+        result = _run_python(tmp_path, "-X", "context_aware_warnings=1", "-c", script)
+        assert result.returncode == 2
+        assert "does not parse, so no baseline was written" in result.stderr
+        assert not (tmp_path / DEFAULT_BASELINE_NAME).exists()
+
+    def test_FilterCategoryInGuardedMain_LintsWithoutWorkers(
+        self, tmp_path: Path
+    ) -> None:
+        """A worker skips the `__main__` guard, so it lacks the category."""
+        _ = _write_tree(tmp_path)
+        script = tmp_path / "lint.py"
+        _ = script.write_text(
+            f"import warnings\n{_IMPORT_MAIN}"
+            + "if __name__ == '__main__':\n"
+            + "    class Custom(Warning): ...\n"
+            + "    warnings.simplefilter('ignore', Custom)\n"
+            + "    raise SystemExit(main(['--jobs', '2', '.']))\n",
+            encoding="utf-8",
+        )
+        result = _run_python(tmp_path, str(script))
         assert result.returncode == 1
         assert result.stdout.count("RS001") == _FILE_COUNT
 
@@ -267,8 +334,16 @@ def _run_cli(
 ) -> subprocess.CompletedProcess[str]:
     """Runs the CLI in a new process, under a `-W` option when one is given."""
     options = ["-W", warnings] if warnings else []
+    return _run_python(directory, *options, "-m", "repostyle.cli", *arguments)
+
+
+def _run_python(
+    directory: Path, *arguments: str, stdin: str = ""
+) -> subprocess.CompletedProcess[str]:
+    """Runs this Python in `directory`, reading `stdin` as input."""
     return subprocess.run(
-        [sys.executable, *options, "-m", "repostyle.cli", *arguments],
+        [sys.executable, *arguments],
+        input=stdin,
         cwd=directory,
         env=_environment(),
         capture_output=True,

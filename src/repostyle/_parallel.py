@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import multiprocessing
-import pickle
 import sys
 import warnings
 from collections.abc import Generator, Iterator, Mapping, Sequence
@@ -116,18 +115,22 @@ def _start_workers(count: int, jobs: int) -> ProcessPoolExecutor | None:
 
     The pass stays in this process when it is too small to repay the workers,
     when a spawned worker could not import the caller's `__main__` module, as
-    for a script read from standard input, and when the caller's warning
-    filters cannot be sent to a worker.
+    for a script read from standard input, and when a worker could not apply
+    the caller's warning filters. Under context-aware warnings the active
+    filters live in the caller's context rather than in `warnings.filters`, and
+    a filter's category must be importable by name in a new process.
     """
     workers = min(jobs, count)
     if sys.platform == "win32":
         workers = min(workers, _WINDOWS_MAX_WORKERS)
-    if workers <= 1 or count < _MIN_PARALLEL_FILES or not _main_is_importable():
-        return None
     filters = list(warnings.filters)
-    try:
-        _ = pickle.dumps(filters)
-    except pickle.PicklingError:
+    if (
+        workers <= 1
+        or count < _MIN_PARALLEL_FILES
+        or sys.flags.context_aware_warnings
+        or not _main_is_importable()
+        or not all(_is_importable(row[2]) for row in filters)
+    ):
         return None
     return ProcessPoolExecutor(
         max_workers=workers,
@@ -135,6 +138,24 @@ def _start_workers(count: int, jobs: int) -> ProcessPoolExecutor | None:
         initializer=_start_worker,
         initargs=(filters,),
     )
+
+
+def _is_importable(category: type | tuple[type, ...]) -> bool:
+    """Reports whether a new process can import each class in `category`.
+
+    A class in `__main__` may sit behind the caller's `__main__` guard, which a
+    spawned worker does not run, and a class defined in a function or in a
+    module with no import spec has no name to import it by.
+    """
+    for cls in category if isinstance(category, tuple) else (category,):
+        module = sys.modules.get(cls.__module__)
+        if (
+            cls.__module__ == "__main__"
+            or "<locals>" in cls.__qualname__
+            or getattr(module, "__spec__", None) is None
+        ):
+            return False
+    return True
 
 
 def _main_is_importable() -> bool:

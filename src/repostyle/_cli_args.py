@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import argparse
-import os
 from pathlib import Path
 
 
-def parse_args(argv: list[str]) -> argparse.Namespace:
+def parse_args(argv: list[str], *, default_jobs: int) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="repostyle")
     _ = parser.add_argument("paths", nargs="*", type=Path)
     _ = parser.add_argument(
@@ -35,11 +34,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     _ = parser.add_argument(
         "--jobs",
         type=_job_count,
-        default=os.cpu_count() or 1,
+        default=default_jobs,
         metavar="N",
         help=(
             "lint files in up to N worker processes; 1 lints in this process "
-            + "(default: one per CPU)"
+            + "(default: one per CPU for the repostyle command)"
         ),
     )
     _ = parser.add_argument(

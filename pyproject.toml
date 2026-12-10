@@ -44,7 +44,7 @@ gates = [
 ]
 
 [project.scripts]
-repostyle = "repostyle.cli:main"
+repostyle = "repostyle.cli:console_main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
