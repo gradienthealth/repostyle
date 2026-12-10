@@ -7,7 +7,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._shared import config_run, find_config_file, find_project_config
+from repostyle._shared import find_config_file, find_project_config
 from repostyle.rules import Violation
 from repostyle.runner import PARSE_FAILURE, lint_package, lint_path, resolve_rules
 
@@ -44,17 +44,16 @@ def resolve_projects(
     Raises:
         ValueError: When any of those config files holds an invalid setting.
     """
-    with config_run():
-        configs = dict.fromkeys(find_project_config(path) for path in (*roots, *paths))
-        rules = {config: resolve_rules(config) for config in configs}
-        arguments: dict[Path, Path] = {}
-        for root in roots:
-            _ = arguments.setdefault(Path(os.path.abspath(root)), root)
-        grouped: dict[tuple[Path, Path | None], list[Path]] = {}
-        for path in paths:
-            config = find_project_config(path)
-            key = (_scan_root(path, config, arguments), config)
-            grouped.setdefault(key, []).append(path)
+    configs = dict.fromkeys(find_project_config(path) for path in (*roots, *paths))
+    rules = {config: resolve_rules(config) for config in configs}
+    arguments: dict[Path, Path] = {}
+    for root in roots:
+        _ = arguments.setdefault(Path(os.path.abspath(root)), root)
+    grouped: dict[tuple[Path, Path | None], list[Path]] = {}
+    for path in paths:
+        config = find_project_config(path)
+        key = (_scan_root(path, config, arguments), config)
+        grouped.setdefault(key, []).append(path)
     return tuple(
         Project(root, tuple(group), *rules[config])
         for (root, config), group in grouped.items()
@@ -87,14 +86,13 @@ def lint_projects(
 
     Returns findings keyed by each path's resolved location.
     """
-    with config_run():
-        return {
-            path: violations
-            for project in projects
-            for path, violations in lint_package(
-                project.paths, project.enabled, root_paths=[project.root]
-            ).items()
-        }
+    return {
+        path: violations
+        for project in projects
+        for path, violations in lint_package(
+            project.paths, project.enabled, root_paths=[project.root]
+        ).items()
+    }
 
 
 def baseline_rules(

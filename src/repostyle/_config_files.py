@@ -4,37 +4,52 @@ The settings live in a `repostyle.toml` at its top level, or under
 `[tool.repostyle]` in a `pyproject.toml`, so a repository with no Python
 packaging -- a Java service, say -- configures the linter the same way.
 
-Lookups are remembered for one run, opened with `config_run`; outside a run
-each call reads the files afresh.
+Every lookup is cached on the file or directory it reads plus that entry's
+modification time and size, so an edit misses the cache from any caller.
 """
 
 from __future__ import annotations
 
+import functools
+import os
 import tomllib
-from collections.abc import Generator, Mapping
-from contextlib import contextmanager
-from contextvars import ContextVar
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Final
 
 from repostyle._config_values import is_str_mapping
 
 
-@contextmanager
-def config_run() -> Generator[None]:
-    """Shares one memory of config files across everything a run looks up.
+def cache_by_file[F: Path | None, *Ts, R](
+    function: Callable[[F, *Ts], R],
+) -> Callable[[F, *Ts], R]:
+    """Caches `function` on its leading path plus that path's stamp.
 
-    The memory ends with the outermost block, so a later run reads edited files
-    afresh; a block inside an open run joins it.
+    A changed, created, or deleted file misses the cache, so a long-lived
+    process sees an edit without being told. A call that raises caches nothing
+    and raises again on the next lookup.
     """
-    if _ACTIVE_RUN.get() is not None:
-        yield
-        return
-    token = _ACTIVE_RUN.set(_ConfigLookups())
+
+    @functools.cache
+    def stamped(path: F, _stamp: tuple[int, int] | None, /, *args: *Ts) -> R:
+        return function(path, *args)
+
+    @functools.wraps(function)
+    def lookup(path: F, /, *args: *Ts) -> R:
+        return stamped(path, _file_stamp(path), *args)
+
+    return lookup
+
+
+def _file_stamp(path: Path | None) -> tuple[int, int] | None:
+    """Returns `(st_mtime_ns, st_size)` for `path`, or `None` when absent."""
+    if path is None:
+        return None
     try:
-        yield
-    finally:
-        _ACTIVE_RUN.reset(token)
+        status = os.stat(path)
+    except OSError:
+        return None
+    return status.st_mtime_ns, status.st_size
 
 
 def find_config_file(start: Path) -> Path | None:
@@ -45,7 +60,14 @@ def find_config_file(start: Path) -> Path | None:
     A directory holding both files answers with `repostyle.toml`, the file that
     exists only to configure this linter.
     """
-    return _lookups().nearest(_directory_of(start))
+    return next(
+        (
+            present[0]
+            for directory in _directories_up(start)
+            if (present := _config_files_in(directory))
+        ),
+        None,
+    )
 
 
 def find_project_config(start: Path) -> Path | None:
@@ -63,7 +85,14 @@ def find_project_config(start: Path) -> Path | None:
         ValueError: When a `pyproject.toml` on the way up is not UTF-8, since
             whether it bounds a project cannot be told.
     """
-    return _lookups().project(_directory_of(start))
+    return next(
+        (
+            config
+            for directory in _directories_up(start)
+            if (config := _project_config_in(directory)) is not None
+        ),
+        None,
+    )
 
 
 def is_project_root(directory: Path) -> bool:
@@ -74,7 +103,19 @@ def is_project_root(directory: Path) -> bool:
     Raises:
         ValueError: When its `pyproject.toml` is not UTF-8.
     """
-    return _lookups().project_config_in(directory) is not None
+    return _project_config_in(directory) is not None
+
+
+def _project_config_in(directory: Path) -> Path | None:
+    """Returns the config file in `directory` that holds repostyle settings."""
+    return next(
+        (
+            config
+            for config in _config_files_in(directory)
+            if config.name == "repostyle.toml" or config_table(config) is not None
+        ),
+        None,
+    )
 
 
 def repostyle_table(pyproject: Path | None) -> Mapping[str, object]:
@@ -98,74 +139,34 @@ def config_table(config: Path | None) -> Mapping[str, object] | None:
         ValueError: When the file is not UTF-8, so its settings cannot be read
             and silently ignoring them would lint with the wrong rules.
     """
-    return None if config is None else _lookups().table(config)
+    return None if config is None else _read_table(config)
 
 
-class _ConfigLookups:
-    """Remembers config files and their settings for one run."""
-
-    def __init__(self) -> None:
-        self._nearest: dict[Path, Path | None] = {}
-        self._projects: dict[Path, Path | None] = {}
-        self._tables: dict[Path, Mapping[str, object] | None] = {}
-
-    def nearest(self, directory: Path) -> Path | None:
-        """Returns the nearest config file at or above `directory`."""
-        if directory not in self._nearest:
-            found = next(
-                (
-                    directory / name
-                    for name in _CONFIG_FILE_NAMES
-                    if (directory / name).is_file()
-                ),
-                None,
-            )
-            if found is None and directory.parent != directory:
-                found = self.nearest(directory.parent)
-            self._nearest[directory] = found
-        return self._nearest[directory]
-
-    def project(self, directory: Path) -> Path | None:
-        """Returns the project config file at or above `directory`."""
-        if directory not in self._projects:
-            found = self.project_config_in(directory)
-            if found is None and directory.parent != directory:
-                found = self.project(directory.parent)
-            self._projects[directory] = found
-        return self._projects[directory]
-
-    def project_config_in(self, directory: Path) -> Path | None:
-        """Returns the config file in `directory` that holds settings."""
-        config = directory / "repostyle.toml"
-        if config.is_file():
-            return config
-        config = directory / "pyproject.toml"
-        return config if self.table(config) is not None else None
-
-    def table(self, config: Path) -> Mapping[str, object] | None:
-        """Returns the settings `config` holds, reading it once."""
-        if config not in self._tables:
-            self._tables[config] = _read_table(config)
-        return self._tables[config]
-
-
-_ACTIVE_RUN: Final[ContextVar[_ConfigLookups | None]] = ContextVar(
-    "repostyle_config_run", default=None
-)
 _CONFIG_FILE_NAMES = ("repostyle.toml", "pyproject.toml")
 _EMPTY_TABLE: Final[Mapping[str, object]] = {}
 
 
-def _directory_of(start: Path) -> Path:
+@cache_by_file
+def _config_files_in(directory: Path) -> tuple[Path, ...]:
+    """Returns the config files `directory` holds, `repostyle.toml` first.
+
+    Keyed on the directory's own stamp, which changes when an entry is added or
+    removed.
+    """
+    return tuple(
+        directory / name for name in _CONFIG_FILE_NAMES if (directory / name).is_file()
+    )
+
+
+def _directories_up(start: Path) -> Iterator[Path]:
+    """Yields the directory of `start` and each of its parents."""
     start = start.resolve()
-    return start if start.is_dir() else start.parent
+    directory = start if start.is_dir() else start.parent
+    yield directory
+    yield from directory.parents
 
 
-def _lookups() -> _ConfigLookups:
-    """Returns the active run's lookups, or fresh ones outside a run."""
-    return _ACTIVE_RUN.get() or _ConfigLookups()
-
-
+@cache_by_file
 def _read_table(config: Path) -> Mapping[str, object] | None:
     """Reads the repostyle settings from `config`.
 

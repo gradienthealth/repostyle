@@ -10,7 +10,7 @@ from typing import NamedTuple
 
 from repostyle import baseline as baseline_file
 from repostyle._cli_args import parse_args, parse_explain_args
-from repostyle._shared import config_run, find_config_file
+from repostyle._shared import find_config_file
 from repostyle.baseline import DEFAULT_BASELINE_NAME, Baseline
 from repostyle.changed_lines import DiffScope, resolve_diff_base
 from repostyle.explain import discovery_hint, explain_rule
@@ -50,8 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args and args[0] == "explain":
         return _run_explain(args[1:])
-    with config_run():
-        return _run_lint(args)
+    return _run_lint(args)
 
 
 def _run_explain(argv: list[str]) -> int:
@@ -141,11 +140,7 @@ def _run_lint(argv: list[str]) -> int:
     scope = _resolve_scope(options)
     if scope is None:
         return 2
-    writing = options.write_baseline or options.update_baseline
-    if writing and baseline_opted_out(scope.roots):
-        print(_OPTED_OUT, file=sys.stderr)
-        return 2
-    if writing:
+    if options.write_baseline or options.update_baseline:
         return _write_baseline(options, scope)
     reporting = _resolve_reporting(options, scope)
     if reporting is None:
@@ -270,10 +265,10 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
 
     Returns `None` after reporting the problem on stderr when a path argument
     does not exist or any config the run consults cannot be read or holds an
-    invalid setting, so neither is mistaken for a clean run. Every config is
-    consulted here, package scans included, before any finding prints. Writing
-    a baseline with no path argument scans the working directory, since a
-    baseline covers a tree rather than a file list.
+    invalid setting, so neither is mistaken for a clean run, and when a repo
+    opted out of a baseline refuses to write one, before any package scan.
+    Writing a baseline with no path argument scans the working directory, since
+    a baseline covers a tree rather than a file list.
     """
     missing = [path for path in options.paths if not path.exists()]
     if missing:
@@ -283,6 +278,9 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
     writing = options.write_baseline or options.update_baseline
     roots = options.paths or ([Path.cwd()] if writing else [])
     try:
+        if writing and baseline_opted_out(roots):
+            print(_OPTED_OUT, file=sys.stderr)
+            return None
         paths = expand_paths(roots)
         projects = resolve_projects(paths, roots)
         package = lint_projects(projects)

@@ -5,10 +5,10 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Iterator
-from functools import lru_cache
 from pathlib import Path
 
 from repostyle._shared import (
+    cache_by_file,
     comment_text,
     find_config_file,
     is_prose_comment,
@@ -154,7 +154,7 @@ def check_imperative_docstring_opening(path: Path, source: str) -> Iterator[Viol
         )
 
 
-@lru_cache(maxsize=128)
+@cache_by_file
 def _effective_pattern(pyproject: Path | None) -> re.Pattern[str]:
     r"""Returns the opening-verb regex built from this repo's effective verbs.
 
@@ -175,7 +175,7 @@ def _effective_pattern(pyproject: Path | None) -> re.Pattern[str]:
     return re.compile("^(" + "|".join(escaped) + ")\\b")
 
 
-@lru_cache(maxsize=128)
+@cache_by_file
 def _effective_conjugations(pyproject: Path | None) -> dict[str, str]:
     """Returns the verb-to-conjugation map, adjusted for this repo's config.
 

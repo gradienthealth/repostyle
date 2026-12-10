@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import tomllib
 from collections.abc import Mapping
-from functools import lru_cache
 from pathlib import Path
 
 from repostyle._shared import (
+    cache_by_file,
     find_config_file,
     is_object_list,
     is_str_mapping,
@@ -15,7 +15,6 @@ from repostyle._shared import (
 )
 
 
-@lru_cache(maxsize=128)
 def entry_point_names(anchor: Path) -> tuple[str, ...]:
     """Lists the functions `[project.scripts]` names as entry points.
 
@@ -48,7 +47,7 @@ def public_decorators(anchor: Path) -> frozenset[str]:
     return frozenset(_string_list(pyproject, "public-decorators"))
 
 
-@lru_cache(maxsize=128)
+@cache_by_file
 def public_modules(pyproject: Path) -> tuple[str, ...]:
     """Reads the `public-modules` glob list from a pyproject file."""
     return _string_list(pyproject, "public-modules")
@@ -60,7 +59,7 @@ def public_names(anchor: Path | None) -> tuple[str, ...]:
     return _string_list(pyproject, "public-names") if pyproject is not None else ()
 
 
-@lru_cache(maxsize=128)
+@cache_by_file
 def _load_pyproject(pyproject: Path) -> Mapping[str, object]:
     try:
         return tomllib.loads(pyproject.read_text(encoding="utf-8"))
@@ -68,7 +67,7 @@ def _load_pyproject(pyproject: Path) -> Mapping[str, object]:
         return {}
 
 
-@lru_cache(maxsize=128)
+@cache_by_file
 def _string_list(pyproject: Path, key: str) -> tuple[str, ...]:
     """Returns a configured list-of-strings setting, empty when it is unset."""
     value = repostyle_table(pyproject).get(key, [])
