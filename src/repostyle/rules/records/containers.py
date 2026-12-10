@@ -20,6 +20,7 @@ from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
+from repostyle._shared import walk_tree
 from repostyle.rules._violation import RS_MUTABLE_CONTAINER_EXPOSURE, Violation
 from repostyle.rules.records._class_index import build_index
 from repostyle.rules.records._container_annotations import (
@@ -82,12 +83,15 @@ def _check_module(
     repo_index: RepoClassIndex,
 ) -> Iterator[Violation]:
     """Yields RS080 violations for public returns and frozen fields."""
+    has_nested = _has_nested_class(tree)
     for stmt in tree.body:
         if isinstance(stmt, _FUNCTION_NODES):
-            yield from _check_module_function(stmt, stdlib)
+            yield from _check_module_function(stmt, stdlib, has_nested=has_nested)
         elif isinstance(stmt, ast.ClassDef):
-            yield from _check_module_class(stmt, path, mod_parts, stdlib, repo_index)
-        else:
+            yield from _check_module_class(
+                stmt, path, mod_parts, stdlib, repo_index, has_nested=has_nested
+            )
+        elif has_nested:
             yield from _check_nested_frozen_classes(
                 (stmt,), stdlib, stdlib.module_bound_names
             )
@@ -99,27 +103,40 @@ def _check_module_class(
     mod_parts: ModuleParts,
     stdlib: StdlibImports,
     repo_index: RepoClassIndex,
+    *,
+    has_nested: bool,
 ) -> Iterator[Violation]:
-    """Checks one module-level class for frozen fields and public methods."""
+    """Checks one module-level class for frozen fields and public methods.
+
+    Classes nested in its body are checked only when `has_nested` is set.
+    """
     class_shadowed = stdlib.module_bound_names | class_scope_bindings(stmt)
     yield from _check_frozen_fields(stmt, stdlib, class_shadowed)
     if not stmt.name.startswith("_") and repo_index.has_only_known_bases(
         ClassEntry(path, mod_parts, stmt)
     ):
         yield from _check_public_methods(stmt, stdlib, class_shadowed)
-    yield from _check_nested_frozen_classes(stmt.body, stdlib, class_shadowed)
+    if has_nested:
+        yield from _check_nested_frozen_classes(stmt.body, stdlib, class_shadowed)
 
 
 def _check_module_function(
-    stmt: _FunctionNode, stdlib: StdlibImports
+    stmt: _FunctionNode, stdlib: StdlibImports, *, has_nested: bool
 ) -> Iterator[Violation]:
-    """Checks one module-level function and any frozen classes inside it."""
+    """Checks one module-level function and any frozen classes inside it.
+
+    Classes nested in its body are checked only when `has_nested` is set.
+    """
+    is_checked = not stmt.name.startswith("_") and stmt.returns is not None
+    if not is_checked and not has_nested:
+        return
     func_shadowed = stdlib.module_bound_names | function_scope_bindings(stmt)
-    if not stmt.name.startswith("_"):
+    if is_checked:
         violation = _return_violation(stmt, None, stdlib, func_shadowed)
         if violation is not None:
             yield violation
-    yield from _check_nested_frozen_classes(stmt.body, stdlib, func_shadowed)
+    if has_nested:
+        yield from _check_nested_frozen_classes(stmt.body, stdlib, func_shadowed)
 
 
 def _check_nested_frozen_classes(
@@ -189,6 +206,12 @@ def _check_public_methods(
         violation = _return_violation(member, cls.name, stdlib, method_shadowed)
         if violation is not None:
             yield violation
+
+
+def _has_nested_class(tree: ast.Module) -> bool:
+    """Reports whether `tree` defines a class anywhere below its top level."""
+    top_level = sum(isinstance(node, ast.ClassDef) for node in tree.body)
+    return sum(isinstance(node, ast.ClassDef) for node in walk_tree(tree)) > top_level
 
 
 def _return_violation(

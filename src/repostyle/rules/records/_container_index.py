@@ -27,7 +27,6 @@ from repostyle.rules.records._record_annotations import dotted_parts
 from repostyle.rules.records._record_imports import (
     ModuleImports,
     ModuleParts,
-    collect_imports,
     module_parts,
 )
 
@@ -44,7 +43,7 @@ def build_repo_class_index(index: PackageIndex) -> RepoClassIndex:
     stdlib_imports: dict[Path, StdlibImports] = {}
     for path, tree, relative in index.sources:
         mod_parts = module_parts(relative)
-        mod_imports = collect_imports(tree, relative, index.first_party_names[path])
+        mod_imports = index.imports[path]
         imports[path] = mod_imports
         module_bound = direct_scope_bindings(tree.body)
         stdlib_imports[path] = collect_stdlib_imports(tree, mod_imports, module_bound)

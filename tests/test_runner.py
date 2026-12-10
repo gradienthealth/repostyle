@@ -1,4 +1,12 @@
 import ast
+import asyncio
+import contextvars
+import gc
+import symtable
+import sys
+import types
+import weakref
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -16,6 +24,7 @@ from repostyle.runner import (
     PARSE_FAILURE,
     find_config_file,
     fix_path,
+    lint_package,
     lint_path,
     load_config,
     resolve_enabled_rules,
@@ -259,6 +268,63 @@ class TestLintPathParseFailure:
         target = tmp_path / "doc.md"
         _ = target.write_text("def broken(:\n", encoding="utf-8")
         assert lint_path(target, set(ALL_RULE_IDS)) == []
+
+
+class TestParseLifetime:
+    def test_RepeatedLintPathCalls_ParseOncePerCall(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Every rule shares one call's parse, and no call keeps it afterward.
+
+        A parse resolves the source's scopes, so counting the scope tables
+        built for `<source>` counts parses.
+        """
+        target = tmp_path / "x.py"
+        _ = target.write_text(f"# {target}\nvalue = 1\n", encoding="utf-8")
+        parsed: list[str] = []
+        build_table = symtable.symtable
+
+        def counting_symtable(
+            code: str, filename: str, compile_type: str
+        ) -> symtable.SymbolTable:
+            if filename == "<source>":
+                parsed.append(code)
+            return build_table(code, filename, compile_type)
+
+        monkeypatch.setattr(symtable, "symtable", counting_symtable)
+        _ = lint_path(target, set(ALL_RULE_IDS))
+        _ = lint_path(target, set(ALL_RULE_IDS))
+        assert len(parsed) == 2
+
+    def test_AsyncioPartlyImported_LintsAsIfNoTaskRuns(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A thread importing asyncio can expose it before `current_task`."""
+        target = tmp_path / "x.py"
+        _ = target.write_text(f"# {target}\nVALUE = 1\n", encoding="utf-8")
+        expected = lint_path(target, set(ALL_RULE_IDS))
+        monkeypatch.setitem(sys.modules, "asyncio", types.ModuleType("asyncio"))
+        assert lint_path(target, set(ALL_RULE_IDS)) == expected
+
+    def test_ClosedScan_ReleasesTheTaskThatOpenedIt(self, tmp_path: Path) -> None:
+        """A context copied in a task's scan does not keep the task alive."""
+        copies: list[contextvars.Context] = []
+        tasks: weakref.WeakSet[asyncio.Task[object]] = weakref.WeakSet()
+
+        def copying_paths() -> Iterator[Path]:
+            copies.append(contextvars.copy_context())
+            yield tmp_path / "x.py"
+
+        async def lint_in_task() -> object:
+            task = asyncio.current_task()
+            assert task is not None
+            tasks.add(task)
+            return lint_package(copying_paths(), set[str]())
+
+        _ = asyncio.run(lint_in_task())
+        _ = gc.collect()
+        assert len(copies) == 1
+        assert len(tasks) == 0
 
 
 class TestLoadConfig:

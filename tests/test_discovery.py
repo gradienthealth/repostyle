@@ -1,8 +1,10 @@
+import symtable
 from pathlib import Path
 
 import pytest
 
 from repostyle.rules import (
+    ALL_RULE_IDS,
     RS_SHOULD_BE_PRIVATE,
 )
 from repostyle.runner import (
@@ -127,6 +129,33 @@ class TestExpandPaths:
 
 
 class TestLintPackage:
+    def test_EveryPackageRule_ParsesEachFileOnce(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Every package rule reads every file, so each must share one parse.
+
+        The package outnumbers any small cache bound, and each source names
+        `tmp_path` so no earlier test has parsed it. A parse resolves the
+        source's scopes, so counting the scope tables built for `<source>`
+        counts parses.
+        """
+        paths = [tmp_path / f"mod_{number}.py" for number in range(300)]
+        for path in paths:
+            _ = path.write_text(f"# {path}\n{_HELPER_MODULE}", encoding="utf-8")
+        parsed: list[str] = []
+        build_table = symtable.symtable
+
+        def counting_symtable(
+            code: str, filename: str, compile_type: str
+        ) -> symtable.SymbolTable:
+            if filename == "<source>":
+                parsed.append(code)
+            return build_table(code, filename, compile_type)
+
+        monkeypatch.setattr(symtable, "symtable", counting_symtable)
+        _ = lint_package(paths, ALL_RULE_IDS, root_paths=[tmp_path])
+        assert len(parsed) == len(paths)
+
     def test_RootPathsOverride_ScansTheOriginalArgumentsTree(
         self, tmp_path: Path
     ) -> None:

@@ -16,10 +16,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from repostyle._ast_helpers import is_type_alias, is_type_param
+from repostyle._shared import walk_tree
 
 _ALIASED_TYPING_MODULES = frozenset({"dataclasses", "typing", "typing_extensions"})
 _TYPING_IGNORED_BASES = frozenset({"Generic", "Protocol"})
 _TYPING_MODULES = frozenset({"typing", "typing_extensions"})
+# The only expressions that bind or assign a name themselves; any other
+# expression binds through a `Name` beneath it.
+_BINDING_EXPRS = (ast.Name, ast.NamedExpr)
 
 ModuleParts = tuple[str, ...]
 SymbolTarget = tuple[str, ModuleParts]
@@ -57,8 +61,7 @@ def collect_imports(
     tree: ast.Module, relative: str, first_party_names: frozenset[str]
 ) -> ModuleImports:
     """Collects single-binding module-level imports and typing-safety flags."""
-    counts = count_bindings(tree.body)
-    has_star, has_aliased, assigned = _scan_module_flags(tree)
+    counts, has_star, has_aliased, assigned = _scan_module(tree)
     unique: frozenset[str] = (
         frozenset()
         if has_star
@@ -127,6 +130,64 @@ def module_parts(relative: str) -> ModuleParts:
     return parts[:-1] if parts and parts[-1] == "__init__" else parts
 
 
+def _scan_module(
+    tree: ast.Module,
+) -> tuple[Counter[str], bool, bool, frozenset[str]]:
+    """Scans `tree` once for binding counts and its import and assign flags.
+
+    Returns:
+        The `count_bindings` counts of the module body, whether it
+        star-imports, whether it aliases a typing or dataclasses import, and
+        the names any assignment binds.
+    """
+    counts: Counter[str] = Counter()
+    has_star = False
+    has_aliased = False
+    assigned: set[str] = set()
+    for node in walk_tree(tree):
+        if isinstance(node, ast.expr) and not isinstance(node, _BINDING_EXPRS):
+            continue
+        for name in _direct_bindings(node):
+            counts[name] += 1
+        if isinstance(node, ast.Import | ast.ImportFrom):
+            has_star = has_star or _is_star_import(node)
+            has_aliased = has_aliased or _aliases_typing_import(node)
+        else:
+            assigned.update(_assignment_targets(node))
+    return counts, has_star, has_aliased, frozenset(assigned)
+
+
+def _aliases_typing_import(node: ast.Import | ast.ImportFrom) -> bool:
+    """Reports whether `node` aliases an import from typing or dataclasses."""
+    if isinstance(node, ast.Import):
+        return any(
+            alias.asname is not None
+            and alias.name.split(".")[0] in _ALIASED_TYPING_MODULES
+            for alias in node.names
+        )
+    root = (node.module or "").split(".")[0]
+    return (
+        node.level == 0
+        and root in _ALIASED_TYPING_MODULES
+        and any(alias.asname is not None for alias in node.names)
+    )
+
+
+def _assignment_targets(node: ast.AST) -> Iterator[str]:
+    """Yields bare target names bound by an assignment or type-alias node."""
+    if isinstance(node, ast.Assign):
+        for target in node.targets:
+            yield from _target_names(target)
+    elif isinstance(node, ast.AnnAssign) and node.value is not None:
+        yield from _target_names(node.target)
+    elif isinstance(node, ast.AugAssign | ast.NamedExpr) and isinstance(
+        node.target, ast.Name
+    ):
+        yield node.target.id
+    elif is_type_alias(node):
+        yield node.name.id
+
+
 def _direct_bindings(node: ast.AST) -> Iterator[str]:
     """Yields names bound or declared `global`/`nonlocal` at `node`."""
     if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store | ast.Del):
@@ -158,6 +219,13 @@ def _from_import_bindings(
         symbols[bound] = (alias.name, mod_parts)
         modules[bound] = (*mod_parts, alias.name)
     return symbols, modules
+
+
+def _is_star_import(node: ast.Import | ast.ImportFrom) -> bool:
+    """Reports whether `node` is a `from ... import *` statement."""
+    return isinstance(node, ast.ImportFrom) and any(
+        alias.name == "*" for alias in node.names
+    )
 
 
 def _is_type_checking_guard(node: ast.If) -> bool:
@@ -252,48 +320,6 @@ def _resolved_from_parts(node: ast.ImportFrom, relative: str) -> ModuleParts:
         return module_parts
     base = parent_parts[: len(parent_parts) - trim] if trim else parent_parts
     return (*base, *module_parts)
-
-
-def _scan_module_flags(tree: ast.Module) -> tuple[bool, bool, frozenset[str]]:
-    """Scans `tree` for star imports, aliased typing imports, and assigns."""
-    has_star = False
-    has_aliased = False
-    assigned: set[str] = set()
-    pending: list[ast.AST] = list(tree.body)
-    while pending:
-        node = pending.pop()
-        if isinstance(node, ast.ImportFrom):
-            has_star = has_star or any(alias.name == "*" for alias in node.names)
-            root = (node.module or "").split(".")[0]
-            if node.level == 0 and root in _ALIASED_TYPING_MODULES:
-                has_aliased = has_aliased or any(
-                    alias.asname is not None for alias in node.names
-                )
-        elif isinstance(node, ast.Import):
-            has_aliased = has_aliased or any(
-                alias.asname is not None
-                and alias.name.split(".")[0] in _ALIASED_TYPING_MODULES
-                for alias in node.names
-            )
-        else:
-            assigned.update(_assignment_targets(node))
-            pending.extend(ast.iter_child_nodes(node))
-    return has_star, has_aliased, frozenset(assigned)
-
-
-def _assignment_targets(node: ast.AST) -> Iterator[str]:
-    """Yields bare target names bound by an assignment or type-alias node."""
-    if isinstance(node, ast.Assign):
-        for target in node.targets:
-            yield from _target_names(target)
-    elif isinstance(node, ast.AnnAssign) and node.value is not None:
-        yield from _target_names(node.target)
-    elif isinstance(node, ast.AugAssign | ast.NamedExpr) and isinstance(
-        node.target, ast.Name
-    ):
-        yield node.target.id
-    elif is_type_alias(node):
-        yield node.name.id
 
 
 def _target_names(target: ast.expr) -> Iterator[str]:

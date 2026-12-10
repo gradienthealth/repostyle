@@ -16,6 +16,7 @@ from repostyle._discovery import (
 from repostyle._discovery import (
     expand_paths as _expand_paths,
 )
+from repostyle._scan import scan
 from repostyle._shared import (
     config_table,
     is_str_list,
@@ -259,6 +260,7 @@ def _rule_id_set(config: Mapping[str, object], key: str) -> frozenset[str]:
     return frozenset(raw)
 
 
+@scan()
 def lint_path(path: Path, enabled: AbstractSet[str]) -> Sequence[Violation]:
     """Lints one file with the enabled rules.
 
@@ -296,6 +298,7 @@ def _parse_failure(source: str) -> Violation | None:
     return Violation(failure.line, failure.col, PARSE_FAILURE, message)
 
 
+@scan()
 def lint_package(
     paths: Iterable[Path],
     enabled: AbstractSet[str],
@@ -340,6 +343,7 @@ def lint_package(
     return {path: violations for path, violations in kept.items() if violations}
 
 
+@scan()
 def fix_path(path: Path, enabled: AbstractSet[str]) -> bool:
     """Applies each enabled fixable rule to `path` in place, reporting change.
 

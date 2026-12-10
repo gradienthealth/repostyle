@@ -20,7 +20,12 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from repostyle._shared import find_config_file, positive_int, repostyle_table
+from repostyle._shared import (
+    find_config_file,
+    positive_int,
+    repostyle_table,
+    walk_tree,
+)
 from repostyle.rules._violation import (
     RS_FORWARDED_COLLABORATOR,
     RS_PARALLEL_CONSTRUCTION,
@@ -198,7 +203,7 @@ def _construction_sites(index: PackageIndex, min_pairs: int) -> list[_Constructi
     """Collects the keyword-heavy constructor calls of resolvable classes."""
     sites: list[_ConstructionSite] = []
     for path, tree, relative in index.sources:
-        for node in ast.walk(tree):
+        for node in walk_tree(tree):
             if not isinstance(node, ast.Call) or len(node.keywords) < min_pairs:
                 continue
             target = index.resolve(node, path)

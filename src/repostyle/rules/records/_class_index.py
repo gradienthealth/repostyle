@@ -11,17 +11,21 @@ index, since a fake often shares the name of the class it stands in for.
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 
 from repostyle._ast_helpers import parse_annotation_string
+from repostyle._scan import scan_cached
 from repostyle._shared import (
     find_config_file,
     is_test_file,
     parse_python,
     relative_to_pyproject,
+    walk_tree,
 )
+from repostyle.rules.records._record_imports import ModuleImports, collect_imports
 
 # A method definition, sync or async
 MethodDef = ast.FunctionDef | ast.AsyncFunctionDef
@@ -59,6 +63,14 @@ class PackageIndex:
     )
     """Per module, the names it binds to first-party classes or modules."""
 
+    @cached_property
+    def imports(self) -> Mapping[Path, ModuleImports]:
+        """Per module, its import and binding facts, read once on first use."""
+        return {
+            path: collect_imports(tree, relative, self.first_party_names[path])
+            for path, tree, relative in self.sources
+        }
+
     def resolve(self, call: ast.Call, path: Path) -> ClassFacts | None:
         """Returns the first-party class `call` constructs, if it resolves."""
         func, bound = call.func, self.first_party_names.get(path, frozenset())
@@ -74,7 +86,16 @@ class PackageIndex:
 
 
 def build_index(files: Sequence[tuple[Path, str]]) -> PackageIndex:
-    """Indexes the resolvable first-party classes of the non-test `files`."""
+    """Indexes the resolvable first-party classes of the non-test `files`.
+
+    Within a scan the rules that read it share a single build. Readers must
+    leave it unchanged.
+    """
+    return _build_index(tuple(files))
+
+
+@scan_cached
+def _build_index(files: tuple[tuple[Path, str], ...]) -> PackageIndex:
     index = PackageIndex()
     class_defs: dict[str, list[ClassFacts]] = {}
     function_names: set[str] = set()
@@ -153,7 +174,7 @@ def _first_party_names(tree: ast.Module, roots: frozenset[str]) -> frozenset[str
     guard, or inside a function.
     """
     names = {node.name for node in tree.body if isinstance(node, ast.ClassDef)}
-    for node in ast.walk(tree):
+    for node in walk_tree(tree):
         if isinstance(node, ast.ImportFrom) and (
             node.level > 0 or (node.module or "").split(".")[0] in roots
         ):
