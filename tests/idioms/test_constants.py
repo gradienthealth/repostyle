@@ -1,4 +1,3 @@
-import sys
 from pathlib import Path
 
 import pytest
@@ -6,9 +5,6 @@ import pytest
 from repostyle.rules import RS_FINAL_CONSTANT, check_final_constant
 
 _PY = Path("src/pkg/mod.py")
-_REQUIRES_PEP695 = pytest.mark.skipif(
-    sys.version_info < (3, 12), reason="PEP 695 syntax requires Python 3.12+"
-)
 
 
 class TestCheckFinalConstantFlags:
@@ -276,9 +272,7 @@ class TestCheckFinalConstantExemptions:
     @pytest.mark.parametrize(
         "source",
         [
-            pytest.param(
-                "type IDS = list[int]\n", id="pep695-type", marks=_REQUIRES_PEP695
-            ),
+            pytest.param("type IDS = list[int]\n", id="pep695-type"),
             pytest.param(
                 "from typing import TypeAlias\nIDS: TypeAlias = list[int]\n",
                 id="explicit-type-alias",

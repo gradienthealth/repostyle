@@ -1,4 +1,3 @@
-import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -7,9 +6,6 @@ import pytest
 from repostyle.rules import check_mutable_container_exposure
 
 _WritePackage = Callable[[dict[str, str]], list[tuple[Path, str]]]
-_REQUIRES_PEP695 = pytest.mark.skipif(
-    sys.version_info < (3, 12), reason="PEP 695 syntax requires Python 3.12+"
-)
 
 
 class TestMutableContainerNegatives:
@@ -264,12 +260,10 @@ class TestMutableContainerNegatives:
             ),
             pytest.param(
                 "def items[list]() -> list:\n    raise NotImplementedError\n",
-                marks=_REQUIRES_PEP695,
                 id="type-param-rebound-list",
             ),
             pytest.param(
                 "type list = tuple[int, ...]\ndef items() -> list:\n    return ()\n",
-                marks=_REQUIRES_PEP695,
                 id="type-alias-rebound-list",
             ),
         ],

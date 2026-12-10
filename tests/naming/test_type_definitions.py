@@ -1,4 +1,3 @@
-import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -12,11 +11,6 @@ from repostyle.runner import lint_package
 
 _TreeWriter = Callable[..., list[tuple[Path, str]]]
 
-# A `type` statement is a SyntaxError before 3.12, so no module holds one there
-_REQUIRES_PEP695 = pytest.mark.skipif(
-    sys.version_info < (3, 12), reason="PEP 695 syntax requires Python 3.12+"
-)
-
 
 class TestCheckDuplicateTypeDefinition:
     @pytest.mark.parametrize(
@@ -25,12 +19,10 @@ class TestCheckDuplicateTypeDefinition:
             pytest.param(
                 "type _Row = Mapping[str, Any]\n",
                 "type _Record = Mapping[str, Any]\n",
-                marks=_REQUIRES_PEP695,
             ),
             pytest.param(
                 "type _Row = Mapping[str, Any]\n",
                 "type _Row = Mapping[\n    str,\n    Any,\n]\n",
-                marks=_REQUIRES_PEP695,
             ),
             (
                 "from typing import TypeAlias\n\n_Row: TypeAlias = Mapping[str, Any]\n",
@@ -39,12 +31,10 @@ class TestCheckDuplicateTypeDefinition:
             pytest.param(
                 "type Row = Mapping[str, Any]\n",
                 "from typing import TypeAlias\n\n_Row: TypeAlias = Mapping[str, Any]\n",
-                marks=_REQUIRES_PEP695,
             ),
             pytest.param(
                 'type _Row = "Mapping[str, Any]"\n',
                 "from typing import TypeAlias\n\n_Row: TypeAlias = 'Mapping[str, Any]'\n",
-                marks=_REQUIRES_PEP695,
             ),
             (
                 "class Keep(enum.StrEnum):\n    KEEP = 'keep'\n    OTHER = 'other'\n",
@@ -284,7 +274,6 @@ class TestCheckDuplicateTypeDefinition:
         assert len(messages) == 40
         assert all(", and 36 more;" in message for message in messages)
 
-    @_REQUIRES_PEP695
     def test_AliasesWithDifferentTypeParameterBounds_NoViolation(
         self, write_tree: _TreeWriter
     ) -> None:
