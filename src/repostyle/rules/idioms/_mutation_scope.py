@@ -12,7 +12,15 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from repostyle._ast_helpers import COMPREHENSION_NODES, FUNCTION_NODES, FunctionNode
+from repostyle._ast_helpers import (
+    COMPREHENSION_NODES,
+    FUNCTION_NODES,
+    FunctionNode,
+    bare_target_names,
+    definition_header_nodes,
+    import_bound_names,
+    unpack_target,
+)
 from repostyle.rules.idioms._mutation_types import (
     is_mutable_annotation,
     local_mutable_names,
@@ -164,8 +172,8 @@ def _iter_own_nodes(
             pending.extend(reversed(_class_def_children(node, current_shadowed)))
             continue
         if isinstance(node, (*FUNCTION_NODES, ast.Lambda)):
-            children = _definition_time_children(node)
-            pending.extend((child, current_shadowed) for child in reversed(children))
+            header = definition_header_nodes(node)
+            pending.extend((child, current_shadowed) for child in reversed(header))
             continue
         if isinstance(node, COMPREHENSION_NODES):
             if _has_plain_comp_targets(node):
@@ -180,7 +188,7 @@ def _iter_own_nodes(
 
 def _class_def_children(node: ast.ClassDef, shadowed: frozenset[str]) -> list[OwnNode]:
     """Pairs a nested class's header and body with their shadowed sets."""
-    header = [(child, shadowed) for child in _definition_time_children(node)]
+    header = [(child, shadowed) for child in definition_header_nodes(node)]
     own = _own_body_bindings(node.body)
     class_shadowed = (
         shadowed | own.rebound | own.declared_global | own.declared_nonlocal
@@ -198,7 +206,7 @@ def _comprehension_children(
     inner = shadowed
     for generator in node.generators:
         items.append((generator.iter, inner))
-        inner = inner | frozenset(_bare_target_names(generator.target))
+        inner = inner | frozenset(bare_target_names(generator.target))
         items.extend((clause, inner) for clause in generator.ifs)
     if isinstance(node, ast.DictComp):
         items.extend([(node.key, inner), (node.value, inner)])
@@ -243,7 +251,7 @@ def _own_body_bindings(statements: Sequence[ast.stmt]) -> BodyBindings:
         if isinstance(node, _NESTED_SCOPE_NODES):
             if isinstance(node, (*FUNCTION_NODES, ast.ClassDef)):
                 rebound.add(node.name)
-            pending.extend(_definition_time_children(node))
+            pending.extend(definition_header_nodes(node))
         elif isinstance(node, ast.Global):
             declared_global.update(node.names)
         elif isinstance(node, ast.Nonlocal):
@@ -265,30 +273,10 @@ def _statement_rebindings(node: ast.AST) -> list[str]:
     if isinstance(node, ast.expr) and not isinstance(node, ast.NamedExpr):
         return []
     names = [
-        name for target in _rebind_targets(node) for name in _bare_target_names(target)
+        name for target in _rebind_targets(node) for name in bare_target_names(target)
     ]
     names.extend(_other_rebindings(node))
     return names
-
-
-def _bare_target_names(target: ast.expr) -> Iterator[str]:
-    """Yields bare `Name` identifiers directly bound by `target`."""
-    for leaf in unpack_target(target):
-        if isinstance(leaf, ast.Name):
-            yield leaf.id
-
-
-def unpack_target(target: ast.expr) -> Iterator[ast.expr]:
-    """Unpacks tuple, list, and starred assignment targets to leaf nodes."""
-    pending: list[ast.expr] = [target]
-    while pending:
-        current = pending.pop()
-        if isinstance(current, ast.Tuple | ast.List):
-            pending.extend(reversed(current.elts))
-        elif isinstance(current, ast.Starred):
-            pending.append(current.value)
-        else:
-            yield current
 
 
 def _other_rebindings(node: ast.AST) -> Iterator[str]:
@@ -296,8 +284,7 @@ def _other_rebindings(node: ast.AST) -> Iterator[str]:
     if isinstance(node, ast.ExceptHandler) and node.name is not None:
         yield node.name
     elif isinstance(node, ast.Import | ast.ImportFrom):
-        for alias in node.names:
-            yield (alias.asname or alias.name).split(".")[0]
+        yield from import_bound_names(node)
     elif isinstance(node, ast.MatchAs | ast.MatchStar) and node.name is not None:
         yield node.name
     elif isinstance(node, ast.MatchMapping) and node.rest is not None:
@@ -325,21 +312,8 @@ def _walrus_nodes(node: ast.AST) -> Iterator[ast.NamedExpr]:
     while pending:
         current = pending.pop()
         if isinstance(current, _NESTED_SCOPE_NODES):
-            pending.extend(_definition_time_children(current))
+            pending.extend(definition_header_nodes(current))
             continue
         if isinstance(current, ast.NamedExpr):
             yield current
         pending.extend(ast.iter_child_nodes(current))
-
-
-def _definition_time_children(node: ast.AST) -> list[ast.AST]:
-    """Returns header expressions evaluated in the enclosing defining scope."""
-    if isinstance(node, FUNCTION_NODES):
-        kw_defaults = [d for d in node.args.kw_defaults if d is not None]
-        return [*node.decorator_list, *node.args.defaults, *kw_defaults]
-    if isinstance(node, ast.Lambda):
-        kw_defaults = [d for d in node.args.kw_defaults if d is not None]
-        return [*node.args.defaults, *kw_defaults]
-    if isinstance(node, ast.ClassDef):
-        return [*node.decorator_list, *node.bases, *node.keywords]
-    return []

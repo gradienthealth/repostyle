@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 from typing import NamedTuple
 
+from repostyle._ast_helpers import has_decorator, is_string_statement
 from repostyle._shared import (
     LIST_ITEM_PATTERN,
     SECTION_ENTRY_PATTERN,
@@ -169,6 +170,8 @@ _PROSE_SECTION_HEADERS = frozenset({"Note:", "Notes:"})
 
 _CODE_SECTION_HEADERS = frozenset({"Example:", "Examples:"})
 
+_DATACLASS_DECORATOR = frozenset({"dataclass"})
+
 InternalSECTION_HEADERS = (
     _ENTRY_SECTION_HEADERS | _PROSE_SECTION_HEADERS | _CODE_SECTION_HEADERS
 )
@@ -190,19 +193,9 @@ class InternalProseUnit(NamedTuple):
 def internal_field_has_docstring(body: list[ast.stmt], index: int) -> bool:
     """Reports whether the statement after a field is a string docstring."""
     following = body[index + 1] if index + 1 < len(body) else None
-    return (
-        isinstance(following, ast.Expr)
-        and isinstance(following.value, ast.Constant)
-        and isinstance(following.value.value, str)
-    )
+    return is_string_statement(following)
 
 
 def internal_has_dataclass_decorator(node: ast.ClassDef) -> bool:
     """Reports whether a class carries a dataclass decorator."""
-    for decorator in node.decorator_list:
-        target = decorator.func if isinstance(decorator, ast.Call) else decorator
-        if isinstance(target, ast.Name) and target.id == "dataclass":
-            return True
-        if isinstance(target, ast.Attribute) and target.attr == "dataclass":
-            return True
-    return False
+    return has_decorator(node, _DATACLASS_DECORATOR)

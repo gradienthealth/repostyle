@@ -7,6 +7,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from repostyle._ast_helpers import is_star_import, is_string_statement
 from repostyle.rules.idioms._constant_tokens import physical_lines
 from repostyle.rules.idioms._final_bindings import TypingBindings
 
@@ -90,12 +91,7 @@ def _header_end_line(tree: ast.Module) -> int:
     body = tree.body
     position = 0
     end_line = 0
-    if (
-        body
-        and isinstance(body[0], ast.Expr)
-        and isinstance(body[0].value, ast.Constant)
-        and isinstance(body[0].value.value, str)
-    ):
+    if body and is_string_statement(body[0]):
         end_line = body[0].end_lineno or body[0].lineno
         position = 1
     while position < len(body):
@@ -127,7 +123,7 @@ def _merge_into_typing_import(
             or stmt.col_offset != 0
             or stmt.level != 0
             or stmt.module != "typing"
-            or any(alias.name == "*" for alias in stmt.names)
+            or is_star_import(stmt)
             or not any(alias.asname is None for alias in stmt.names)
         ):
             continue

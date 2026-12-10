@@ -39,11 +39,36 @@ SCOPE_DEF_NODES: Final = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 STATEMENT_HOLDERS: Final = (ast.stmt, ast.excepthandler, ast.match_case)
 
 
-def has_decorator(node: FunctionNode, names: frozenset[str] | set[str]) -> bool:
+def bare_target_names(target: ast.expr) -> Iterator[str]:
+    """Yields the bare `Name` identifiers an assignment target binds."""
+    for leaf in unpack_target(target):
+        if isinstance(leaf, ast.Name):
+            yield leaf.id
+
+
+def definition_header_nodes(node: ast.AST) -> tuple[ast.AST, ...]:
+    """Returns the header expressions a definition evaluates outside its body.
+
+    These are a function's or lambda's decorators and defaults, and a class's
+    decorators, bases, and keywords. Annotations are not included, and any
+    other node has none.
+    """
+    if isinstance(node, FUNCTION_NODES):
+        kw_defaults = [d for d in node.args.kw_defaults if d is not None]
+        return (*node.decorator_list, *node.args.defaults, *kw_defaults)
+    if isinstance(node, ast.Lambda):
+        kw_defaults = [d for d in node.args.kw_defaults if d is not None]
+        return (*node.args.defaults, *kw_defaults)
+    if isinstance(node, ast.ClassDef):
+        return (*node.decorator_list, *node.bases, *node.keywords)
+    return ()
+
+
+def has_decorator(node: ScopeDefNode, names: frozenset[str] | set[str]) -> bool:
     """Reports whether the definition carries a decorator named in `names`.
 
-    Match both the bare (`@override`) and dotted (`@typing.override`) forms,
-    comparing only the final attribute name, and see through a decorator call
+    Matches both the bare (`@override`) and dotted (`@typing.override`) forms,
+    comparing only the final attribute name, and sees through a decorator call
     (`@cache()`) to the name it applies.
     """
     for decorator in node.decorator_list:
@@ -69,6 +94,22 @@ def import_bound_names(node: ast.Import | ast.ImportFrom) -> Iterator[str]:
 def is_dunder(name: str) -> bool:
     """Reports whether a name is a double-underscore special name."""
     return name.startswith("__") and name.endswith("__")
+
+
+def is_star_import(node: ast.AST) -> bool:
+    """Reports whether `node` is a `from ... import *` statement."""
+    return isinstance(node, ast.ImportFrom) and any(
+        alias.name == "*" for alias in node.names
+    )
+
+
+def is_string_statement(statement: ast.AST | None) -> bool:
+    """Reports whether `statement` is a bare string literal statement."""
+    return (
+        isinstance(statement, ast.Expr)
+        and isinstance(statement.value, ast.Constant)
+        and isinstance(statement.value.value, str)
+    )
 
 
 def is_type_alias(node: ast.AST) -> TypeGuard[ast.TypeAlias]:
@@ -106,3 +147,16 @@ def simple_name(node: ast.expr) -> str | None:
     if isinstance(node, ast.Attribute):
         return node.attr
     return None
+
+
+def unpack_target(target: ast.expr) -> Iterator[ast.expr]:
+    """Unpacks tuple, list, and starred assignment targets to leaf nodes."""
+    pending: list[ast.expr] = [target]
+    while pending:
+        current = pending.pop()
+        if isinstance(current, ast.Tuple | ast.List):
+            pending.extend(reversed(current.elts))
+        elif isinstance(current, ast.Starred):
+            pending.append(current.value)
+        else:
+            yield current

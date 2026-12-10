@@ -13,7 +13,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._ast_helpers import FUNCTION_NODES, STATEMENT_HOLDERS
+from repostyle._ast_helpers import FUNCTION_NODES, STATEMENT_HOLDERS, unpack_target
 from repostyle._shared import is_test_file, parse_python
 from repostyle.rules._violation import RS_ARGUMENT_MUTATION, Violation
 from repostyle.rules.idioms._mutation_scope import (
@@ -26,7 +26,6 @@ from repostyle.rules.idioms._mutation_scope import (
     function_facts,
     function_scope,
     module_bound_names,
-    unpack_target,
 )
 
 _ATTR_MUTATORS = frozenset({"setattr", "delattr"})

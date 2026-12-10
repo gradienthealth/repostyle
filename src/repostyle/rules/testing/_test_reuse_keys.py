@@ -6,7 +6,7 @@ import ast
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from repostyle._ast_helpers import FunctionNode, ScopeDefNode
+from repostyle._ast_helpers import FunctionNode, ScopeDefNode, is_string_statement
 from repostyle._config_values import is_object_list
 from repostyle.rules.testing._test_reuse_context import ImportContext, ReuseFunction
 
@@ -173,10 +173,8 @@ def _simple_assignment_value(statement: ast.stmt) -> ast.expr | None:
 
 def without_docstring(statements: Sequence[ast.stmt]) -> tuple[ast.stmt, ...]:
     """Returns body statements after an optional leading docstring."""
-    if statements and isinstance(statements[0], ast.Expr):
-        value = statements[0].value
-        if isinstance(value, ast.Constant) and isinstance(value.value, str):
-            return tuple(statements[1:])
+    if statements and is_string_statement(statements[0]):
+        return tuple(statements[1:])
     return tuple(statements)
 
 
