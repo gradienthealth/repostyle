@@ -11,7 +11,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator
 
-from repostyle._ast_helpers import parse_annotation_string
+from repostyle._ast_helpers import parse_annotation_string, root_name, simple_name
 
 _MUTABLE_CONSTRUCTOR_NAMES = frozenset(
     {
@@ -93,7 +93,7 @@ def _annotation_step(node: ast.expr) -> tuple[bool, tuple[ast.expr, ...]]:
 
 def _inspect_subscript(annotation: ast.Subscript) -> tuple[bool, tuple[ast.expr, ...]]:
     """Checks a subscripted annotation, returning `(is_mutable, unwrapped)`."""
-    wrapper = _simple_name(annotation.value)
+    wrapper = simple_name(annotation.value)
     if wrapper in _UNION_WRAPPERS:
         if isinstance(annotation.slice, ast.Tuple):
             return False, tuple(annotation.slice.elts)
@@ -110,7 +110,7 @@ def _is_mutable_type_ref(node: ast.expr) -> bool:
     if isinstance(node, ast.Attribute):
         return (
             node.attr in _MUTABLE_ANNOTATION_NAMES
-            and _root_name(node) in _MUTABLE_MODULES
+            and root_name(node) in _MUTABLE_MODULES
         )
     return False
 
@@ -143,7 +143,7 @@ def _is_mutable_value(value: ast.expr) -> bool:
     if isinstance(func, ast.Attribute):
         if (
             func.attr in _MUTABLE_CONSTRUCTOR_NAMES
-            and _root_name(func) in _MUTABLE_MODULES
+            and root_name(func) in _MUTABLE_MODULES
         ):
             return True
         if (
@@ -153,20 +153,3 @@ def _is_mutable_value(value: ast.expr) -> bool:
         ):
             return True
     return False
-
-
-def _root_name(node: ast.Attribute) -> str | None:
-    """Returns the leftmost `Name` identifier of a dotted attribute chain."""
-    current: ast.expr = node.value
-    while isinstance(current, ast.Attribute):
-        current = current.value
-    return current.id if isinstance(current, ast.Name) else None
-
-
-def _simple_name(node: ast.expr) -> str | None:
-    """Returns the final identifier of a `Name` or `Attribute` expression."""
-    if isinstance(node, ast.Name):
-        return node.id
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    return None

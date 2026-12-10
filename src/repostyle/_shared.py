@@ -224,6 +224,11 @@ def is_test_file(path: Path) -> bool:
     return PYTHON.is_test_file(path)
 
 
+def is_test_class(node: ast.ClassDef) -> bool:
+    """Reports whether a class is a pytest test class, collected by name."""
+    return TEST_CLASS_PATTERN.match(node.name) is not None
+
+
 def join_source_lines(source: str, lines: Sequence[str]) -> str:
     """Rejoins edited `lines`, keeping the line endings of `source`.
 

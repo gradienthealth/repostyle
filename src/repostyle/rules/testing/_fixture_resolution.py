@@ -7,16 +7,17 @@ from collections.abc import Iterator, Mapping
 from functools import lru_cache
 from typing import Final
 
+from repostyle._ast_helpers import FunctionNode
 from repostyle._shared import (
     walk_tree,
 )
 
 
 def internal_reached_names(
-    function: InternalTestFunction,
+    function: FunctionNode,
     owner: str,
-    scopes: Mapping[tuple[str, str], InternalTestFunction],
-    helpers: Mapping[str, InternalTestFunction],
+    scopes: Mapping[tuple[str, str], FunctionNode],
+    helpers: Mapping[str, FunctionNode],
     seen: set[str] | None = None,
     *,
     should_resolve_fixtures: bool = True,
@@ -71,10 +72,10 @@ def internal_referenced_names(node: ast.AST) -> frozenset[str]:
 
 
 def _requested_fixtures(
-    function: InternalTestFunction,
+    function: FunctionNode,
     owner: str,
-    scopes: Mapping[tuple[str, str], InternalTestFunction],
-) -> list[InternalTestFunction] | None:
+    scopes: Mapping[tuple[str, str], FunctionNode],
+) -> list[FunctionNode] | None:
     """Returns the fixtures a definition requests, or `None` if one is foreign.
 
     A parameter resolves against the holding class first and the module next,
@@ -82,7 +83,7 @@ def _requested_fixtures(
     from `conftest.py` or from pytest itself and can supply anything.
     """
     arguments = function.args
-    requested: list[InternalTestFunction] = []
+    requested: list[FunctionNode] = []
     for argument in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs):
         if argument.arg in _SELF_ARGUMENTS or argument.arg in _INERT_PYTEST_FIXTURES:
             continue
@@ -130,7 +131,7 @@ def internal_restates_content(operand: ast.expr) -> bool:
 
 def internal_scoped_functions(
     tree: ast.AST,
-) -> Iterator[tuple[str, InternalTestFunction]]:
+) -> Iterator[tuple[str, FunctionNode]]:
     """Yields every function beside the name of the class that holds it.
 
     A function defined at module level takes the empty string, so the two
@@ -145,9 +146,6 @@ def internal_scoped_functions(
     for node in getattr(tree, "body", []):
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             yield ("", node)
-
-
-InternalTestFunction = ast.AsyncFunctionDef | ast.FunctionDef
 
 
 def _subscript_key_ids(node: ast.AST) -> set[int]:

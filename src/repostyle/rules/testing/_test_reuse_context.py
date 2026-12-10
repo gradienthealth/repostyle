@@ -9,7 +9,8 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-TestFunction = ast.AsyncFunctionDef | ast.FunctionDef
+from repostyle._ast_helpers import FunctionNode
+
 _BUILTINS = frozenset(dir(builtins))
 _DYNAMIC_NAMES = frozenset({"eval", "exec", "globals", "locals", "vars"})
 _UNSUPPORTED_REUSE_NODES = (
@@ -56,7 +57,7 @@ class ImportContext:
 class ReuseFunction:
     """Pairs one candidate function with its module identities."""
 
-    node: TestFunction
+    node: FunctionNode
     path: Path
     scope: str
     context: ImportContext
@@ -244,7 +245,7 @@ def unsupported_reuse(function: ReuseFunction) -> bool:
     return False
 
 
-def _definition_time_expressions(node: TestFunction) -> Iterator[ast.expr]:
+def _definition_time_expressions(node: FunctionNode) -> Iterator[ast.expr]:
     """Yields expressions evaluated while a function is defined."""
     yield from node.decorator_list
     if node.returns is not None:
@@ -280,7 +281,7 @@ def _dynamic_namespace_reference(expression: ast.expr, context: ImportContext) -
     return any(identity == f"builtins.{name}" for name in _DYNAMIC_NAMES)
 
 
-def is_fixture(node: TestFunction, context: ImportContext) -> bool:
+def is_fixture(node: FunctionNode, context: ImportContext) -> bool:
     """Reports whether a function carries a fixture decorator."""
     return any(
         _decorator_tail(decorator) == "fixture"
@@ -290,7 +291,7 @@ def is_fixture(node: TestFunction, context: ImportContext) -> bool:
     )
 
 
-def is_parametrized(node: TestFunction, context: ImportContext) -> bool:
+def is_parametrized(node: FunctionNode, context: ImportContext) -> bool:
     """Reports whether a test already carries parametrization."""
     return any(
         _decorator_tail(decorator) == "parametrize"

@@ -13,11 +13,14 @@ import ast
 from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 
+from repostyle._ast_helpers import (
+    COMPREHENSION_NODES,
+    SCOPE_DEF_NODES,
+    import_bound_names,
+)
 from repostyle.rules.records._record_imports import ModuleParts, count_bindings
 
-_COMP_NODES = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 _OVERRIDE_MODULES = frozenset({"typing", "typing_extensions"})
-_SCOPE_DEF_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 
 def class_scope_bindings(node: ast.ClassDef) -> frozenset[str]:
@@ -43,12 +46,12 @@ def direct_scope_bindings(statements: Sequence[ast.stmt]) -> frozenset[str]:
     pending: list[ast.AST] = list(statements)
     while pending:
         node = pending.pop()
-        if isinstance(node, _SCOPE_DEF_NODES):
+        if isinstance(node, SCOPE_DEF_NODES):
             bound.add(node.name)
             pending.extend(_definition_header_nodes(node))
         elif isinstance(node, ast.Lambda):
             pending.extend(_definition_header_nodes(node))
-        elif isinstance(node, _COMP_NODES):
+        elif isinstance(node, COMPREHENSION_NODES):
             bound.update(_walrus_targets(node))
         else:
             bound.update(_direct_node_bindings(node))
@@ -79,7 +82,7 @@ def verified_override_symbols(
     pending: list[ast.AST] = list(tree.body)
     while pending:
         node = pending.pop()
-        if isinstance(node, _SCOPE_DEF_NODES):
+        if isinstance(node, SCOPE_DEF_NODES):
             continue
         if (
             isinstance(node, ast.ImportFrom)
@@ -108,7 +111,7 @@ def _direct_node_bindings(node: ast.AST) -> Iterator[str]:
     elif isinstance(node, ast.Global | ast.Nonlocal):
         yield from node.names
     elif isinstance(node, ast.Import | ast.ImportFrom):
-        yield from _import_bound_names(node)
+        yield from import_bound_names(node)
     elif isinstance(node, ast.ExceptHandler | ast.MatchAs | ast.MatchStar):
         if node.name is not None:
             yield node.name
@@ -116,23 +119,12 @@ def _direct_node_bindings(node: ast.AST) -> Iterator[str]:
         yield node.rest
 
 
-def _import_bound_names(node: ast.Import | ast.ImportFrom) -> Iterator[str]:
-    """Yields local names bound by one import statement."""
-    if isinstance(node, ast.Import):
-        for alias in node.names:
-            yield (alias.asname or alias.name).split(".")[0]
-        return
-    for alias in node.names:
-        if alias.name != "*":
-            yield alias.asname or alias.name
-
-
 def _walrus_targets(node: ast.AST) -> Iterator[str]:
     """Yields walrus targets inside a comprehension outside nested scopes."""
     pending = list(ast.iter_child_nodes(node))
     while pending:
         current = pending.pop()
-        if isinstance(current, (*_SCOPE_DEF_NODES, ast.Lambda)):
+        if isinstance(current, (*SCOPE_DEF_NODES, ast.Lambda)):
             pending.extend(_definition_header_nodes(current))
             continue
         if isinstance(current, ast.NamedExpr):

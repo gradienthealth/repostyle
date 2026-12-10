@@ -13,12 +13,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from repostyle.rules.records._class_index import (
-    ClassFacts,
-    MethodDef,
-    PackageIndex,
-    methods,
-)
+from repostyle._ast_helpers import FunctionNode
+from repostyle.rules.records._class_index import ClassFacts, PackageIndex, methods
 
 
 @dataclass
@@ -67,7 +63,7 @@ class ForwardingAnalysis:
 
 
 def _forwarded_params(
-    facts: ClassFacts, init: MethodDef, index: PackageIndex
+    facts: ClassFacts, init: FunctionNode, index: PackageIndex
 ) -> _Forwarded:
     """Finds the `__init__` parameters a class only forwards to one class."""
     parents = {
@@ -88,7 +84,7 @@ def _forwarded_params(
     return forwarded
 
 
-def _param_names(init: MethodDef, param: str) -> Iterator[ast.Name]:
+def _param_names(init: FunctionNode, param: str) -> Iterator[ast.Name]:
     """Yields each occurrence of `param` in `__init__` that refers to it.
 
     A nested function, lambda, or comprehension that binds the same name

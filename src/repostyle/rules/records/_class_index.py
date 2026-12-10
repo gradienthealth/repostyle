@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 
-from repostyle._ast_helpers import parse_annotation_string
+from repostyle._ast_helpers import FunctionNode, parse_annotation_string
 from repostyle._scan import scan_cached
 from repostyle._shared import (
     find_config_file,
@@ -26,9 +26,6 @@ from repostyle._shared import (
     walk_tree,
 )
 from repostyle.rules.records._record_imports import ModuleImports, collect_imports
-
-# A method definition, sync or async
-MethodDef = ast.FunctionDef | ast.AsyncFunctionDef
 
 
 @dataclass(frozen=True)
@@ -44,7 +41,7 @@ class ClassFacts:
     positional: tuple[str, ...]
     """The parameters a positional argument binds, in order; empty when an
     inherited or keyword-only field makes the order unknowable."""
-    init: MethodDef | None
+    init: FunctionNode | None
     """The class's own `__init__`, absent for a generated constructor."""
 
 
@@ -130,7 +127,7 @@ def _module_definitions(
     for node in tree.body:
         if isinstance(node, ast.ClassDef):
             classes.append(_class_facts(path, node))
-        elif isinstance(node, MethodDef):
+        elif isinstance(node, FunctionNode):
             functions.add(node.name)
     return classes, functions
 
@@ -160,10 +157,10 @@ def _class_facts(path: Path, node: ast.ClassDef) -> ClassFacts:
     return ClassFacts(path, node, params, positional_params, init)
 
 
-def methods(node: ast.ClassDef) -> Iterator[MethodDef]:
+def methods(node: ast.ClassDef) -> Iterator[FunctionNode]:
     """Yields the methods defined directly in a class body."""
     for member in node.body:
-        if isinstance(member, MethodDef):
+        if isinstance(member, FunctionNode):
             yield member
 
 

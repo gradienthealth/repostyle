@@ -6,11 +6,8 @@ import ast
 from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 
-from repostyle._ast_helpers import is_type_alias
+from repostyle._ast_helpers import COMPREHENSION_NODES, SCOPE_DEF_NODES, is_type_alias
 from repostyle._shared import walk_tree
-
-_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
-_COMP_NODES = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 
 _ScopeNode = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
 _CompNode = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
@@ -39,11 +36,11 @@ def module_scope_nodes(tree: ast.Module) -> Iterator[ast.AST]:
     while pending:
         node = pending.pop()
         yield node
-        if isinstance(node, _SCOPE_NODES):
+        if isinstance(node, SCOPE_DEF_NODES):
             pending.extend(_outer_evaluated_children(node))
         elif isinstance(node, ast.Lambda):
             pending.extend(_lambda_defaults(node))
-        elif isinstance(node, _COMP_NODES):
+        elif isinstance(node, COMPREHENSION_NODES):
             pending.extend(_comprehension_outer_nodes(node))
         elif is_type_alias(node):
             pending.append(node.name)
@@ -60,7 +57,7 @@ def nested_global_write_counts(tree: ast.Module) -> Mapping[str, int]:
     pending: list[ast.AST] = list(tree.body)
     while pending:
         node = pending.pop()
-        if isinstance(node, _SCOPE_NODES):
+        if isinstance(node, SCOPE_DEF_NODES):
             counts.update(_scope_global_writes(node))
         else:
             pending.extend(ast.iter_child_nodes(node))
@@ -97,13 +94,13 @@ def _scan_scope_body(
         node = pending.pop()
         if isinstance(node, ast.Global):
             declared.update(node.names)
-        elif isinstance(node, _SCOPE_NODES):
+        elif isinstance(node, SCOPE_DEF_NODES):
             writes[node.name] += 1
             pending.extend(_outer_evaluated_children(node))
             nested.append(node)
         elif isinstance(node, ast.Lambda):
             pending.extend(_lambda_defaults(node))
-        elif isinstance(node, _COMP_NODES):
+        elif isinstance(node, COMPREHENSION_NODES):
             pending.extend(_comprehension_outer_nodes(node))
         else:
             writes.update(_direct_module_bindings(node))
@@ -126,7 +123,7 @@ def _comprehension_outer_nodes(node: _CompNode) -> list[ast.AST]:
             pending.append(current.value)
         elif isinstance(current, ast.Lambda):
             pending.extend(_lambda_defaults(current))
-        elif not isinstance(current, _SCOPE_NODES):
+        elif not isinstance(current, SCOPE_DEF_NODES):
             pending.extend(ast.iter_child_nodes(current))
     return outer
 
@@ -150,7 +147,7 @@ def non_import_bindings(node: ast.AST) -> Iterator[str]:
     if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store | ast.Del):
         yield node.id
     elif isinstance(
-        node, (*_SCOPE_NODES, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)
+        node, (*SCOPE_DEF_NODES, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)
     ):
         if node.name is not None:
             yield node.name
