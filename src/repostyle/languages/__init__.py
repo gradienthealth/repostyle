@@ -14,6 +14,7 @@ from repostyle.languages._java import (
     lex_java,
 )
 from repostyle.languages._java_declarations import (
+    JAVA_TYPE_KINDS,
     JavaDeclaration,
     JavaParameter,
     java_code_tokens,
@@ -54,6 +55,7 @@ __all__ = [
     "DEFAULT_LANGUAGES",
     "JAVA",
     "JAVA_COMMENT_KINDS",
+    "JAVA_TYPE_KINDS",
     "LANGUAGES",
     "LINTABLE_SUFFIXES",
     "MARKDOWN",

@@ -24,13 +24,11 @@ import symtable
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._ast_helpers import is_dunder
+from repostyle._ast_helpers import SCOPE_DEF_NODES, is_dunder
 from repostyle._shared import is_test_class, parse_python, walk_tree
 from repostyle.rules._violation import RS_ELEMENT_ORDER, Violation
 
 _ENUM_BASES = frozenset({"Enum", "IntEnum", "StrEnum", "Flag", "IntFlag", "ReprEnum"})
-
-_DefNode = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
 
 
 def check_class_member_order(path: Path, source: str) -> Iterator[Violation]:
@@ -202,7 +200,7 @@ def _caller_precedes_callee(
     reported: set[str] = set()
     for user in names:
         for used in body[user]:
-            if not isinstance(names[used], _DefNode) or used in forced[user]:
+            if not isinstance(names[used], SCOPE_DEF_NODES) or used in forced[user]:
                 continue
             same_cycle = user in reach[used]
             if (
@@ -257,7 +255,7 @@ def _forced_references(tree: ast.Module) -> dict[str, frozenset[str]]:
 def _definition_time_nodes(stmt: ast.stmt) -> list[ast.AST]:
     """Returns the parts of a statement evaluated when the statement runs."""
     nodes: list[ast.AST] = []
-    if isinstance(stmt, _DefNode):
+    if isinstance(stmt, SCOPE_DEF_NODES):
         nodes.extend(stmt.decorator_list)
     if isinstance(stmt, ast.ClassDef):
         nodes.extend(stmt.bases)
@@ -363,7 +361,7 @@ def _top_level_names(body: list[ast.stmt]) -> dict[str, ast.stmt]:
     """Maps each top-level binding name to the statement that defines it."""
     names: dict[str, ast.stmt] = {}
     for stmt in body:
-        if isinstance(stmt, _DefNode):
+        if isinstance(stmt, SCOPE_DEF_NODES):
             names[stmt.name] = stmt
         elif isinstance(stmt, ast.Assign):
             for target in stmt.targets:

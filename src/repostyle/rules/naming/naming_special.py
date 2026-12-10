@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import Final
 
 from repostyle._shared import (
-    TEST_CLASS_PATTERN,
     blank_prose_spans,
+    is_test_class,
     is_test_file,
     parse_python,
     walk_tree,
@@ -73,7 +73,7 @@ def check_discouraged_class_suffix(path: Path, source: str) -> Iterator[Violatio
     if tree is None:
         return
     for node in walk_tree(tree):
-        if not isinstance(node, ast.ClassDef) or TEST_CLASS_PATTERN.match(node.name):
+        if not isinstance(node, ast.ClassDef) or is_test_class(node):
             continue
         for suffix in DISCOURAGED_CLASS_SUFFIXES:
             if node.name.endswith(suffix):

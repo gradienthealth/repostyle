@@ -26,8 +26,17 @@ COMPREHENSION_NODES: Final = (
     ast.GeneratorExp,
 )
 
+# A comprehension, which opens its own scope
+ComprehensionNode = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
+
+# A definition that opens a function or class scope
+ScopeDefNode = FunctionNode | ast.ClassDef
+
 # The definitions that open a function or class scope
 SCOPE_DEF_NODES: Final = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+# The nodes whose fields hold statement lists
+STATEMENT_HOLDERS: Final = (ast.stmt, ast.excepthandler, ast.match_case)
 
 
 def has_decorator(

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from functools import lru_cache
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
 from repostyle.languages._java import JavaToken, lex_java
 from repostyle.languages._java_headers import (
@@ -111,7 +111,7 @@ def _body_declarations(
         declaration = _declaration(header, owner, owner_kind, body)
         if declaration is not None:
             yield declaration
-            if declaration.kind in _TYPE_KINDS and body is not None:
+            if declaration.kind in JAVA_TYPE_KINDS and body is not None:
                 yield from _body_declarations(
                     code, body[0], body[1], declaration.name, declaration.kind
                 )
@@ -139,7 +139,10 @@ def _member_extent(
     return None, end
 
 
-_TYPE_KINDS = frozenset({"class", "interface", "enum", "record", "annotation"})
+# The declaration kinds that introduce a type
+JAVA_TYPE_KINDS: Final = frozenset(
+    {"class", "interface", "enum", "record", "annotation"}
+)
 
 
 _MODIFIERS = frozenset(

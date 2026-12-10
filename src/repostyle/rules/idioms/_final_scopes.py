@@ -6,11 +6,14 @@ import ast
 from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 
-from repostyle._ast_helpers import COMPREHENSION_NODES, SCOPE_DEF_NODES, is_type_alias
+from repostyle._ast_helpers import (
+    COMPREHENSION_NODES,
+    SCOPE_DEF_NODES,
+    ComprehensionNode,
+    ScopeDefNode,
+    is_type_alias,
+)
 from repostyle._shared import walk_tree
-
-_ScopeNode = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
-_CompNode = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
 
 
 def has_wildcard_import(tree: ast.Module) -> bool:
@@ -71,7 +74,7 @@ def _is_wildcard_import(node: ast.AST) -> bool:
     )
 
 
-def _scope_global_writes(scope: _ScopeNode) -> Counter[str]:
+def _scope_global_writes(scope: ScopeDefNode) -> Counter[str]:
     """Counts `global`-declared writes in a scope and its nested scopes."""
     declared, writes, nested = _scan_scope_body(scope.body)
     counts: Counter[str] = Counter(
@@ -84,11 +87,11 @@ def _scope_global_writes(scope: _ScopeNode) -> Counter[str]:
 
 def _scan_scope_body(
     body: Sequence[ast.stmt],
-) -> tuple[set[str], Counter[str], list[_ScopeNode]]:
+) -> tuple[set[str], Counter[str], list[ScopeDefNode]]:
     """Collects `global` names, own writes, and direct nested scopes."""
     declared: set[str] = set()
     writes: Counter[str] = Counter()
-    nested: list[_ScopeNode] = []
+    nested: list[ScopeDefNode] = []
     pending: list[ast.AST] = list(body)
     while pending:
         node = pending.pop()
@@ -108,7 +111,7 @@ def _scan_scope_body(
     return declared, writes, nested
 
 
-def _comprehension_outer_nodes(node: _CompNode) -> list[ast.AST]:
+def _comprehension_outer_nodes(node: ComprehensionNode) -> list[ast.AST]:
     """Returns comprehension subnodes evaluated or walrus-bound outside."""
     outer: list[ast.AST] = []
     if node.generators:
@@ -162,7 +165,7 @@ def _lambda_defaults(node: ast.Lambda) -> list[ast.AST]:
     return defaults
 
 
-def _outer_evaluated_children(node: _ScopeNode) -> list[ast.AST]:
+def _outer_evaluated_children(node: ScopeDefNode) -> list[ast.AST]:
     """Returns child nodes of a `def` or `class` evaluated in outer scope."""
     children: list[ast.AST] = list(node.decorator_list)
     if isinstance(node, ast.ClassDef):

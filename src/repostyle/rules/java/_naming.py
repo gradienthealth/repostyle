@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
-from repostyle.languages import JavaDeclaration, java_declarations
+from repostyle.languages import JAVA_TYPE_KINDS, JavaDeclaration, java_declarations
 from repostyle.rules._violation import (
     RS_ACRONYM_CASING,
     RS_BANNED_ABBREVIATION,
@@ -78,7 +78,7 @@ def check_java_discouraged_class_suffix(source: str) -> Iterator[Violation]:
     class, interface, enum, and record is checked.
     """
     for declaration in java_declarations(source):
-        if declaration.kind not in _TYPE_KINDS:
+        if declaration.kind not in JAVA_TYPE_KINDS:
             continue
         suffix = next(
             (s for s in DISCOURAGED_CLASS_SUFFIXES if declaration.name.endswith(s)),
@@ -92,9 +92,6 @@ def check_java_discouraged_class_suffix(source: str) -> Iterator[Violation]:
                 f"class '{declaration.name}' ends in '{suffix}'; name the "
                 + "responsibility, not a vague agent role",
             )
-
-
-_TYPE_KINDS = frozenset({"class", "interface", "enum", "record", "annotation"})
 
 
 def _introduced_names(source: str) -> Iterator[tuple[str, int, int]]:
