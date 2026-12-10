@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.50.1](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.50.0...repostyle-v0.50.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **PROC-4641:** lint each project with its own settings in a mixed run ([#234](https://github.com/gradienthealth/repostyle/issues/234)) ([0817683](https://github.com/gradienthealth/repostyle/commit/08176837428fef2a6479d4fbc8a9bb2b0430ab19))
+* **PROC-4687:** fail on unreadable configs and use each project's baseline ([#236](https://github.com/gradienthealth/repostyle/issues/236)) ([a3b747a](https://github.com/gradienthealth/repostyle/commit/a3b747a717e255b6b1a3a53037506579225ad7ae))
+
 ## [0.50.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.49.0...repostyle-v0.50.0) (2026-12-10)
 
 
