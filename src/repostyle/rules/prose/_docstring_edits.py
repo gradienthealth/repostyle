@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import ast
-import io
 import re
-import tokenize
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Final
@@ -17,7 +15,7 @@ from repostyle._shared import (
     parse_python,
     terminal_punctuation_fault,
 )
-from repostyle.languages import comment_marker
+from repostyle.languages import comment_marker, extract_comments
 from repostyle.rules._violation import (
     RS_NO_DOUBLE_BACKTICKS,
     Violation,
@@ -229,27 +227,20 @@ def _comment_finish_bullet_item(
 
 
 def internal_comment_lines(
-    source: str,
+    path: Path, source: str
 ) -> tuple[dict[int, _StandaloneComment], dict[int, str]]:
     """Splits a source's comments into the standalone and trailing maps.
 
     Returns:
         The standalone-comment map and the trailing-comment map.
     """
-    source_lines = source.splitlines()
     standalone: dict[int, _StandaloneComment] = {}
     trailing: dict[int, str] = {}
-    try:
-        for token in tokenize.generate_tokens(io.StringIO(source).readline):
-            if token.type != tokenize.COMMENT:
-                continue
-            lineno, column = token.start
-            if source_lines[lineno - 1][:column].strip():
-                trailing[lineno] = token.string
-            else:
-                standalone[lineno] = (column, token.string)
-    except tokenize.TokenError:
-        pass
+    for comment in extract_comments(path, source):
+        if comment.is_trailing:
+            trailing[comment.lineno] = comment.string
+        else:
+            standalone[comment.lineno] = (comment.column, comment.string)
     return (standalone, trailing)
 
 
