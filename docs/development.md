@@ -44,7 +44,8 @@ Supporting surfaces have separate owners:
 | Explanation cards | `rules/_catalog.py` |
 | Public rule imports | `rules/__init__.py` and `rules/_exports_*.py` |
 | Configuration and file dispatch | `runner.py` |
-| CLI behavior | `cli.py` |
+| CLI behavior | `cli.py`, `_reporting.py` |
+| Worker processes and `--jobs` | `_parallel.py` |
 | Baselines | `baseline.py` |
 | Suppressions | `suppressions.py` |
 | Changed-line compatibility | `changed_lines.py` |

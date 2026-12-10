@@ -22,7 +22,8 @@ The unbaselined repostyle run must report no warnings or errors. The repository 
 
 - `src/repostyle/rules/` owns ids, dispatch, severities, explanation cards, and the public rule surface at its top level, and the checks in theme subpackages: `naming/`, `prose/`, `fill/`, `contracts/`, `testing/`, `records/`, `structure/`, `idioms/`, and `java/`.
 - `runner.py` resolves configuration and scans files.
-- `cli.py` owns command parsing and reporting.
+- `cli.py` owns command parsing; `_reporting.py` prints the findings.
+- `_parallel.py` runs the package scans and lints files in worker processes.
 - `baseline.py` and `suppressions.py` filter known findings.
 - `languages/` owns each language's syntax behind a `Language` record: comment scanning, the spans a block directive covers, test-file layout, and YAML folded prose.
 - `_shared.py` owns shared parsing, configuration, and path behavior.

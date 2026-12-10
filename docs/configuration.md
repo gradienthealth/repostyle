@@ -203,6 +203,14 @@ The fixer supports these rules:
 
 RS009 skips code fences, doctests, tables, preformatted lines, YAML literal scalars, expressions, and suppressed prose. It can reflow a YAML folded scalar when that scalar reads as prose and ends in terminal punctuation.
 
+## Set the worker count
+
+```bash
+repostyle --jobs 4 .
+```
+
+`repostyle` lints files in up to one worker process per CPU while the main process runs each project's whole-package rules. `--jobs N` caps the workers at N, and `--jobs 1` lints every file in the main process. A batch of fewer than 16 files always lints in the main process, since starting workers would cost more than it saves. The findings, their order, and the exit code do not depend on the worker count. Workers run under the caller's warning filters, so a `SyntaxWarning` that Python raises while parsing a linted file can print more than once with workers. `--fix` always fixes and lints the files one at a time in the main process, in order, after the whole-package rules finish, since a rule can read another file the fix rewrites.
+
 ## Explain findings
 
 ```bash

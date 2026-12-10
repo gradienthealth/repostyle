@@ -5,6 +5,7 @@ import gc
 import symtable
 import sys
 import types
+import warnings
 import weakref
 from collections.abc import Iterator
 from pathlib import Path
@@ -325,6 +326,25 @@ class TestParseLifetime:
         _ = gc.collect()
         assert len(copies) == 1
         assert len(tasks) == 0
+
+    def test_SyntaxWarningAsError_ReportsParseFailure(self, tmp_path: Path) -> None:
+        """A caller's filters apply to the parse, as they would to Python's."""
+        target = tmp_path / "x.py"
+        _ = target.write_text(f"# {target}\nregex = '\\d'\n", encoding="utf-8")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", SyntaxWarning)
+            violations = lint_path(target, set())
+        assert [(v.line, v.rule) for v in violations] == [(2, PARSE_FAILURE)]
+
+    def test_InvalidEscape_WarnsTheCallerAndKeepsItsFilters(
+        self, tmp_path: Path
+    ) -> None:
+        target = tmp_path / "x.py"
+        _ = target.write_text(f"# {target}\nregex = '\\d'\n", encoding="utf-8")
+        before = list(warnings.filters)
+        with pytest.warns(SyntaxWarning, match="invalid escape sequence"):
+            _ = lint_path(target, set(ALL_RULE_IDS))
+        assert warnings.filters == before
 
 
 class TestLoadConfig:

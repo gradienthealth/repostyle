@@ -8,7 +8,7 @@ checked against the same baseline whichever arguments or batch it arrives in.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from itertools import product
 from pathlib import Path
@@ -20,7 +20,6 @@ from repostyle.projects import Project
 from repostyle.rules import Violation
 from repostyle.runner import (
     PARSE_FAILURE,
-    lint_path,
     resolve_baseline_path,
     resolve_rules,
 )
@@ -38,6 +37,7 @@ def write_baselines(
     package: Mapping[Path, Sequence[Violation]],
     roots: Sequence[Path],
     *,
+    per_file: Callable[[], _Findings],
     should_refresh: bool,
 ) -> tuple[str, ...]:
     """Writes each project's baseline and describes each file written.
@@ -45,6 +45,13 @@ def write_baselines(
     Every destination is checked and every baseline computed before any is
     written. With `should_refresh`, an existing baseline is refreshed rather
     than replaced.
+
+    Args:
+        projects: The files the baselines cover, with each project's rules.
+        package: The whole-package findings, keyed by resolved path.
+        roots: The path arguments, whose own anchors count even when empty.
+        per_file: Returns each file's per-file findings, keyed by the path as
+            given. It is called once, after every destination is checked.
 
     Raises:
         ValueError: When a file has no config file to anchor its baseline, two
@@ -64,9 +71,13 @@ def write_baselines(
     if should_refresh:
         _refuse_moved_files(members, destinations, existing)
         _refuse_abandoned_baselines(members, destinations)
+    linted = per_file()
     planned = {
         anchor: _plan(
-            anchor, members[anchor], _baseline_findings(members[anchor], package), base
+            anchor,
+            members[anchor],
+            _baseline_findings(members[anchor], linted, package),
+            base,
         )
         for anchor, base in existing.items()
     }
@@ -248,7 +259,8 @@ def baseline_anchor(project: Project, path: Path) -> Path | None:
 
 def _baseline_findings(
     projects: Iterable[Project],
-    package: Mapping[Path, Sequence[Violation]],
+    per_file: _Findings,
+    package: _Findings,
 ) -> Mapping[Path, Sequence[Violation]]:
     """Returns every finding a baseline over `projects` would record, by path.
 
@@ -257,9 +269,7 @@ def _baseline_findings(
             recording none would erase its grandfathered counts.
     """
     findings = {
-        path: sorted(
-            set(lint_path(path, project.enabled)) | set(package.get(path.resolve(), []))
-        )
+        path: sorted(set(per_file[path]) | set(package.get(path.resolve(), [])))
         for project in projects
         for path in project.paths
     }
