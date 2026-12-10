@@ -31,7 +31,17 @@ _ENUM_BASES = frozenset({"Enum", "StrEnum", "IntEnum", "Flag", "IntFlag", "ReprE
 _ENUM_MODULE = "enum"
 _ENUM_PREFIX = "enum."
 _LISTED = 3
-_CONDITIONAL_STATEMENTS = (ast.If, ast.Try, ast.For, ast.While, ast.With, ast.Match)
+_STANDARD_ENUMS = frozenset(_ENUM_PREFIX + base for base in _ENUM_BASES)
+_CONDITIONAL_STATEMENTS = (
+    ast.If,
+    ast.Try,
+    ast.TryStar,
+    ast.For,
+    ast.While,
+    ast.With,
+    ast.Match,
+)
+_IGNORE_NAME = "_ignore_"
 
 
 def check_duplicate_type_definition(
@@ -42,21 +52,23 @@ def check_duplicate_type_definition(
     Two top-level enums match when they name the same base classes, in order,
     and declare the same member names in the same order, each bound to the same
     value expression; a standard enum base matches however the module imports
-    it. An enum whose members depend on a class-body condition is skipped. Two
-    top-level type aliases, a `type` statement or a `TypeAlias` annotation,
-    match when their type parameters and right-hand sides parse to the same
-    expressions, so spacing, line breaks, and quoting do not matter. Names do
-    not count, and private names are included: copies of one definition drift
-    apart as each module edits its own, so keep one definition and import it.
-    Each definition in a matching group is reported. Two definitions that match
-    but mean different things, such as a clock and a jitter source that are
-    both `Callable[[], float]`, keep both with a suppression that says so. The
-    scope is the one RS075 uses: the top-level package, or a directory a
-    `type-name-scopes` glob matches. Test modules and modules outside any
-    package are skipped, as are an enum with no members, a definition too
-    deeply nested to compare, and an alias that only renames another single
-    name, such as `type SiteCode = str`, since such an alias exists to give one
-    type a second meaning.
+    it. An enum is skipped when a class-body condition, `_ignore_`, or tuple
+    unpacking decides its members. Two top-level type aliases, a `type`
+    statement or a `TypeAlias` annotation, match when their type parameters and
+    right-hand sides parse to the same expressions, so spacing, line breaks,
+    and quoting do not matter. Names do not count, and private names are
+    included: copies of one definition drift apart as each module edits its
+    own, so keep one definition and import it. Each definition in a matching
+    group is reported. Two definitions that match but mean different things,
+    such as a clock and a jitter source that are both `Callable[[], float]`,
+    keep both with a suppression that says so. The scope is the one RS075 uses:
+    the top-level package, or a directory a `type-name-scopes` glob matches.
+    Test modules and modules outside any package are skipped, as are an enum
+    with no members, a definition too deep or large to compare, and an alias
+    that only renames another single name, such as `type SiteCode = str`, since
+    such an alias exists to give one type a second meaning. Bases other than
+    the standard enums compare by their source text, and `TypeAlias` is
+    recognized only under that name.
     """
     for definitions in _definitions_by_body(files).values():
         if len(definitions) < 2:
@@ -90,7 +102,7 @@ def _definitions_by_body(
         for node in tree.body:
             try:
                 named = _body_key(node, enum_names)
-            except RecursionError:
+            except (RecursionError, ValueError):
                 continue
             if named is not None:
                 name, body = named
@@ -140,11 +152,12 @@ def _body_key(node: ast.stmt, enum_names: Mapping[str, str]) -> tuple[str, str] 
     """Returns a statement's defined name and comparable body, if it has one.
 
     The body key starts with the kind, so an enum never matches an alias. A
-    very deep expression raises `RecursionError`.
+    very deep expression raises `RecursionError`, and an integer literal past
+    the interpreter's digit limit raises `ValueError`.
     """
     if isinstance(node, ast.ClassDef):
         bases = [_base_name(base, enum_names) for base in node.bases]
-        if not any(base.startswith(_ENUM_PREFIX) for base in bases):
+        if not _STANDARD_ENUMS.intersection(bases):
             return None
         members = _enum_members(node)
         if not members:
@@ -207,7 +220,9 @@ def _enum_members(node: ast.ClassDef) -> list[tuple[str, str]] | None:
     A member is a class-body assignment to a name that is neither dunder,
     sunder, nor name-mangled, each target of a chained assignment included.
     Order matters, since `auto()` numbers members by position. Returns `None`
-    when a class-body statement such as an `if` decides which members exist.
+    when the members cannot be read off the body: a statement such as an `if`
+    decides which exist, `_ignore_` drops some, or a tuple unpacks into
+    several.
     """
     members: list[tuple[str, str]] = []
     for statement in node.body:
@@ -219,12 +234,11 @@ def _enum_members(node: ast.ClassDef) -> list[tuple[str, str]] | None:
             targets, value = [statement.target], statement.value
         else:
             continue
+        names = [target.id for target in targets if isinstance(target, ast.Name)]
+        if len(names) < len(targets) or _IGNORE_NAME in names:
+            return None
         dumped = ast.dump(value)
-        members.extend(
-            (target.id, dumped)
-            for target in targets
-            if isinstance(target, ast.Name) and _is_member_name(target.id)
-        )
+        members.extend((name, dumped) for name in names if _is_member_name(name))
     return members
 
 

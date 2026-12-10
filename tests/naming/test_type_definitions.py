@@ -157,6 +157,24 @@ class TestCheckDuplicateTypeDefinition:
                 "pkg/b.py": "class Keep(enum.Enum, Mixin):\n    A = 1\n",
             },
             {
+                "pkg/a.py": "class Meta(enum.EnumMeta):\n    A = 1\n",
+                "pkg/b.py": "class Kind(enum.EnumMeta):\n    A = 1\n",
+            },
+            {
+                "pkg/a.py": "class Keep(enum.Enum):\n    _ignore_ = ['B']\n    A = 1\n",
+                "pkg/b.py": "class Keep(enum.Enum):\n    _ignore_ = ['B']\n    A = 1\n",
+            },
+            {
+                "pkg/a.py": "class Keep(enum.Enum):\n    A = 1\n    Y, Z = 2, 3\n",
+                "pkg/b.py": "class Keep(enum.Enum):\n    A = 1\n    Y, Z = 2, 3\n",
+            },
+            {
+                "pkg/a.py": "class Keep(enum.Enum):\n    A = 1\n    try:\n"
+                + "        B = 2\n    except* ValueError:\n        pass\n",
+                "pkg/b.py": "class Keep(enum.Enum):\n    A = 1\n    try:\n"
+                + "        B = 2\n    except* ValueError:\n        pass\n",
+            },
+            {
                 "pkg/a.py": "class Mode(enum.Flag):\n    READ = 1\n",
                 "pkg/b.py": "class Mode(enum.Enum):\n    READ = 1\n",
             },
@@ -198,6 +216,10 @@ class TestCheckDuplicateTypeDefinition:
             "conditional-members",
             "same-named-bases-in-other-modules",
             "base-order",
+            "enum-meta-subclasses",
+            "ignored-members",
+            "tuple-unpacked-members",
+            "except-star-members",
             "different-enum-bases",
             "plain-classes",
             "memberless-enums",
@@ -214,13 +236,22 @@ class TestCheckDuplicateTypeDefinition:
         files = write_tree(modules)
         assert list(check_duplicate_type_definition(files)) == []
 
-    def test_VeryDeepAlias_SkippedAndLaterDuplicateReported(
-        self, write_tree: _TreeWriter
+    @pytest.mark.parametrize(
+        "unreadable",
+        [
+            "from typing import TypeAlias\n\nWide: TypeAlias = "
+            + " | ".join(f"T{n}" for n in range(1200))
+            + "\n",
+            f"class Huge(enum.Enum):\n    A = 0x{'f' * 4000}\n",
+        ],
+        ids=["very-deep-alias", "integer-past-digit-limit"],
+    )
+    def test_UncomparableDefinition_SkippedAndLaterDuplicateReported(
+        self, write_tree: _TreeWriter, unreadable: str
     ) -> None:
-        deep = " | ".join(f"T{n}" for n in range(1200))
         files = write_tree(
             {
-                "pkg/a.py": f"from typing import TypeAlias\n\nWide: TypeAlias = {deep}\n",
+                "pkg/a.py": unreadable,
                 "pkg/b.py": "from typing import TypeAlias\n\nRow: TypeAlias = dict[str, int]\n",
                 "pkg/c.py": "from typing import TypeAlias\n\nRow: TypeAlias = dict[str, int]\n",
             }
