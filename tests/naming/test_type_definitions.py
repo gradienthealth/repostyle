@@ -48,7 +48,17 @@ class TestCheckDuplicateTypeDefinition:
             ),
             (
                 "class Keep(enum.StrEnum):\n    KEEP = 'keep'\n    OTHER = 'other'\n",
-                "class _Choice(StrEnum):\n    OTHER = 'other'\n    KEEP = 'keep'\n",
+                "from enum import StrEnum as S\n\n\n"
+                + "class _Choice(S):\n    KEEP = 'keep'\n    OTHER = 'other'\n",
+            ),
+            (
+                "class Keep(enum.Enum):\n    A = B = 1\n    _EXTRA = 2\n",
+                "import enum as e\n\n\n"
+                + "class Hold(e.Enum):\n    A = B = 1\n    _EXTRA = 2\n",
+            ),
+            (
+                "from typing import TypeAlias\n\n_Row: TypeAlias = dict[str, int]\n",
+                "_Row: 'TypeAlias' = dict[str, int]\n",
             ),
             (
                 "class Mark(enum.Enum):\n    KEEP = enum.auto()\n",
@@ -62,7 +72,9 @@ class TestCheckDuplicateTypeDefinition:
             "type-alias-annotations",
             "type-statement-and-annotation",
             "quoted-type-statement",
-            "enums-in-any-order",
+            "enum-base-import-aliases",
+            "chained-and-underscore-members",
+            "quoted-type-alias-annotation",
             "enum-with-method",
         ],
     )
@@ -121,6 +133,30 @@ class TestCheckDuplicateTypeDefinition:
                 "pkg/b.py": "class Keep(enum.Enum):\n    KEEP = 1\n    OTHER = 2\n",
             },
             {
+                "pkg/a.py": "class Keep(enum.Enum):\n    A = enum.auto()\n"
+                + "    B = enum.auto()\n",
+                "pkg/b.py": "class Keep(enum.Enum):\n    B = enum.auto()\n"
+                + "    A = enum.auto()\n",
+            },
+            {
+                "pkg/a.py": "class Keep(enum.Enum):\n    A = 1\n    _EXTRA = 2\n",
+                "pkg/b.py": "class Keep(enum.Enum):\n    A = 1\n",
+            },
+            {
+                "pkg/a.py": "class Keep(enum.Enum):\n    A = 1\n    if FLAG:\n"
+                + "        B = 2\n",
+                "pkg/b.py": "class Keep(enum.Enum):\n    A = 1\n    if FLAG:\n"
+                + "        B = 2\n",
+            },
+            {
+                "pkg/a.py": "class Keep(left.Mixin, enum.Enum):\n    A = 1\n",
+                "pkg/b.py": "class Keep(right.Mixin, enum.Enum):\n    A = 1\n",
+            },
+            {
+                "pkg/a.py": "class Keep(Mixin, enum.Enum):\n    A = 1\n",
+                "pkg/b.py": "class Keep(enum.Enum, Mixin):\n    A = 1\n",
+            },
+            {
                 "pkg/a.py": "class Mode(enum.Flag):\n    READ = 1\n",
                 "pkg/b.py": "class Mode(enum.Enum):\n    READ = 1\n",
             },
@@ -157,6 +193,11 @@ class TestCheckDuplicateTypeDefinition:
         ids=[
             "different-values",
             "extra-member",
+            "auto-members-reordered",
+            "underscore-member-differs",
+            "conditional-members",
+            "same-named-bases-in-other-modules",
+            "base-order",
             "different-enum-bases",
             "plain-classes",
             "memberless-enums",
@@ -172,6 +213,41 @@ class TestCheckDuplicateTypeDefinition:
     ) -> None:
         files = write_tree(modules)
         assert list(check_duplicate_type_definition(files)) == []
+
+    def test_VeryDeepAlias_SkippedAndLaterDuplicateReported(
+        self, write_tree: _TreeWriter
+    ) -> None:
+        deep = " | ".join(f"T{n}" for n in range(1200))
+        files = write_tree(
+            {
+                "pkg/a.py": f"from typing import TypeAlias\n\nWide: TypeAlias = {deep}\n",
+                "pkg/b.py": "from typing import TypeAlias\n\nRow: TypeAlias = dict[str, int]\n",
+                "pkg/c.py": "from typing import TypeAlias\n\nRow: TypeAlias = dict[str, int]\n",
+            }
+        )
+        found = sorted(p.name for p, _ in check_duplicate_type_definition(files))
+        assert found == ["b.py", "c.py"]
+
+    def test_ModuleReachedThroughSymlink_CountsOnce(
+        self, write_tree: _TreeWriter
+    ) -> None:
+        files = write_tree({"pkg/a.py": "class Keep(enum.Enum):\n    A = 1\n"})
+        alias = files[0][0].with_name("alias.py")
+        alias.symlink_to(files[0][0])
+        assert (
+            list(check_duplicate_type_definition([*files, (alias, files[0][1])])) == []
+        )
+
+    def test_LargeGroup_ListsThreeAndCountsTheRest(
+        self, write_tree: _TreeWriter
+    ) -> None:
+        modules = {
+            f"pkg/m{n}.py": f"class Keep{n}(enum.Enum):\n    A = 1\n" for n in range(40)
+        }
+        files = write_tree(modules)
+        messages = [v.message for _, v in check_duplicate_type_definition(files)]
+        assert len(messages) == 40
+        assert all(", and 36 more;" in message for message in messages)
 
     @_REQUIRES_PEP695
     def test_AliasesWithDifferentTypeParameterBounds_NoViolation(

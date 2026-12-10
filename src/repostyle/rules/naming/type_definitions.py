@@ -8,7 +8,7 @@ scope, whatever their names.
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,12 +21,17 @@ from repostyle._shared import (
 )
 from repostyle.rules._violation import RS_DUPLICATE_TYPE_DEFINITION, Violation
 from repostyle.rules.naming._type_scopes import (
+    is_type_alias_annotation,
     listed_sites,
     type_alias_name,
     type_scope,
 )
 
 _ENUM_BASES = frozenset({"Enum", "StrEnum", "IntEnum", "Flag", "IntFlag", "ReprEnum"})
+_ENUM_MODULE = "enum"
+_ENUM_PREFIX = "enum."
+_LISTED = 3
+_CONDITIONAL_STATEMENTS = (ast.If, ast.Try, ast.For, ast.While, ast.With, ast.Match)
 
 
 def check_duplicate_type_definition(
@@ -34,29 +39,30 @@ def check_duplicate_type_definition(
 ) -> Iterator[tuple[Path, Violation]]:
     """Flags an enum or type alias whose body another definition repeats.
 
-    Two top-level enums match when they name the same base classes and hold the
-    same set of member names, each bound to the same value expression; member
-    order does not matter. Two top-level type aliases, a `type` statement or a
-    `TypeAlias` annotation, match when their type parameters and right-hand
-    sides parse to the same expressions, so spacing, line breaks, and a quoted
-    alias value do not matter. Names do not count, and private names are
-    included: copies of one definition drift apart as each module edits its
-    own, so keep one definition and import it. Each definition in a matching
-    group is reported. Two definitions that match but mean different things,
-    such as a clock and a jitter source that are both `Callable[[], float]`,
-    keep both with a suppression that says so. The scope is the one RS075 uses:
-    the top-level package, or a directory a `type-name-scopes` glob matches.
-    Test modules and modules outside any package are skipped, as are an enum
-    with no members and an alias that only renames another single name, such as
-    `type SiteCode = str`, since such an alias exists to give one type a second
-    meaning.
+    Two top-level enums match when they name the same base classes, in order,
+    and declare the same member names in the same order, each bound to the same
+    value expression; a standard enum base matches however the module imports
+    it. An enum whose members depend on a class-body condition is skipped. Two
+    top-level type aliases, a `type` statement or a `TypeAlias` annotation,
+    match when their type parameters and right-hand sides parse to the same
+    expressions, so spacing, line breaks, and quoting do not matter. Names do
+    not count, and private names are included: copies of one definition drift
+    apart as each module edits its own, so keep one definition and import it.
+    Each definition in a matching group is reported. Two definitions that match
+    but mean different things, such as a clock and a jitter source that are
+    both `Callable[[], float]`, keep both with a suppression that says so. The
+    scope is the one RS075 uses: the top-level package, or a directory a
+    `type-name-scopes` glob matches. Test modules and modules outside any
+    package are skipped, as are an enum with no members, a definition too
+    deeply nested to compare, and an alias that only renames another single
+    name, such as `type SiteCode = str`, since such an alias exists to give one
+    type a second meaning.
     """
     for definitions in _definitions_by_body(files).values():
         if len(definitions) < 2:
             continue
         for definition in definitions:
-            others = [other for other in definitions if other is not definition]
-            yield definition.path, definition.violation(others)
+            yield definition.path, definition.violation(definitions)
 
 
 def _definitions_by_body(
@@ -64,20 +70,28 @@ def _definitions_by_body(
 ) -> dict[tuple[Path, str], list[_Definition]]:
     """Groups non-test modules' enums and aliases by scope and body.
 
-    Each module reads its own nearest config file, as the per-file rules do.
+    Each module reads its own nearest config file, as the per-file rules do,
+    and a module reached through two paths, such as a symlink, counts once.
     """
     by_body: dict[tuple[Path, str], list[_Definition]] = {}
+    seen: set[Path] = set()
     for path, source in files:
+        resolved = path.resolve()
         config = find_config_file(path)
         relative = relative_to_pyproject(path, config)
         tree = parse_python(path, source)
-        if not isinstance(tree, ast.Module) or is_test_file(Path(relative)):
+        if resolved in seen or not isinstance(tree, ast.Module):
             continue
+        seen.add(resolved)
         scope = type_scope(path, config)
-        if scope is None:
+        if scope is None or is_test_file(Path(relative)):
             continue
+        enum_names = _enum_names(tree)
         for node in tree.body:
-            named = _body_key(node)
+            try:
+                named = _body_key(node, enum_names)
+            except RecursionError:
+                continue
             if named is not None:
                 name, body = named
                 definition = _Definition(path, relative, node, name)
@@ -98,13 +112,19 @@ class _Definition:
     name: str
     """The name the statement defines."""
 
-    def violation(self, others: list[_Definition]) -> Violation:
-        """Builds the finding on this definition, naming the others."""
+    def violation(self, group: Sequence[_Definition]) -> Violation:
+        """Builds the finding on this definition, naming others in its group.
+
+        Only the first few others are formatted, so a large group costs no more
+        per finding than a small one.
+        """
+        others = [other for other in group[: _LISTED + 1] if other is not self]
         listed = listed_sites(
             [
                 f"'{other.name}' at {other.relative}:{other.node.lineno}"
-                for other in others
-            ]
+                for other in others[:_LISTED]
+            ],
+            len(group) - 1,
         )
         return Violation(
             self.node.lineno,
@@ -116,23 +136,42 @@ class _Definition:
         )
 
 
-def _body_key(node: ast.stmt) -> tuple[str, str] | None:
+def _body_key(node: ast.stmt, enum_names: Mapping[str, str]) -> tuple[str, str] | None:
     """Returns a statement's defined name and comparable body, if it has one.
 
-    The body key starts with the kind, so an enum never matches an alias.
+    The body key starts with the kind, so an enum never matches an alias. A
+    very deep expression raises `RecursionError`.
     """
     if isinstance(node, ast.ClassDef):
+        bases = [_base_name(base, enum_names) for base in node.bases]
+        if not any(base.startswith(_ENUM_PREFIX) for base in bases):
+            return None
         members = _enum_members(node)
         if not members:
             return None
-        bases = sorted(str(_base_name(base)) for base in node.bases)
-        return node.name, f"enum:{bases}:{sorted(members)}"
-    name = type_alias_name(node)
+        return node.name, f"enum:{bases}:{members}"
+    name = _alias_name(node)
     value = _alias_value(node)
     if name is None or value is None or isinstance(value, ast.Name | ast.Attribute):
         return None
     params = node.type_params if is_type_alias(node) else []
     return name, "alias:" + "".join(map(ast.dump, [*params, value]))
+
+
+def _alias_name(node: ast.stmt) -> str | None:
+    """Returns the name an alias binds, reading a quoted `TypeAlias` too."""
+    name = type_alias_name(node)
+    if name is not None or not isinstance(node, ast.AnnAssign):
+        return name
+    note = node.annotation
+    if not isinstance(node.target, ast.Name) or not isinstance(note, ast.Constant):
+        return None
+    parsed = (
+        parse_annotation_string(note.value) if isinstance(note.value, str) else None
+    )
+    if parsed is not None and is_type_alias_annotation(parsed):
+        return node.target.id
+    return None
 
 
 def _alias_value(node: ast.stmt) -> ast.expr | None:
@@ -148,31 +187,71 @@ def _alias_value(node: ast.stmt) -> ast.expr | None:
     return value
 
 
-def _enum_members(node: ast.ClassDef) -> set[tuple[str, str]]:
-    """Returns an enum class's member names and value dumps, empty otherwise.
+def _base_name(base: ast.expr, enum_names: Mapping[str, str]) -> str:
+    """Returns a base class's source, with a standard enum base as `enum.X`."""
+    if isinstance(base, ast.Name) and base.id in enum_names:
+        return _ENUM_PREFIX + enum_names[base.id]
+    if (
+        isinstance(base, ast.Attribute)
+        and isinstance(base.value, ast.Name)
+        and enum_names.get(base.value.id) == _ENUM_MODULE
+        and base.attr in _ENUM_BASES
+    ):
+        return _ENUM_PREFIX + base.attr
+    return ast.unparse(base)
 
-    A member is a class-body assignment of a value to one name without a
-    leading underscore; methods, nested classes, and sunder names are not.
+
+def _enum_members(node: ast.ClassDef) -> list[tuple[str, str]] | None:
+    """Returns an enum's member names and value dumps in declaration order.
+
+    A member is a class-body assignment to a name that is neither dunder,
+    sunder, nor name-mangled, each target of a chained assignment included.
+    Order matters, since `auto()` numbers members by position. Returns `None`
+    when a class-body statement such as an `if` decides which members exist.
     """
-    if not any(_base_name(base) in _ENUM_BASES for base in node.bases):
-        return set()
-    members: set[tuple[str, str]] = set()
+    members: list[tuple[str, str]] = []
     for statement in node.body:
-        if isinstance(statement, ast.Assign) and len(statement.targets) == 1:
-            target, value = statement.targets[0], statement.value
+        if isinstance(statement, _CONDITIONAL_STATEMENTS):
+            return None
+        if isinstance(statement, ast.Assign):
+            targets, value = statement.targets, statement.value
         elif isinstance(statement, ast.AnnAssign) and statement.value is not None:
-            target, value = statement.target, statement.value
+            targets, value = [statement.target], statement.value
         else:
             continue
-        if isinstance(target, ast.Name) and not target.id.startswith("_"):
-            members.add((target.id, ast.dump(value)))
+        dumped = ast.dump(value)
+        members.extend(
+            (target.id, dumped)
+            for target in targets
+            if isinstance(target, ast.Name) and _is_member_name(target.id)
+        )
     return members
 
 
-def _base_name(base: ast.expr) -> str | None:
-    """Returns a base class's simple name, without a module qualifier."""
-    if isinstance(base, ast.Name):
-        return base.id
-    if isinstance(base, ast.Attribute):
-        return base.attr
-    return None
+def _enum_names(tree: ast.Module) -> dict[str, str]:
+    """Maps the names a module binds to the `enum` module and its enum bases.
+
+    A bare enum base name maps to itself, so `StrEnum` reads as the standard
+    one without its import; the `enum` module maps to `_ENUM_MODULE`.
+    """
+    names = {base: base for base in _ENUM_BASES} | {_ENUM_MODULE: _ENUM_MODULE}
+    for statement in tree.body:
+        if isinstance(statement, ast.ImportFrom) and statement.module == _ENUM_MODULE:
+            names |= {
+                alias.asname or alias.name: alias.name
+                for alias in statement.names
+                if alias.name in _ENUM_BASES
+            }
+        elif isinstance(statement, ast.Import):
+            names |= {
+                alias.asname: _ENUM_MODULE
+                for alias in statement.names
+                if alias.name == _ENUM_MODULE and alias.asname is not None
+            }
+    return names
+
+
+def _is_member_name(name: str) -> bool:
+    """Reports whether a class-body name becomes an enum member."""
+    is_sunder = len(name) > 2 and name.startswith("_") and name.endswith("_")
+    return not name.startswith("__") and not is_sunder

@@ -92,7 +92,8 @@ class _Definition:
     def violation(self, name: str, others: list[_Definition]) -> Violation:
         """Builds the finding on this definition, naming the others."""
         listed = listed_sites(
-            [f"{other.relative}:{other.node.lineno}" for other in others]
+            [f"{other.relative}:{other.node.lineno}" for other in others],
+            len(others),
         )
         return Violation(
             self.node.lineno,

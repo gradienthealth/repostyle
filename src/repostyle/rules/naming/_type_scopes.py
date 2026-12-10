@@ -40,21 +40,31 @@ def type_alias_name(node: ast.stmt) -> str | None:
     """Returns the name a `type` statement or `TypeAlias` annotation binds."""
     if is_type_alias(node):
         return node.name.id
-    if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-        note = node.annotation
-        note_name = note.attr if isinstance(note, ast.Attribute) else None
-        if isinstance(note, ast.Name):
-            note_name = note.id
-        if note_name == "TypeAlias":
-            return node.target.id
+    if (
+        isinstance(node, ast.AnnAssign)
+        and isinstance(node.target, ast.Name)
+        and is_type_alias_annotation(node.annotation)
+    ):
+        return node.target.id
     return None
 
 
-def listed_sites(sites: Sequence[str]) -> str:
-    """Joins the first few sites and counts the rest, for a finding message."""
+def is_type_alias_annotation(note: ast.expr) -> bool:
+    """Reports whether an annotation names `TypeAlias`, bare or qualified."""
+    if isinstance(note, ast.Attribute):
+        return note.attr == "TypeAlias"
+    return isinstance(note, ast.Name) and note.id == "TypeAlias"
+
+
+def listed_sites(sites: Sequence[str], total: int) -> str:
+    """Joins the first few of `total` sites and counts the rest, for a message.
+
+    Only the first few entries of `sites` are read, so a caller may pass just
+    those.
+    """
     listed = ", ".join(sites[:_LISTED_SITES])
-    if len(sites) > _LISTED_SITES:
-        listed += f", and {len(sites) - _LISTED_SITES} more"
+    if total > _LISTED_SITES:
+        listed += f", and {total - _LISTED_SITES} more"
     return listed
 
 
