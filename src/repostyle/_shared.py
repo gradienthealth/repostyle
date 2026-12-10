@@ -41,6 +41,9 @@ from repostyle._config_values import (
     is_str_sequence as is_str_sequence,
 )
 from repostyle._config_values import (
+    positive_int as positive_int,
+)
+from repostyle._config_values import (
     string_list as string_list,
 )
 from repostyle._punctuation import (
