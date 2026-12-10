@@ -13,6 +13,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
+from repostyle._ast_helpers import FUNCTION_NODES
 from repostyle._shared import is_test_file, parse_python
 from repostyle.rules._violation import RS_ARGUMENT_MUTATION, Violation
 from repostyle.rules.idioms._mutation_scope import (
@@ -29,7 +30,6 @@ from repostyle.rules.idioms._mutation_scope import (
 )
 
 _ATTR_MUTATORS = frozenset({"setattr", "delattr"})
-_FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 # The nodes a nested `def` or `class` statement can sit under
 _STATEMENT_HOLDERS = (ast.stmt, ast.excepthandler, ast.match_case)
 _MUTATING_METHODS = frozenset(
@@ -102,7 +102,7 @@ def _walk_nested_functions(
     ]
     while pending:
         node, scopes = pending.pop()
-        if isinstance(node, _FUNCTION_NODES):
+        if isinstance(node, FUNCTION_NODES):
             facts = function_facts(node)
             yield from _check_function(facts, scopes, module_bound)
             child_scopes = (*scopes, function_scope(node, facts))

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from repostyle._ast_helpers import FunctionNode
 from repostyle._shared import (
     cache_by_file,
     find_config_file,
@@ -19,7 +20,6 @@ from repostyle._shared import (
 )
 from repostyle.rules._violation import RS_FILE_LITERAL_RESTATEMENT, Violation
 from repostyle.rules.testing._fixture_resolution import (
-    InternalTestFunction,
     internal_reached_names,
     internal_referenced_names,
     internal_restates_content,
@@ -61,7 +61,7 @@ def check_file_literal_restatement(path: Path, source: str) -> Iterator[Violatio
 
 def _classified_test_functions(
     tree: ast.AST,
-) -> Iterator[tuple[str, InternalTestFunction]]:
+) -> Iterator[tuple[str, FunctionNode]]:
     """Yields each test function beside the name of the class holding it.
 
     A function defined outside a class takes the empty string, which is the key
@@ -80,8 +80,8 @@ def _resolved_scope(path: Path, tree: ast.AST) -> _ResolvedScope:
     that one wins over its parents.
     """
     trees = [tree, *_conftest_trees(path)]
-    fixtures: dict[tuple[str, str], InternalTestFunction] = {}
-    helpers: dict[str, InternalTestFunction] = {}
+    fixtures: dict[tuple[str, str], FunctionNode] = {}
+    helpers: dict[str, FunctionNode] = {}
     constants: set[str] = set()
     for module in reversed(trees):
         fixtures.update(_fixture_scopes(module))
@@ -153,9 +153,9 @@ _FILE_METADATA_NAMES: Final = frozenset({"access", "lstat", "st_mode", "stat"})
 class _ResolvedScope:
     """Everything a test module can reach, its `conftest.py` chain included."""
 
-    fixtures: Mapping[tuple[str, str], InternalTestFunction]
+    fixtures: Mapping[tuple[str, str], FunctionNode]
     "Each fixture keyed by the class holding it and its own name."
-    helpers: Mapping[str, InternalTestFunction]
+    helpers: Mapping[str, FunctionNode]
     "The module-level functions that are not themselves tests."
     constants: frozenset[str]
     "The names bound to a repo file."
@@ -197,7 +197,7 @@ def _binds_repo_file(node: ast.Assign, known: set[str]) -> bool:
     return "Path" in referenced or bool(referenced & known)
 
 
-def _fixture_scopes(tree: ast.AST) -> dict[tuple[str, str], InternalTestFunction]:
+def _fixture_scopes(tree: ast.AST) -> dict[tuple[str, str], FunctionNode]:
     """Returns each fixture keyed by the class holding it and its own name.
 
     A module-level fixture takes the empty string as its class, so a lookup
@@ -239,7 +239,7 @@ def _parse_conftest(conftest: Path) -> ast.AST | None:
     return parse_python(conftest, source)
 
 
-def _pins_literals(function: InternalTestFunction) -> bool:
+def _pins_literals(function: FunctionNode) -> bool:
     """Reports whether every comparison a test asserts faces a literal.
 
     A test qualifies when it asserts at least one comparison and none of them
@@ -290,7 +290,7 @@ _LITERAL_COLLECTION_BUILTINS: Final = frozenset(
 )
 
 
-def _module_helpers(tree: ast.AST) -> Mapping[str, InternalTestFunction]:
+def _module_helpers(tree: ast.AST) -> Mapping[str, FunctionNode]:
     """Returns the module-level functions that are not themselves tests."""
     return {
         node.name: node
@@ -300,7 +300,7 @@ def _module_helpers(tree: ast.AST) -> Mapping[str, InternalTestFunction]:
     }
 
 
-def _quantifies(function: InternalTestFunction) -> bool:
+def _quantifies(function: FunctionNode) -> bool:
     """Reports whether a test asserts across every entry it read.
 
     A comprehension or loop in the test's own body states a property that holds

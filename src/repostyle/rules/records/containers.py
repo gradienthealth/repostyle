@@ -20,6 +20,7 @@ from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
+from repostyle._ast_helpers import FUNCTION_NODES, FunctionNode
 from repostyle._shared import walk_tree
 from repostyle.rules._violation import RS_MUTABLE_CONTAINER_EXPOSURE, Violation
 from repostyle.rules.records._class_index import build_index
@@ -39,10 +40,6 @@ from repostyle.rules.records._container_scopes import (
     function_scope_bindings,
 )
 from repostyle.rules.records._record_imports import ModuleParts, module_parts
-
-_FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
-
-_FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 
 
 def check_mutable_container_exposure(
@@ -85,7 +82,7 @@ def _check_module(
     """Yields RS080 violations for public returns and frozen fields."""
     has_nested = _has_nested_class(tree)
     for stmt in tree.body:
-        if isinstance(stmt, _FUNCTION_NODES):
+        if isinstance(stmt, FUNCTION_NODES):
             yield from _check_module_function(stmt, stdlib, has_nested=has_nested)
         elif isinstance(stmt, ast.ClassDef):
             yield from _check_module_class(
@@ -121,7 +118,7 @@ def _check_module_class(
 
 
 def _check_module_function(
-    stmt: _FunctionNode, stdlib: StdlibImports, *, has_nested: bool
+    stmt: FunctionNode, stdlib: StdlibImports, *, has_nested: bool
 ) -> Iterator[Violation]:
     """Checks one module-level function and any frozen classes inside it.
 
@@ -154,7 +151,7 @@ def _check_nested_frozen_classes(
             pending.extend(
                 _NestedFrame(child, next_shadowed) for child in reversed(node.body)
             )
-        elif isinstance(node, _FUNCTION_NODES):
+        elif isinstance(node, FUNCTION_NODES):
             next_shadowed = current_shadowed | function_scope_bindings(node)
             pending.extend(
                 _NestedFrame(child, next_shadowed) for child in reversed(node.body)
@@ -197,7 +194,7 @@ def _check_public_methods(
     """Yields RS080 violations for public non-override methods of `cls`."""
     for member in cls.body:
         if (
-            not isinstance(member, _FUNCTION_NODES)
+            not isinstance(member, FUNCTION_NODES)
             or member.name.startswith("_")
             or is_override_method(member, stdlib)
         ):
@@ -215,7 +212,7 @@ def _has_nested_class(tree: ast.Module) -> bool:
 
 
 def _return_violation(
-    func: _FunctionNode,
+    func: FunctionNode,
     class_name: str | None,
     stdlib: StdlibImports,
     shadowed: frozenset[str],

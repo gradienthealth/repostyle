@@ -7,12 +7,16 @@ import re
 from collections.abc import Iterator, Sequence
 from typing import TypeGuard
 
-from repostyle._shared import LIST_ITEM_PATTERN, VERBATIM_LINE_PATTERN, walk_tree
+from repostyle._shared import (
+    LIST_ITEM_PATTERN,
+    SECTION_ENTRY_PATTERN,
+    VERBATIM_LINE_PATTERN,
+    walk_tree,
+)
 from repostyle.rules._violation import RS_DOUBLE_SPACE_AFTER_PERIOD, Violation
 from repostyle.rules.fill._display_width import (
     InternalFillLine,
     InternalLABEL_LINE_PATTERN,
-    InternalSECTION_ENTRY_PATTERN,
 )
 from repostyle.rules.fill._reflow import (
     InternalPREFORMATTED_LINE_PATTERN,
@@ -232,5 +236,5 @@ class _ParagraphGrouper:
             self._entry_indent = line.indent
         return (
             line.indent == self._entry_indent
-            and InternalSECTION_ENTRY_PATTERN.match(line.text) is not None
+            and SECTION_ENTRY_PATTERN.match(line.text) is not None
         )

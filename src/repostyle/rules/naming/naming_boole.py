@@ -6,6 +6,7 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
+from repostyle._ast_helpers import is_dunder
 from repostyle._shared import (
     has_decorator,
     parse_python,
@@ -178,7 +179,7 @@ def _predicate_naming_violation(
     if not _is_bool_annotation(node.returns):
         return
     if (
-        _is_dunder(node.name)
+        is_dunder(node.name)
         or _is_property_setter(node)
         or has_decorator(node, _PREDICATE_ESCAPE_DECORATORS)
     ):
@@ -200,11 +201,6 @@ def _predicate_naming_violation(
 def _is_bool_annotation(annotation: ast.expr | None) -> bool:
     """Reports whether an annotation is the bare `bool` type."""
     return isinstance(annotation, ast.Name) and annotation.id == "bool"
-
-
-def _is_dunder(name: str) -> bool:
-    """Reports whether a name is a double-underscore special method."""
-    return name.startswith("__") and name.endswith("__")
 
 
 def _is_property_setter(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:

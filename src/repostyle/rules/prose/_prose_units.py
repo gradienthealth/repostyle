@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import ast
-import re
 from typing import NamedTuple
 
 from repostyle._shared import (
     LIST_ITEM_PATTERN,
+    SECTION_ENTRY_PATTERN,
     VERBATIM_LINE_PATTERN,
 )
 from repostyle.rules.prose._prose_sources import (
@@ -94,7 +94,7 @@ class InternalDocstringSegmenter:
             self._entry_indent = line.relative_indent
         starts_entry = (
             line.relative_indent <= self._entry_indent
-            and _SECTION_ENTRY_PATTERN.match(line.text) is not None
+            and SECTION_ENTRY_PATTERN.match(line.text) is not None
         )
         if not self._open or starts_entry:
             self.close()
@@ -172,8 +172,6 @@ _CODE_SECTION_HEADERS = frozenset({"Example:", "Examples:"})
 InternalSECTION_HEADERS = (
     _ENTRY_SECTION_HEADERS | _PROSE_SECTION_HEADERS | _CODE_SECTION_HEADERS
 )
-
-_SECTION_ENTRY_PATTERN = re.compile("^\\S+:(\\s|$)")
 
 
 class InternalProseUnit(NamedTuple):

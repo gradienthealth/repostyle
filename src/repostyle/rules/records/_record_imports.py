@@ -15,7 +15,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from repostyle._ast_helpers import is_type_alias, is_type_param
+from repostyle._ast_helpers import import_bound_names, is_type_alias, is_type_param
 from repostyle._shared import walk_tree
 
 _ALIASED_TYPING_MODULES = frozenset({"dataclasses", "typing", "typing_extensions"})
@@ -239,7 +239,7 @@ def _is_type_checking_guard(node: ast.If) -> bool:
 def _other_direct_bindings(node: ast.AST) -> Iterator[str]:
     """Yields names bound by imports, handlers, patterns, or type params."""
     if isinstance(node, ast.Import | ast.ImportFrom):
-        yield from _import_alias_names(node)
+        yield from import_bound_names(node)
     elif (isinstance(node, ast.ExceptHandler) and node.name is not None) or (
         isinstance(node, ast.MatchAs | ast.MatchStar) and node.name is not None
     ):
@@ -248,17 +248,6 @@ def _other_direct_bindings(node: ast.AST) -> Iterator[str]:
         yield node.rest
     elif is_type_param(node):
         yield node.name
-
-
-def _import_alias_names(node: ast.Import | ast.ImportFrom) -> Iterator[str]:
-    """Yields the local names bound by an `import` or `from ... import`."""
-    if isinstance(node, ast.Import):
-        for alias in node.names:
-            yield (alias.asname or alias.name).split(".")[0]
-        return
-    for alias in node.names:
-        if alias.name != "*":
-            yield alias.asname or alias.name
 
 
 def _plain_import_bindings(

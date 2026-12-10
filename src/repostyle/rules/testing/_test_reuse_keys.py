@@ -6,12 +6,9 @@ import ast
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
+from repostyle._ast_helpers import FunctionNode
 from repostyle._config_values import is_object_list
-from repostyle.rules.testing._test_reuse_context import (
-    ImportContext,
-    ReuseFunction,
-    TestFunction,
-)
+from repostyle.rules.testing._test_reuse_context import ImportContext, ReuseFunction
 
 _SCALAR_TYPES = (type(None), bool, int, float, complex, str, bytes)
 
@@ -132,7 +129,7 @@ def setup_prefix(function: ReuseFunction) -> tuple[tuple[object, ...], int | Non
 
 
 def _function_bindings(
-    node: TestFunction, *, should_preserve_parameter_names: bool
+    node: FunctionNode, *, should_preserve_parameter_names: bool
 ) -> dict[str, str]:
     """Assigns stable identities to parameters and local bindings."""
     bindings: dict[str, str] = {}

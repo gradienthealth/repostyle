@@ -8,7 +8,9 @@ from collections.abc import Iterator, Sequence
 from functools import lru_cache
 
 from repostyle._shared import (
+    BACKTICK_SPAN_PATTERN,
     LIST_ITEM_PATTERN,
+    URI_PATTERN,
     blank_prose_spans,
     comment_text,
     has_sentence_boundary,
@@ -19,7 +21,6 @@ from repostyle.rules._violation import (
     Violation,
 )
 from repostyle.rules.prose._docstring_source import (
-    InternalBACKTICK_SPAN_PATTERN,
     InternalBulletItem,
     internal_docstring_constant,
     internal_first_bare_token,
@@ -245,7 +246,7 @@ def internal_unbackticked_references(
     unit: InternalProseUnit, known: frozenset[str]
 ) -> tuple[str, ...]:
     """Returns the distinct known names a prose unit uses without backticks."""
-    text = _URI_PATTERN.sub(" ", InternalBACKTICK_SPAN_PATTERN.sub(" ", unit.text))
+    text = URI_PATTERN.sub(" ", BACKTICK_SPAN_PATTERN.sub(" ", unit.text))
     if unit.kind == "entry":
         text = InternalENTRY_CAPTION_PATTERN.sub("", text)
     found: list[str] = []
@@ -257,8 +258,6 @@ def internal_unbackticked_references(
             found.append(name)
     return tuple(found)
 
-
-_URI_PATTERN = re.compile("[a-zA-Z][a-zA-Z0-9+.-]*://\\S+")
 
 InternalIDENTIFIER_PATTERN = re.compile("[A-Za-z_][A-Za-z0-9_]*")
 

@@ -12,13 +12,12 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from repostyle._ast_helpers import COMPREHENSION_NODES, FUNCTION_NODES, FunctionNode
 from repostyle.rules.idioms._mutation_types import (
     is_mutable_annotation,
     local_mutable_names,
 )
 
-_COMP_NODES = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
-_FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 _NESTED_SCOPE_NODES = (
     ast.FunctionDef,
     ast.AsyncFunctionDef,
@@ -28,7 +27,6 @@ _NESTED_SCOPE_NODES = (
 
 RECEIVER_NAMES: Final = frozenset({"self", "cls", "mcs", "__class__"})
 
-FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 OwnNode = tuple[ast.AST, frozenset[str]]
 
 
@@ -165,11 +163,11 @@ def _iter_own_nodes(
         if isinstance(node, ast.ClassDef):
             pending.extend(reversed(_class_def_children(node, current_shadowed)))
             continue
-        if isinstance(node, (*_FUNCTION_NODES, ast.Lambda)):
+        if isinstance(node, (*FUNCTION_NODES, ast.Lambda)):
             children = _definition_time_children(node)
             pending.extend((child, current_shadowed) for child in reversed(children))
             continue
-        if isinstance(node, _COMP_NODES):
+        if isinstance(node, COMPREHENSION_NODES):
             if _has_plain_comp_targets(node):
                 pending.extend(
                     reversed(_comprehension_children(node, current_shadowed))
@@ -225,7 +223,7 @@ def _nested_nonlocal_rebindings(statements: Sequence[ast.stmt]) -> frozenset[str
     pending: list[ast.AST] = list(statements)
     while pending:
         node = pending.pop()
-        if isinstance(node, _FUNCTION_NODES):
+        if isinstance(node, FUNCTION_NODES):
             nested = _own_body_bindings(node.body)
             rebound.update(nested.declared_nonlocal & nested.rebound)
             pending.extend(node.body)
@@ -243,7 +241,7 @@ def _own_body_bindings(statements: Sequence[ast.stmt]) -> BodyBindings:
     while pending:
         node = pending.pop()
         if isinstance(node, _NESTED_SCOPE_NODES):
-            if isinstance(node, (*_FUNCTION_NODES, ast.ClassDef)):
+            if isinstance(node, (*FUNCTION_NODES, ast.ClassDef)):
                 rebound.add(node.name)
             pending.extend(_definition_time_children(node))
         elif isinstance(node, ast.Global):
@@ -254,7 +252,7 @@ def _own_body_bindings(statements: Sequence[ast.stmt]) -> BodyBindings:
             rebound.update(_statement_rebindings(node))
             pending.extend(
                 _walrus_nodes(node)
-                if isinstance(node, _COMP_NODES)
+                if isinstance(node, COMPREHENSION_NODES)
                 else ast.iter_child_nodes(node)
             )
     return BodyBindings(
@@ -336,7 +334,7 @@ def _walrus_nodes(node: ast.AST) -> Iterator[ast.NamedExpr]:
 
 def _definition_time_children(node: ast.AST) -> list[ast.AST]:
     """Returns header expressions evaluated in the enclosing defining scope."""
-    if isinstance(node, _FUNCTION_NODES):
+    if isinstance(node, FUNCTION_NODES):
         kw_defaults = [d for d in node.args.kw_defaults if d is not None]
         return [*node.decorator_list, *node.args.defaults, *kw_defaults]
     if isinstance(node, ast.Lambda):

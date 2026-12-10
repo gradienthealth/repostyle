@@ -12,6 +12,7 @@ import ast
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
+from repostyle._ast_helpers import FUNCTION_NODES, FunctionNode
 from repostyle._shared import walk_tree
 from repostyle.rules._violation import RS_RECORD_UNPACKED_TO_TUPLE, Violation
 from repostyle.rules.records._class_index import build_index
@@ -23,7 +24,6 @@ from repostyle.rules.records._record_index import (
 )
 
 _EXCLUDED_BASES = frozenset({"self", "cls", "mcs"})
-_FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 _MIN_TUPLE_ELEMENTS = 2
 _NARROWING_CALLS = frozenset({"isinstance", "type"})
 _STOP_NODES = (
@@ -36,8 +36,6 @@ _STOP_NODES = (
     ast.DictComp,
     ast.GeneratorExp,
 )
-
-_FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 
 
 def check_record_unpacked_to_tuple(
@@ -65,7 +63,7 @@ def check_record_unpacked_to_tuple(
 
 
 def _check_function(
-    function: _FunctionNode, path: Path, record_index: RecordIndex
+    function: FunctionNode, path: Path, record_index: RecordIndex
 ) -> Iterator[tuple[Path, Violation]]:
     """Checks tuples in the own body of `function` against unique evidence."""
     candidates = [
@@ -85,7 +83,7 @@ def _check_function(
 
 
 def _function_evidence(
-    function: _FunctionNode, path: Path, record_index: RecordIndex
+    function: FunctionNode, path: Path, record_index: RecordIndex
 ) -> dict[str, RecordInfo]:
     """Collects receiver evidence for names bound once in `function`."""
     type_params = getattr(function, "type_params", ())
@@ -109,13 +107,13 @@ def _function_evidence(
     return evidence
 
 
-def _iter_functions(tree: ast.Module) -> Iterator[_FunctionNode]:
+def _iter_functions(tree: ast.Module) -> Iterator[FunctionNode]:
     """Yields every `FunctionDef` and `AsyncFunctionDef` in `tree`.
 
     They come in source order, an enclosing function before the ones it nests,
     which is the order a depth-first walk of the tree visits them.
     """
-    functions = [node for node in walk_tree(tree) if isinstance(node, _FUNCTION_NODES)]
+    functions = [node for node in walk_tree(tree) if isinstance(node, FUNCTION_NODES)]
     yield from sorted(functions, key=lambda node: (node.lineno, node.col_offset))
 
 

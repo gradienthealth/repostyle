@@ -1,9 +1,10 @@
-"""Shared Python-AST helpers."""
+"""Shared helpers for Python syntax trees and identifiers."""
 
 from __future__ import annotations
 
 import ast
-from typing import TypeGuard
+from collections.abc import Iterator
+from typing import Final, TypeGuard
 
 _ANNOTATION_PARSE_ERRORS = (
     SyntaxError,
@@ -12,6 +13,21 @@ _ANNOTATION_PARSE_ERRORS = (
     RecursionError,
     MemoryError,
 )
+
+# A function or method definition, sync or async
+FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
+
+FUNCTION_NODES: Final = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+COMPREHENSION_NODES: Final = (
+    ast.ListComp,
+    ast.SetComp,
+    ast.DictComp,
+    ast.GeneratorExp,
+)
+
+# The definitions that open a function or class scope
+SCOPE_DEF_NODES: Final = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 
 def has_decorator(
@@ -32,6 +48,22 @@ def has_decorator(
     return False
 
 
+def import_bound_names(node: ast.Import | ast.ImportFrom) -> Iterator[str]:
+    """Yields the local names bound by an `import` or `from ... import`."""
+    if isinstance(node, ast.Import):
+        for alias in node.names:
+            yield (alias.asname or alias.name).split(".")[0]
+        return
+    for alias in node.names:
+        if alias.name != "*":
+            yield alias.asname or alias.name
+
+
+def is_dunder(name: str) -> bool:
+    """Reports whether a name is a double-underscore special name."""
+    return name.startswith("__") and name.endswith("__")
+
+
 def is_type_alias(node: ast.AST) -> TypeGuard[ast.TypeAlias]:
     """Reports whether `node` is a PEP 695 `type` statement."""
     return isinstance(node, ast.TypeAlias)
@@ -50,3 +82,20 @@ def parse_annotation_string(text: str) -> ast.expr | None:
         return ast.parse(text, mode="eval").body
     except _ANNOTATION_PARSE_ERRORS:
         return None
+
+
+def root_name(node: ast.Attribute) -> str | None:
+    """Returns the leftmost `Name` identifier of a dotted attribute chain."""
+    current: ast.expr = node.value
+    while isinstance(current, ast.Attribute):
+        current = current.value
+    return current.id if isinstance(current, ast.Name) else None
+
+
+def simple_name(node: ast.expr) -> str | None:
+    """Returns the final identifier of a `Name` or `Attribute` expression."""
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return None

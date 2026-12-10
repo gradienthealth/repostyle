@@ -7,6 +7,7 @@ import re
 from collections.abc import Iterable, Sequence
 from typing import NamedTuple
 
+from repostyle._shared import BACKTICK_SPAN_PATTERN
 from repostyle.rules.prose._prose_sources import (
     InternalDocLine,
 )
@@ -112,14 +113,11 @@ def internal_first_bare_token(
     """
     pattern = re.compile(f"(?<![\\w`]){re.escape(name)}(?![\\w`])")
     for lineno in linenos:
-        stripped = InternalBACKTICK_SPAN_PATTERN.sub(" ", source_lines[lineno - 1])
+        stripped = BACKTICK_SPAN_PATTERN.sub(" ", source_lines[lineno - 1])
         match = pattern.search(stripped)
         if match is not None:
             return (lineno, match.start() + 1)
     return None
-
-
-InternalBACKTICK_SPAN_PATTERN = re.compile("`[^`]*`")
 
 
 def internal_has_indented_section_body(
