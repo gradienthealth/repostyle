@@ -1,4 +1,3 @@
-import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -8,27 +7,18 @@ from repostyle.rules import RS_DUPLICATE_TYPE_NAME, check_duplicate_type_name
 
 _TreeWriter = Callable[..., list[tuple[Path, str]]]
 
-# A `type` statement is a SyntaxError before 3.12, so no module holds one there
-_REQUIRES_PEP695 = pytest.mark.skipif(
-    sys.version_info < (3, 12), reason="PEP 695 syntax requires Python 3.12+"
-)
-
 
 class TestCheckDuplicateTypeName:
     @pytest.mark.parametrize(
         ("first", "second"),
         [
             ("class Clock:\n    pass\n", "class Clock:\n    pass\n"),
-            pytest.param(
-                "type Clock = int\n", "type Clock = int\n", marks=_REQUIRES_PEP695
-            ),
+            pytest.param("type Clock = int\n", "type Clock = int\n"),
             (
                 "from typing import TypeAlias\n\nClock: TypeAlias = int\n",
                 "import typing\n\nClock: typing.TypeAlias = int\n",
             ),
-            pytest.param(
-                "class Clock:\n    pass\n", "type Clock = int\n", marks=_REQUIRES_PEP695
-            ),
+            pytest.param("class Clock:\n    pass\n", "type Clock = int\n"),
         ],
         ids=["classes", "type-statements", "type-alias-annotations", "class-and-alias"],
     )

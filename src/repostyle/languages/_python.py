@@ -5,10 +5,12 @@ from __future__ import annotations
 import ast
 import io
 import re
+import symtable
 import tokenize
 from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
 from repostyle.languages._model import CommentToken
 
@@ -52,17 +54,45 @@ def python_block_spans(source: str) -> Iterator[tuple[int, int]]:
         yield (start, node.end_lineno or node.lineno)
 
 
-@lru_cache(maxsize=128)
+class ParseFailure(NamedTuple):
+    """Where a Python source stops parsing."""
+
+    line: int
+    """1-based line of the fault, or 1 when the parser gives none."""
+    col: int
+    """1-based column of the fault, or 1 when the parser gives none."""
+
+
 def parse_python(source: str) -> ast.Module | None:
     """Returns the parsed module of `source`, or `None` when it does not parse.
 
-    The cache is shared by every rule and the suppression parser, so a file is
-    parsed once however many readers it has.
+    A source parses only when its scopes also resolve, so `def f(a, a): ...`,
+    which `ast.parse` accepts and `symtable` rejects, does not; nor does one
+    too deeply nested for the parser's recursion limit. The result is cached
+    and shared by every rule and the suppression parser, so a file is parsed
+    once however many readers it has.
     """
+    outcome = _parse_outcome(source)
+    return outcome if isinstance(outcome, ast.Module) else None
+
+
+def python_parse_failure(source: str) -> ParseFailure | None:
+    """Returns where `source` stops parsing, or `None` when it parses."""
+    outcome = _parse_outcome(source)
+    return outcome if isinstance(outcome, ParseFailure) else None
+
+
+@lru_cache(maxsize=128)
+def _parse_outcome(source: str) -> ast.Module | ParseFailure:
+    """Parses `source` and resolves its scopes, or locates the failure."""
     try:
-        return ast.parse(source)
-    except SyntaxError:
-        return None
+        tree = ast.parse(source)
+        _ = symtable.symtable(source, "<source>", "exec")
+    except SyntaxError as exc:
+        return ParseFailure(exc.lineno or 1, exc.offset or 1)
+    except RecursionError:
+        return ParseFailure(1, 1)
+    return tree
 
 
 def is_python_test_file(path: Path) -> bool:

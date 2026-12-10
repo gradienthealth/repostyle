@@ -8,7 +8,6 @@ import tokenize
 from collections.abc import Iterator
 from itertools import pairwise
 from pathlib import Path
-from typing import TypeAlias
 
 from repostyle._shared import (
     find_config_file,
@@ -25,8 +24,8 @@ from repostyle.rules._violation import (
 
 _MAX_SOURCE_FILE_LINES_KEY = "max-source-file-lines"
 _MAX_TEST_FILE_LINES_KEY = "max-test-file-lines"
-_SourcePosition: TypeAlias = tuple[int, int]
-_SourceSpan: TypeAlias = tuple[_SourcePosition, _SourcePosition]
+type _SourcePosition = tuple[int, int]
+type _SourceSpan = tuple[_SourcePosition, _SourcePosition]
 
 
 def check_source_module_size(path: Path, source: str) -> Iterator[Violation]:

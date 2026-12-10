@@ -163,7 +163,7 @@ def package_files(root: Path) -> tuple[tuple[Path, str], ...]:
         _walk_matching(base, frozenset({".py"}), should_apply_excludes=False)
     ):
         try:
-            files.append((path, path.read_text(encoding="utf-8")))
+            files.append((path, path.read_text(encoding="utf-8-sig")))
         except (OSError, UnicodeDecodeError):
             continue
     return tuple(files)

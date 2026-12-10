@@ -1,4 +1,3 @@
-import sys
 from pathlib import Path
 
 import pytest
@@ -83,10 +82,6 @@ class TestCheckDeeplyNestedType:
         assert len(violations) == 1
         assert "3 levels" in violations[0].message
 
-    @pytest.mark.skipif(
-        sys.version_info < (3, 12),
-        reason="the PEP 695 `type` statement parses only on 3.12+",
-    )
     def test_Pep695TypeAlias_FlagsViolation(self) -> None:
         source = "type Alias = dict[str, tuple[int, list[str]]]\n"
         violations = list(check_deeply_nested_type(Path("src/x.py"), source))

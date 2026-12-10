@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from pathlib import Path
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
 from repostyle._config_values import validate_rule_settings
 from repostyle._discovery import (
@@ -25,7 +25,7 @@ from repostyle._shared import (
     find_config_file as find_config_file,
 )
 from repostyle.baseline import DEFAULT_BASELINE_NAME
-from repostyle.languages import LANGUAGES
+from repostyle.languages import LANGUAGES, python_parse_failure
 from repostyle.rules import (
     ALL_RULE_IDS,
     ASSERTION_LIBRARIES,
@@ -37,6 +37,12 @@ from repostyle.rules import (
     run_rule,
 )
 from repostyle.suppressions import filter_suppressed, suppressed_lines
+
+PARSE_FAILURE: Final = "parse-error"
+"""Labels the finding for a Python file that does not parse.
+
+It names no rule, so no config, suppression, or baseline can silence it.
+"""
 
 
 class _ResolvedRules(NamedTuple):
@@ -277,16 +283,74 @@ def _rule_id_set(config: Mapping[str, object], key: str) -> frozenset[str]:
     return frozenset(raw)
 
 
+def baseline_findings(
+    paths: Iterable[Path],
+    enabled: AbstractSet[str],
+    package: Mapping[Path, Sequence[Violation]],
+) -> Mapping[Path, Sequence[Violation]]:
+    """Returns every finding a baseline over `paths` would record, by path.
+
+    Args:
+        paths: The files the baseline covers.
+        enabled: The resolved rule set.
+        package: The whole-package findings, keyed by resolved path.
+
+    Raises:
+        ValueError: A file does not parse, so its rule findings are unknown and
+            recording none would erase its grandfathered counts.
+    """
+    findings = {
+        path: sorted(
+            set(lint_path(path, enabled)) | set(package.get(path.resolve(), []))
+        )
+        for path in paths
+    }
+    unparsed = [
+        str(path)
+        for path, violations in findings.items()
+        if any(violation.rule == PARSE_FAILURE for violation in violations)
+    ]
+    if unparsed:
+        message = f"{', '.join(unparsed)} does not parse, so no baseline was written"
+        raise ValueError(message)
+    return findings
+
+
 def lint_path(path: Path, enabled: AbstractSet[str]) -> Sequence[Violation]:
+    """Lints one file with the enabled rules.
+
+    Every syntax-tree rule skips a Python file that does not parse, so the file
+    also gets one `PARSE_FAILURE` error.
+
+    Returns:
+        The findings no suppression drops, sorted, or none for a file that
+        cannot be read as UTF-8.
+    """
+    # Python ignores a leading byte-order mark, so read past it as Python does
+    encoding = "utf-8-sig" if path.suffix == ".py" else "utf-8"
     try:
-        source = path.read_text(encoding="utf-8")
+        source = path.read_text(encoding=encoding)
     except (OSError, UnicodeDecodeError):
         return []
     violations: list[Violation] = []
     for rule_id in enabled:
         violations.extend(run_rule(rule_id, path, source))
     filtered = filter_suppressed(path, violations, source)
+    if path.suffix == ".py" and (failure := _parse_failure(source)) is not None:
+        filtered = [*filtered, failure]
     return sorted(set(filtered))
+
+
+def _parse_failure(source: str) -> Violation | None:
+    """Returns the finding at the point where `source` stops parsing, if any.
+
+    The message leaves out the parser's own text, which can quote the source.
+    """
+    failure = python_parse_failure(source)
+    if failure is None:
+        return None
+    message = "file does not parse, so syntax-tree rules skipped it"
+    return Violation(failure.line, failure.col, PARSE_FAILURE, message)
 
 
 def lint_package(

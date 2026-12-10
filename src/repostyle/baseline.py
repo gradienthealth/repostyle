@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Final, NamedTuple
 
 from repostyle._config_values import is_object_list, is_str_mapping
-from repostyle.rules import Violation
+from repostyle.rules import ALL_RULE_IDS, Violation
 
 DEFAULT_BASELINE_NAME: Final = ".repostyle-baseline.json"
 
@@ -154,6 +154,9 @@ def filter_baselined(
 ) -> Sequence[Violation]:
     """Drops each path's grandfathered findings, keeping the excess.
 
+    Only a registered rule is grandfathered, so a finding that names no rule,
+    such as a file that does not parse, always stays.
+
     Within one rule the findings kept are the last ones in file order. Which
     specific finding survives is arbitrary -- the baseline records a count, not
     an identity -- but reporting the tail means an addition at the top of a
@@ -162,7 +165,9 @@ def filter_baselined(
     allowance = dict(baseline.counts.get(_key(path, root), {}))
     kept: list[Violation] = []
     for violation in violations:
-        remaining = allowance.get(violation.rule, 0)
+        remaining = (
+            allowance.get(violation.rule, 0) if violation.rule in ALL_RULE_IDS else 0
+        )
         if remaining > 0:
             allowance[violation.rule] = remaining - 1
             continue

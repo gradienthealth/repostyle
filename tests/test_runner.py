@@ -1,3 +1,4 @@
+import ast
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ from repostyle.rules import (
     severity_of,
 )
 from repostyle.runner import (
+    PARSE_FAILURE,
     find_config_file,
     fix_path,
     lint_path,
@@ -206,6 +208,57 @@ class TestLintPathWithEnabledRules:
             RS_NO_DOUBLE_BACKTICKS
         ]
         assert [v.rule for v in lint_path(python, enabled)] == [RS_NO_DOUBLE_BACKTICKS]
+
+
+class TestLintPathParseFailure:
+    def test_UnparsablePythonFile_ReportsOneErrorAtTheFault(
+        self, tmp_path: Path
+    ) -> None:
+        target = tmp_path / "x.py"
+        _ = target.write_text("x = 1\ndef broken(:\n", encoding="utf-8")
+        violations = lint_path(target, set(ALL_RULE_IDS))
+        assert [(v.line, v.rule) for v in violations] == [(2, PARSE_FAILURE)]
+        assert violations[0].message.startswith("file does not parse")
+        assert "broken" not in violations[0].message
+        assert severity_of(PARSE_FAILURE) is Severity.ERROR
+
+    def test_ScopeErrorThatAstAccepts_ReportsParseFailure(self, tmp_path: Path) -> None:
+        target = tmp_path / "x.py"
+        _ = target.write_text("def f(a, a): ...\n", encoding="utf-8")
+        violations = lint_path(target, set(ALL_RULE_IDS))
+        assert [(v.line, v.rule) for v in violations] == [(1, PARSE_FAILURE)]
+
+    def test_ParserRecursionError_ReportsParseFailure(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        source = "too_deep_for_the_parser = 1\n"
+        parse = ast.parse
+
+        def _parse_too_deep(text: str) -> ast.Module:
+            if text == source:
+                raise RecursionError
+            return parse(text)
+
+        monkeypatch.setattr(ast, "parse", _parse_too_deep)
+        target = tmp_path / "x.py"
+        _ = target.write_text(source, encoding="utf-8")
+        violations = lint_path(target, set())
+        assert [(v.line, v.col, v.rule) for v in violations] == [(1, 1, PARSE_FAILURE)]
+
+    def test_ByteOrderMark_ParsesLikePython(self, tmp_path: Path) -> None:
+        target = tmp_path / "x.py"
+        _ = target.write_text("\ufeffx = 1\n", encoding="utf-8")
+        assert lint_path(target, set()) == []
+
+    def test_NoRulesEnabled_StillReportsTheParseFailure(self, tmp_path: Path) -> None:
+        target = tmp_path / "x.py"
+        _ = target.write_text("def broken(:\n", encoding="utf-8")
+        assert [v.rule for v in lint_path(target, set())] == [PARSE_FAILURE]
+
+    def test_UnparsableNonPythonFile_NoParseFailure(self, tmp_path: Path) -> None:
+        target = tmp_path / "doc.md"
+        _ = target.write_text("def broken(:\n", encoding="utf-8")
+        assert lint_path(target, set(ALL_RULE_IDS)) == []
 
 
 class TestLoadConfig:

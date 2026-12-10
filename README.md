@@ -11,7 +11,7 @@ pip install repostyle
 pip install "repostyle[gates]" # Include the pinned third-party gate tools.
 ```
 
-Run it without installing with `uvx repostyle .`.
+Run it without installing with `uvx repostyle .`. repostyle and its hooks run on Python 3.14 or later, so `python3.14` must be on `PATH`; the code they lint can target older versions, but must also be valid Python 3.14, or repostyle reports `parse-error`.
 
 ## Add the pre-commit hook
 

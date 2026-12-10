@@ -358,3 +358,24 @@ def _write_gitignore_repo(
         f"[tool.repostyle]{flag}\n", encoding="utf-8"
     )
     _ = (tmp_path / ".gitignore").write_text(gitignore, encoding="utf-8")
+
+
+class TestPackageFilesByteOrderMark:
+    def test_UseInFileWithByteOrderMark_CountsAcrossModules(
+        self, tmp_path: Path
+    ) -> None:
+        _ = (tmp_path / "pyproject.toml").write_text(
+            "[tool.repostyle]\n", encoding="utf-8"
+        )
+        library = tmp_path / "lib.py"
+        _ = library.write_text(
+            "def helper():\n    return 1\n\n\ndef run():\n    return helper()\n",
+            encoding="utf-8",
+        )
+        _ = (tmp_path / "app.py").write_text(
+            "﻿from lib import helper\n\nVALUE = helper()\n", encoding="utf-8"
+        )
+        findings = lint_package(
+            [library], {RS_SHOULD_BE_PRIVATE}, root_paths=[tmp_path]
+        )
+        assert findings == {}

@@ -173,6 +173,16 @@ class TestCheckModuleElementOrder:
         target = _target(tmp_path, source)
         assert list(check_module_element_order(target, source)) == []
 
+    def test_HelperReadOnlyInAnnotatedLocal_NoViolation(self, tmp_path: Path) -> None:
+        source = (
+            "class _Marker: ...\n"
+            + "def build() -> int:\n"
+            + "    value: _Marker | None = None\n"
+            + "    return 0 if value is None else 1\n"
+        )
+        target = _target(tmp_path, source)
+        assert list(check_module_element_order(target, source)) == []
+
     def test_SyntaxError_NoViolation(self, tmp_path: Path) -> None:
         source = "def broken(\n"
         target = _target(tmp_path, source)

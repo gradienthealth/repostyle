@@ -9,6 +9,7 @@
   name: repostyle
   entry: repostyle
   language: python
+  language_version: python3.14
   types_or: [python, markdown, toml, yaml, shell, java]
 
 - id: repostyle-bandit
@@ -16,6 +17,7 @@
   description: Security lint of src/, reading [tool.bandit] from the repo.
   entry: bandit -c pyproject.toml -r src
   language: python
+  language_version: python3.14
   additional_dependencies: ["bandit[toml]==1.9.4"]
   pass_filenames: false
   types: [python]
@@ -25,6 +27,7 @@
   description: Dead-code scan over the paths in [tool.vulture].
   entry: vulture
   language: python
+  language_version: python3.14
   additional_dependencies: ["vulture==2.16"]
   pass_filenames: false
   types: [python]
@@ -34,6 +37,7 @@
   description: Dependency hygiene of src/, reading [tool.deptry] from the repo.
   entry: deptry src
   language: python
+  language_version: python3.14
   additional_dependencies: ["deptry==0.25.1"]
   pass_filenames: false
   types: [python]
@@ -43,6 +47,7 @@
   description: Spell-check, reading [tool.codespell] from the repo.
   entry: codespell
   language: python
+  language_version: python3.14
   additional_dependencies: ["codespell==2.4.2", "tomli"]
   types: [text]
 
@@ -51,6 +56,7 @@
   description: Static analysis of shell scripts, reading .shellcheckrc from the repo.
   entry: shellcheck
   language: python
+  language_version: python3.14
   additional_dependencies: ["shellcheck-py==0.11.0.1"]
   types: [shell]
 
@@ -59,5 +65,6 @@
   description: Shell-script format check, failing on an unformatted file.
   entry: shfmt -d -i 2 -ci
   language: python
+  language_version: python3.14
   additional_dependencies: ["shfmt-py==4.0.0"]
   types: [shell]

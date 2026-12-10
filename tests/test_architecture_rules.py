@@ -1,4 +1,3 @@
-import sys
 from pathlib import Path
 
 import pytest
@@ -16,13 +15,6 @@ from repostyle.rules import (
     check_no_phi_safe_with_exc_info,
     check_port_no_implementation,
     check_protocol_outside_ports,
-)
-
-# PEP 695 type-alias / type-parameter syntax only parses on Python 3.12+, so
-# these cases skip on 3.11, where the source is a SyntaxError the checker
-# correctly cannot inspect (such code cannot exist on 3.11 anyway).
-_REQUIRES_PEP695 = pytest.mark.skipif(
-    sys.version_info < (3, 12), reason="PEP 695 syntax requires Python 3.12+"
 )
 
 _ATTRIBUTES_BLOCK_HEADER = (
