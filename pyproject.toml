@@ -44,7 +44,7 @@ gates = [
 ]
 
 [project.scripts]
-repostyle = "repostyle.cli:main"
+repostyle = "repostyle.cli:console_main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -66,10 +66,12 @@ line-length = 88
 quote-style = "double"
 
 [tool.ruff.lint.per-file-ignores]
-# cli.py is the `repostyle` console entrypoint; printing findings and `explain`
-# cards to stdout/stderr is its whole job, so it is exempt from T20's
-# print-in-production ban (which ruff-base selects for consuming repos).
+# cli.py is the `repostyle` console entrypoint and _reporting.py prints its
+# findings; printing findings and `explain` cards to stdout/stderr is their
+# whole job, so they are exempt from T20's print-in-production ban (which
+# ruff-base selects for consuming repos).
 "src/repostyle/cli.py" = ["T201"]
+"src/repostyle/_reporting.py" = ["T201"]
 # rules/__init__.py stays under RS066 by star-importing focused `_exports_*.py`
 # modules whose symbols are explicitly re-exported with same-name aliases.
 "src/repostyle/rules/__init__.py" = ["F403"]

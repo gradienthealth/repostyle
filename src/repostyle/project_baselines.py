@@ -8,10 +8,11 @@ checked against the same baseline whichever arguments or batch it arrives in.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from itertools import product
 from pathlib import Path
+from typing import NamedTuple
 
 from repostyle import baseline as baseline_file
 from repostyle._shared import find_config_file, find_project_config
@@ -20,7 +21,6 @@ from repostyle.projects import Project
 from repostyle.rules import Violation
 from repostyle.runner import (
     PARSE_FAILURE,
-    lint_path,
     resolve_baseline_path,
     resolve_rules,
 )
@@ -33,24 +33,35 @@ _NO_ANCHOR = (
 )
 
 
-def write_baselines(
-    projects: Iterable[Project],
-    package: Mapping[Path, Sequence[Violation]],
-    roots: Sequence[Path],
-    *,
-    should_refresh: bool,
-) -> tuple[str, ...]:
-    """Writes each project's baseline and describes each file written.
+class BaselinePlan(NamedTuple):
+    """Where each anchor's baseline goes, checked before any file is linted."""
 
-    Every destination is checked and every baseline computed before any is
-    written. With `should_refresh`, an existing baseline is refreshed rather
+    members: Mapping[Path, tuple[Project, ...]]
+    """Each anchor config's projects, split to the files it anchors."""
+    destinations: Mapping[Path, Path]
+    """Each anchor config's baseline file."""
+    existing: Mapping[Path, Baseline | None]
+    """Each anchor's baseline to refresh, or `None` to replace it."""
+
+
+def check_baselines(
+    projects: Iterable[Project], roots: Sequence[Path], *, should_refresh: bool
+) -> BaselinePlan:
+    """Checks every baseline a write over `projects` would touch.
+
+    With `should_refresh`, an existing baseline is read to be refreshed rather
     than replaced.
+
+    Args:
+        projects: The files the baselines cover, with each project's rules.
+        roots: The path arguments, whose own anchors count even when empty.
+        should_refresh: Whether the write refreshes the existing baselines.
 
     Raises:
         ValueError: When a file has no config file to anchor its baseline, two
-            anchors share a destination, a destination cannot be written, a
-            scanned file does not parse, or a refresh would read a baseline
-            that lists a file another project now owns.
+            anchors share a destination, a destination cannot be written, or a
+            refresh would read a baseline that lists a file another project now
+            owns.
     """
     grouped = projects_by_anchor(projects, roots)
     if not grouped:
@@ -64,15 +75,40 @@ def write_baselines(
     if should_refresh:
         _refuse_moved_files(members, destinations, existing)
         _refuse_abandoned_baselines(members, destinations)
+    return BaselinePlan(members, destinations, existing)
+
+
+def write_baselines(
+    plan: BaselinePlan,
+    package: _Findings,
+    per_file: Callable[[Path], Sequence[Violation]],
+) -> tuple[str, ...]:
+    """Writes each checked baseline and describes each file written.
+
+    Each anchor's files are linted in turn, through `per_file`, and every
+    baseline is computed before any is written.
+
+    Args:
+        plan: The checked baselines.
+        package: The whole-package findings, keyed by resolved path.
+        per_file: Returns a file's per-file findings.
+
+    Raises:
+        ValueError: When a scanned file does not parse, which stops the linting
+            of later anchors, or a destination cannot be written.
+    """
     planned = {
         anchor: _plan(
-            anchor, members[anchor], _baseline_findings(members[anchor], package), base
+            anchor,
+            plan.members[anchor],
+            _baseline_findings(plan.members[anchor], per_file, package),
+            base,
         )
-        for anchor, base in existing.items()
+        for anchor, base in plan.existing.items()
     }
     reports: list[str] = []
     for anchor, written in planned.items():
-        path = destinations[anchor]
+        path = plan.destinations[anchor]
         try:
             baseline_file.save(path, written)
         except OSError as error:
@@ -248,7 +284,8 @@ def baseline_anchor(project: Project, path: Path) -> Path | None:
 
 def _baseline_findings(
     projects: Iterable[Project],
-    package: Mapping[Path, Sequence[Violation]],
+    per_file: Callable[[Path], Sequence[Violation]],
+    package: _Findings,
 ) -> Mapping[Path, Sequence[Violation]]:
     """Returns every finding a baseline over `projects` would record, by path.
 
@@ -257,9 +294,7 @@ def _baseline_findings(
             recording none would erase its grandfathered counts.
     """
     findings = {
-        path: sorted(
-            set(lint_path(path, project.enabled)) | set(package.get(path.resolve(), []))
-        )
+        path: sorted(set(per_file(path)) | set(package.get(path.resolve(), [])))
         for project in projects
         for path in project.paths
     }

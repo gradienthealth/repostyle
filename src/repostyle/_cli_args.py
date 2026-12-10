@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 
 
-def parse_args(argv: list[str]) -> argparse.Namespace:
+def parse_args(argv: list[str], *, default_jobs: int) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="repostyle")
     _ = parser.add_argument("paths", nargs="*", type=Path)
     _ = parser.add_argument(
@@ -30,6 +30,16 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--fix",
         action="store_true",
         help="fix the mechanically-fixable findings in place before reporting",
+    )
+    _ = parser.add_argument(
+        "--jobs",
+        type=_job_count,
+        default=default_jobs,
+        metavar="N",
+        help=(
+            "lint files in up to N worker processes; 1 lints in this process "
+            + "(default: one per CPU for the repostyle command)"
+        ),
     )
     _ = parser.add_argument(
         "--warnings-as-errors",
@@ -80,3 +90,19 @@ def parse_explain_args(
         "--all", action="store_true", help="print every rule's card"
     )
     return parser, parser.parse_args(argv)
+
+
+def _job_count(text: str) -> int:
+    """Parses a `--jobs` value, which must be a whole number of at least 1.
+
+    Raises:
+        argparse.ArgumentTypeError: When `text` is not a positive integer.
+    """
+    try:
+        count = int(text)
+    except ValueError:
+        count = 0
+    if count < 1:
+        message = f"expected a positive integer, got {text!r}"
+        raise argparse.ArgumentTypeError(message)
+    return count

@@ -3,39 +3,37 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Sequence
+from contextlib import ExitStack
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle import baseline as baseline_file
 from repostyle._cli_args import parse_args, parse_explain_args
-from repostyle.baseline import Baseline
-from repostyle.changed_lines import DiffScope, resolve_diff_base
-from repostyle.explain import discovery_hint, explain_rule
+from repostyle._parallel import ScopeFindings, lint_scope
+from repostyle._reporting import prepare_reporting, report_scope
+from repostyle.explain import explain_rule
 from repostyle.project_baselines import (
-    baseline_anchor,
+    BaselinePlan,
+    check_baselines,
     projects_by_anchor,
     write_baselines,
 )
 from repostyle.projects import Project, lint_projects, resolve_projects
-from repostyle.rules import (
-    ALL_RULE_IDS,
-    Severity,
-    Violation,
-    has_guidance,
-    severity_of,
-)
-from repostyle.runner import (
-    baseline_opted_out,
-    expand_paths,
-    fix_path,
-    lint_path,
-    resolve_baseline_path,
-)
+from repostyle.rules import ALL_RULE_IDS
+from repostyle.runner import baseline_opted_out, expand_paths
 
 
-def main(argv: list[str] | None = None) -> int:
+def console_main() -> int:
+    """Runs the `repostyle` command, linting in up to one worker per CPU.
+
+    The console script and `python -m repostyle.cli` start here.
+    """
+    return main(default_jobs=os.cpu_count() or 1)
+
+
+def main(argv: list[str] | None = None, *, default_jobs: int = 1) -> int:
     """Lints the given paths, or explains a rule, and returns the exit code.
 
     Dispatches to the `explain` subcommand when it leads the arguments;
@@ -43,11 +41,16 @@ def main(argv: list[str] | None = None) -> int:
     cannot be resolved, or a baseline write is refused; 1 when an
     error-severity finding remains or a file was fixed; and 0 otherwise.
     `explain` returns 2 for an unknown id and 0 otherwise.
+
+    Args:
+        default_jobs: The worker count when the arguments pass no `--jobs`. It
+            is 1 by default, since a spawned worker re-runs the calling script,
+            which may call `main` again outside a `__main__` guard.
     """
     args = sys.argv[1:] if argv is None else argv
     if args and args[0] == "explain":
         return _run_explain(args[1:])
-    return _run_lint(args)
+    return _run_lint(args, default_jobs)
 
 
 def _run_explain(argv: list[str]) -> int:
@@ -73,40 +76,10 @@ def _run_explain(argv: list[str]) -> int:
     return 2 if unknown else 0
 
 
-_DIFF_DEPRECATED = (
-    "repostyle: --diff is deprecated and will be removed in a later release; "
-    + "record the backlog with --write-baseline instead"
-)
-
-_UNRESOLVED_BASE = (
-    "repostyle: --diff cannot resolve {ref}; fetch the default branch "
-    + "(actions/checkout with fetch-depth: 0), name a ref with --diff-base, or "
-    + "drop --diff to lint whole files"
-)
-
-
 _OPTED_OUT = (
     "repostyle: `[tool.repostyle] baseline = false` opts a project this run "
     + "covers out of a baseline, so none was written; fix the findings instead"
 )
-
-
-class _PathReport(NamedTuple):
-    """What reporting one path produced."""
-
-    has_failure: bool
-    fired: set[str]
-    tolerated: int
-    """Findings that printed as warnings, which the run summary reports."""
-
-
-class _Reporting(NamedTuple):
-    """Everything reporting a path needs beyond the path and its findings."""
-
-    diff_scope: DiffScope | None
-    """The diff `--diff` compares against, or `None` outside a diff run."""
-    baselines: Mapping[Path | None, Baseline | None]
-    """Each anchor config's loaded baseline, or `None` where there is none."""
 
 
 class _Scope(NamedTuple):
@@ -118,11 +91,9 @@ class _Scope(NamedTuple):
     """The path arguments with each directory expanded to its files."""
     projects: tuple[Project, ...]
     """The expanded files grouped by config root, each with its own rules."""
-    package: Mapping[Path, Sequence[Violation]]
-    """The projects' whole-package findings, keyed by resolved path."""
 
 
-def _run_lint(argv: list[str]) -> int:
+def _run_lint(argv: list[str], default_jobs: int) -> int:
     """Resolves the rule set, optionally fixes, and reports each path.
 
     A directory argument is expanded to the lintable files beneath it before
@@ -131,143 +102,72 @@ def _run_lint(argv: list[str]) -> int:
     settings and baseline, and reported in expansion order. The diff base comes
     from the first argument's repository.
     """
-    options = parse_args(argv)
+    options = parse_args(argv, default_jobs=default_jobs)
     scope = _resolve_scope(options)
     if scope is None:
         return 2
     if options.write_baseline or options.update_baseline:
         try:
-            reports = write_baselines(
-                scope.projects,
-                scope.package,
-                scope.roots,
-                should_refresh=options.update_baseline,
+            plan = check_baselines(
+                scope.projects, scope.roots, should_refresh=options.update_baseline
+            )
+        except ValueError as error:
+            return _refuse(scope, [f"repostyle: {error}"])
+        return _lint_scope(options, scope, lambda found: _write_baselines(plan, found))
+    prepared = prepare_reporting(options, scope.projects, scope.roots)
+    reporting = prepared.reporting
+    if reporting is None:
+        return _refuse(scope, prepared.notices)
+
+    def report(found: ScopeFindings) -> int:
+        for notice in prepared.notices:
+            print(notice, file=sys.stderr)
+        return report_scope(options, reporting, scope.projects, scope.paths, found)
+
+    return _lint_scope(options, scope, report)
+
+
+def _lint_scope(
+    options: argparse.Namespace,
+    scope: _Scope,
+    finish: Callable[[ScopeFindings], int],
+) -> int:
+    """Lints the scope and returns what `finish` makes of the findings.
+
+    Returns 2 after explaining on stderr when a package rule rejects its
+    project's settings. A baseline write never fixes.
+    """
+    writing = options.write_baseline or options.update_baseline
+    with ExitStack() as stack:
+        try:
+            found = stack.enter_context(
+                lint_scope(
+                    scope.projects,
+                    scope.paths,
+                    jobs=options.jobs,
+                    should_fix=options.fix and not writing,
+                )
             )
         except ValueError as error:
             print(f"repostyle: {error}", file=sys.stderr)
             return 2
-        for line in reports:
-            print(f"repostyle: {line}", file=sys.stderr)
-        return 0
-    reporting = _resolve_reporting(options, scope)
-    if reporting is None:
+        return finish(found)
+
+
+def _refuse(scope: _Scope, messages: Sequence[str]) -> int:
+    """Prints why the run stops before any file is linted, and returns 2.
+
+    The package scans run first, as they would before a full run's own checks,
+    so a package rule that rejects its settings is the error reported.
+    """
+    try:
+        _ = lint_projects(scope.projects)
+    except ValueError as error:
+        print(f"repostyle: {error}", file=sys.stderr)
         return 2
-    failed = False
-    fixed: list[Path] = []
-    fired: set[str] = set()
-    tolerated = 0
-    project_of = {path: project for project in scope.projects for path in project.paths}
-    for path in scope.paths:
-        project = project_of[path]
-        if options.fix and fix_path(path, project.enabled):
-            fixed.append(path)
-        extra = scope.package.get(path.resolve(), [])
-        report = _report_path(path, project, reporting, extra)
-        failed = report.has_failure or failed
-        fired |= report.fired
-        tolerated += report.tolerated
-    _print_run_summary(options, fixed, fired, tolerated)
-    return 1 if failed or fixed else 0
-
-
-def _print_run_summary(
-    options: argparse.Namespace,
-    fixed: list[Path],
-    fired: set[str],
-    tolerated: int,
-) -> None:
-    """Prints what the run rewrote, let through, and can explain, to stderr."""
-    if fixed:
-        listed = ", ".join(str(path) for path in fixed)
-        print(f"repostyle: fixed {listed}; review and re-stage", file=sys.stderr)
-    if tolerated:
-        print(
-            f"repostyle: {tolerated} warning(s) reported without failing the "
-            + "run; set `[tool.repostyle] warnings-as-errors = true` to gate on "
-            + "all warnings, or add trusted rules to `error`",
-            file=sys.stderr,
-        )
-    if options.no_explain_hint:
-        return
-    for rule_id in sorted(rule for rule in fired if has_guidance(rule)):
-        print(discovery_hint(rule_id), file=sys.stderr)
-
-
-def _report_path(
-    path: Path,
-    project: Project,
-    reporting: _Reporting,
-    extra: Sequence[Violation],
-) -> _PathReport:
-    """Prints a path's findings and reports what they came to.
-
-    `extra` carries whole-package findings already scoped to this path, merged
-    with the per-file findings before the diff and baseline filters run. A rule
-    in `project.promoted` prints and fails as an error whatever its default
-    severity.
-    """
-    violations = sorted(set(lint_path(path, project.enabled)) | set(extra))
-    if reporting.diff_scope is not None and violations:
-        touched = reporting.diff_scope.changed_lines(path)
-        if touched is not None:
-            violations = [v for v in violations if v.line in touched]
-    anchor = baseline_anchor(project, path)
-    base = reporting.baselines.get(anchor)
-    if base is not None and anchor is not None:
-        root = anchor.parent
-        violations = list(baseline_file.filter_baselined(path, violations, base, root))
-    failed = False
-    fired: set[str] = set()
-    tolerated = 0
-    for line, col, rule, message in violations:
-        severity = Severity.ERROR if rule in project.promoted else severity_of(rule)
-        print(f"{path}:{line}:{col}: {severity.value}: {rule} {message}")
-        failed = failed or severity is Severity.ERROR
-        tolerated += severity is Severity.WARNING
-        fired.add(rule)
-    return _PathReport(failed, fired, tolerated)
-
-
-def _resolve_reporting(options: argparse.Namespace, scope: _Scope) -> _Reporting | None:
-    """Resolves the diff base and baseline a reporting pass needs.
-
-    Returns `None` after explaining the problem on stderr when `--diff` was
-    asked for and no base commit resolves, so the caller can exit rather than
-    report against a scope it could not establish.
-    """
-    diff_base = None
-    if options.diff:
-        print(_DIFF_DEPRECATED, file=sys.stderr)
-        start = scope.roots[0] if scope.roots else Path.cwd()
-        diff_base = resolve_diff_base(start, options.diff_base)
-        if diff_base is None:
-            named = options.diff_base or "the default branch"
-            print(_UNRESOLVED_BASE.format(ref=named), file=sys.stderr)
-            return None
-    return _Reporting(
-        diff_scope=None if diff_base is None else DiffScope(diff_base),
-        baselines={
-            anchor: _load_baseline(options, anchor)
-            for anchor in projects_by_anchor(scope.projects, scope.roots)
-        },
-    )
-
-
-def _load_baseline(options: argparse.Namespace, anchor: Path | None) -> Baseline | None:
-    """Reads a project's baseline, or `None` when there is none to apply."""
-    if options.no_baseline:
-        return None
-    path = resolve_baseline_path(anchor)
-    if path is None or not path.is_file():
-        return None
-    loaded = baseline_file.load(path)
-    if loaded is None:
-        print(
-            f"repostyle: ignoring unreadable baseline {path}; regenerate it "
-            + "with --write-baseline",
-            file=sys.stderr,
-        )
-    return loaded
+    for message in messages:
+        print(message, file=sys.stderr)
+    return 2
 
 
 def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
@@ -295,7 +195,6 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
         ):
             print(_OPTED_OUT, file=sys.stderr)
             return None
-        package = lint_projects(projects)
     except ValueError as error:
         print(f"repostyle: {error}", file=sys.stderr)
         return None
@@ -304,8 +203,26 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
             frozenset(ALL_RULE_IDS) if options.warnings_as_errors else frozenset[str]()
         )
         projects = tuple(project._replace(promoted=promoted) for project in projects)
-    return _Scope(roots=roots, paths=paths, projects=projects, package=package)
+    return _Scope(roots=roots, paths=paths, projects=projects)
+
+
+def _write_baselines(plan: BaselinePlan, found: ScopeFindings) -> int:
+    """Writes each checked baseline from the run's findings.
+
+    Returns 2 after explaining on stderr when a baseline cannot be written, and
+    0 after naming each file written.
+    """
+    try:
+        reports = write_baselines(
+            plan, found.package, lambda path: found.file_result(path).violations
+        )
+    except ValueError as error:
+        print(f"repostyle: {error}", file=sys.stderr)
+        return 2
+    for line in reports:
+        print(f"repostyle: {line}", file=sys.stderr)
+    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(console_main())
