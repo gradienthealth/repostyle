@@ -18,20 +18,20 @@ from repostyle.rules._violation import RS_ARGUMENT_MUTATION, Violation
 from repostyle.rules.idioms._mutation_scope import (
     RECEIVER_NAMES,
     BodyBindings,
-    FunctionNode,
+    FunctionFacts,
     FunctionParams,
     ScopeBindings,
-    body_bindings,
     class_barriers,
+    function_facts,
     function_scope,
-    iter_own_nodes,
     module_bound_names,
-    parameter_bindings,
     unpack_target,
 )
 
 _ATTR_MUTATORS = frozenset({"setattr", "delattr"})
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
+# The nodes a nested `def` or `class` statement can sit under
+_STATEMENT_HOLDERS = (ast.stmt, ast.excepthandler, ast.match_case)
 _MUTATING_METHODS = frozenset(
     {
         "__delitem__",
@@ -103,8 +103,9 @@ def _walk_nested_functions(
     while pending:
         node, scopes = pending.pop()
         if isinstance(node, _FUNCTION_NODES):
-            yield from _check_function(node, scopes, module_bound)
-            child_scopes = (*scopes, function_scope(node))
+            facts = function_facts(node)
+            yield from _check_function(facts, scopes, module_bound)
+            child_scopes = (*scopes, function_scope(node, facts))
             pending.extend(
                 _WalkFrame(child, child_scopes) for child in reversed(node.body)
             )
@@ -126,20 +127,25 @@ def _walk_nested_functions(
                 _WalkFrame(child, class_scopes) for child in reversed(node.body)
             )
         else:
-            children = list(ast.iter_child_nodes(node))
+            # A definition is a statement, so the walk skips expressions
+            children = [
+                child
+                for child in ast.iter_child_nodes(node)
+                if isinstance(child, _STATEMENT_HOLDERS)
+            ]
             pending.extend(_WalkFrame(child, scopes) for child in reversed(children))
 
 
 def _check_function(
-    function: FunctionNode,
+    facts: FunctionFacts,
     enclosing: tuple[ScopeBindings, ...],
     module_bound: frozenset[str],
 ) -> Iterator[Violation]:
-    """Yields RS078 violations for mutations inside the body of `function`."""
-    params = parameter_bindings(function)
-    body = body_bindings(function)
+    """Yields RS078 violations for mutations inside one function's body."""
+    params = facts.params
+    body = facts.body
     bound_attr_mutators = _bound_attr_mutators(params, body, enclosing, module_bound)
-    for node, shadowed in iter_own_nodes(function.body, frozenset()):
+    for node, shadowed in facts.own_nodes:
         attr_mutators = _ATTR_MUTATORS - (bound_attr_mutators | shadowed)
         for site, name, operation, is_method_call in _node_mutations(
             node, attr_mutators

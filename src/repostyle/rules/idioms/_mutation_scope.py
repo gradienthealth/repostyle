@@ -57,6 +57,16 @@ class FunctionParams:
 
 
 @dataclass(frozen=True)
+class FunctionFacts:
+    """One function's parameters, body bindings, and own-scope nodes."""
+
+    params: FunctionParams
+    body: BodyBindings
+    own_nodes: tuple[OwnNode, ...]
+    """Each node in the function's own scope with its shadowed names."""
+
+
+@dataclass(frozen=True)
 class ScopeBindings:
     """Local names one enclosing function exposes to nested scopes."""
 
@@ -68,16 +78,25 @@ class ScopeBindings:
     """Names declared `global` or `nonlocal` that block outer lookup."""
 
 
+def function_facts(function: FunctionNode) -> FunctionFacts:
+    """Collects the facts RS078 reads about `function`."""
+    return FunctionFacts(
+        params=_parameter_bindings(function),
+        body=_body_bindings(function),
+        own_nodes=tuple(_iter_own_nodes(function.body, frozenset())),
+    )
+
+
 def class_barriers(node: ast.ClassDef) -> frozenset[str]:
     """Returns names declared `global` or `nonlocal` directly in `node`."""
     own = _own_body_bindings(node.body)
     return own.declared_global | own.declared_nonlocal
 
 
-def function_scope(function: FunctionNode) -> ScopeBindings:
+def function_scope(function: FunctionNode, facts: FunctionFacts) -> ScopeBindings:
     """Collects the bindings `function` exposes to nested functions."""
-    params = parameter_bindings(function)
-    body = body_bindings(function)
+    params = facts.params
+    body = facts.body
     non_local = body.declared_global | body.declared_nonlocal
     names = ((params.all_names | body.rebound) - non_local) - RECEIVER_NAMES
     kwarg: frozenset[str] = (
@@ -87,7 +106,7 @@ def function_scope(function: FunctionNode) -> ScopeBindings:
     )
     mutable_locals = frozenset(
         name
-        for node, shadowed in iter_own_nodes(function.body, frozenset())
+        for node, shadowed in facts.own_nodes
         for name in local_mutable_names(node)
         if name not in shadowed
     )
@@ -95,7 +114,18 @@ def function_scope(function: FunctionNode) -> ScopeBindings:
     return ScopeBindings(names=names, mutable_collections=mutable, barriers=non_local)
 
 
-def parameter_bindings(function: FunctionNode) -> FunctionParams:
+def _body_bindings(function: FunctionNode) -> BodyBindings:
+    """Collects rebindings and `global`/`nonlocal` names in `function`."""
+    own = _own_body_bindings(function.body)
+    nested_nonlocal = _nested_nonlocal_rebindings(function.body)
+    if not nested_nonlocal:
+        return own
+    return BodyBindings(
+        own.rebound | nested_nonlocal, own.declared_global, own.declared_nonlocal
+    )
+
+
+def _parameter_bindings(function: FunctionNode) -> FunctionParams:
     """Returns parameter scope and eligibility sets for `function`."""
     arguments = function.args
     regular = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs]
@@ -114,23 +144,12 @@ def parameter_bindings(function: FunctionNode) -> FunctionParams:
     )
 
 
-def body_bindings(function: FunctionNode) -> BodyBindings:
-    """Collects rebindings and `global`/`nonlocal` names in `function`."""
-    own = _own_body_bindings(function.body)
-    nested_nonlocal = _nested_nonlocal_rebindings(function.body)
-    if not nested_nonlocal:
-        return own
-    return BodyBindings(
-        own.rebound | nested_nonlocal, own.declared_global, own.declared_nonlocal
-    )
-
-
 def module_bound_names(tree: ast.Module) -> frozenset[str]:
     """Returns names bound directly at module level in `tree`."""
     return _own_body_bindings(tree.body).rebound
 
 
-def iter_own_nodes(
+def _iter_own_nodes(
     nodes: Iterable[ast.AST], shadowed: frozenset[str]
 ) -> Iterator[OwnNode]:
     """Yields nodes in a function's own scope using an explicit stack.
@@ -243,11 +262,15 @@ def _own_body_bindings(statements: Sequence[ast.stmt]) -> BodyBindings:
     )
 
 
-def _statement_rebindings(node: ast.AST) -> Iterator[str]:
-    """Yields bare names rebound directly by one statement or pattern node."""
-    for target in _rebind_targets(node):
-        yield from _bare_target_names(target)
-    yield from _other_rebindings(node)
+def _statement_rebindings(node: ast.AST) -> list[str]:
+    """Returns bare names rebound directly by one statement or pattern node."""
+    if isinstance(node, ast.expr) and not isinstance(node, ast.NamedExpr):
+        return []
+    names = [
+        name for target in _rebind_targets(node) for name in _bare_target_names(target)
+    ]
+    names.extend(_other_rebindings(node))
+    return names
 
 
 def _bare_target_names(target: ast.expr) -> Iterator[str]:
