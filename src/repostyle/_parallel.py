@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import multiprocessing
+import pickle
 import sys
 import warnings
 from collections.abc import Generator, Iterator, Mapping, Sequence
@@ -130,6 +131,7 @@ def _start_workers(count: int, jobs: int) -> ProcessPoolExecutor | None:
         or sys.flags.context_aware_warnings
         or not _main_is_importable()
         or not all(_is_importable(row[2]) for row in filters)
+        or not _can_send(filters)
     ):
         return None
     return ProcessPoolExecutor(
@@ -138,6 +140,19 @@ def _start_workers(count: int, jobs: int) -> ProcessPoolExecutor | None:
         initializer=_start_worker,
         initargs=(filters,),
     )
+
+
+def _can_send(filters: Sequence[object]) -> bool:
+    """Reports whether `filters` pickle, as a worker's start arguments must.
+
+    A category can pass `_is_importable` and still fail here, as when its
+    module was reloaded and its name now resolves to a different class.
+    """
+    try:
+        _ = pickle.dumps(filters)
+    except pickle.PicklingError:
+        return False
+    return True
 
 
 def _is_importable(category: type | tuple[type, ...]) -> bool:

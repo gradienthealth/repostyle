@@ -227,6 +227,21 @@ class TestJobs:
         assert result.returncode == 1
         assert result.stdout.count("RS001") == _FILE_COUNT
 
+    def test_FilterCategoryFromReloadedModule_LintsWithoutWorkers(
+        self, tmp_path: Path
+    ) -> None:
+        """A reload rebinds the category, so the filter cannot pickle."""
+        _ = _write_tree(tmp_path)
+        script = (
+            f"import getpass, importlib, warnings\n{_IMPORT_MAIN}"
+            + "warnings.simplefilter('ignore', getpass.GetPassWarning)\n"
+            + "importlib.reload(getpass)\n"
+            + "raise SystemExit(main(['--jobs', '2', '.']))\n"
+        )
+        result = _run_python(tmp_path, "-c", script)
+        assert result.returncode == 1
+        assert result.stdout.count("RS001") == _FILE_COUNT
+
     def test_InvalidEscapes_WorkersPrintTheSerialRunsFindings(
         self, tmp_path: Path
     ) -> None:
