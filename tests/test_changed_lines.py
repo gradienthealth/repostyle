@@ -169,6 +169,52 @@ class TestChangedLines:
         _ = renamed.write_text("a = 1\nb = 22\nc = 3\n", encoding="utf-8")
         assert DiffScope("HEAD").changed_lines(renamed) == frozenset({2})
 
+    def test_RenameBesideIdenticalAddition_ReportsNoLinesForEither(
+        self, git_repo: Path, git: Callable[..., None]
+    ) -> None:
+        _ = _commit_file(git_repo, git, "old.py", "a = 1\nb = 2\nc = 3\n")
+        git("mv", "old.py", "aaa.py")
+        _ = (git_repo / "zzz.py").write_text("a = 1\nb = 2\nc = 3\n", encoding="utf-8")
+        git("add", "zzz.py")
+        scope = DiffScope("HEAD")
+        assert scope.changed_lines(git_repo / "aaa.py") == frozenset()
+        assert scope.changed_lines(git_repo / "zzz.py") == frozenset()
+
+    def test_EditedRenameMarkedNoDiff_ReportsTheEditedLine(
+        self, git_repo: Path, git: Callable[..., None]
+    ) -> None:
+        _ = (git_repo / ".gitattributes").write_text("*.py -diff\n", encoding="utf-8")
+        _ = _commit_file(git_repo, git, "old.py", "a = 1\nb = 2\nc = 3\n")
+        git("mv", "old.py", "new.py")
+        renamed = git_repo / "new.py"
+        _ = renamed.write_text("a = 1\nb = 22\nc = 3\n", encoding="utf-8")
+        assert DiffScope("HEAD").changed_lines(renamed) == frozenset({2})
+
+    def test_InterHunkContextSetting_KeepsHunksApart(
+        self, git_repo: Path, git: Callable[..., None]
+    ) -> None:
+        content = "a\nb\nc\nd\ne\n"
+        target = _commit_file(git_repo, git, "m.txt", content)
+        _ = _commit_file(git_repo, git, "old.txt", content)
+        git("config", "diff.interHunkContext", "5")
+        _ = target.write_text("a\nB\nc\nD\ne\n", encoding="utf-8")
+        git("mv", "old.txt", "new.txt")
+        renamed = git_repo / "new.txt"
+        _ = renamed.write_text("a\nB\nc\nD\ne\n", encoding="utf-8")
+        scope = DiffScope("HEAD")
+        assert scope.changed_lines(target) == frozenset({2, 4})
+        assert scope.changed_lines(renamed) == frozenset({2, 4})
+
+    def test_BaseNamedLikeTrackedDirectory_ReportsNoLinesForRename(
+        self, git_repo: Path, git: Callable[..., None]
+    ) -> None:
+        (git_repo / "pkg").mkdir()
+        _ = (git_repo / "pkg" / "x.py").write_text("x = 1\n", encoding="utf-8")
+        _ = _commit_file(git_repo, git, "old.py", "a = 1\nb = 2\nc = 3\n")
+        git("branch", "pkg")
+        git("mv", "old.py", "new.py")
+        assert DiffScope("pkg").changed_lines(git_repo / "new.py") == frozenset()
+
     def test_UnchangedTrackedFile_ReturnsEmptySet(
         self, git_repo: Path, git: Callable[..., None]
     ) -> None:

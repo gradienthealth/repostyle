@@ -89,7 +89,7 @@ class DiffScope:
     def __init__(self, base: str) -> None:
         """Starts a scope for diffs against the commit `base`."""
         self._base = base
-        self._moves: dict[str, _Moves] = {}
+        self._moves: dict[str, _Moves | None] = {}
 
     def changed_lines(self, path: Path) -> frozenset[int] | None:
         """Returns the new-file line numbers `path` adds or modifies.
@@ -113,6 +113,8 @@ class DiffScope:
                 "--no-color",
                 "--no-ext-diff",
                 "--unified=0",
+                "--inter-hunk-context=0",
+                "--text",
                 self._base,
                 "--",
                 path.name,
@@ -148,6 +150,8 @@ class DiffScope:
         if top not in self._moves:
             self._moves[top] = _find_moves(root, self._base)
         moves = self._moves[top]
+        if moves is None:
+            return None
         source = moves.renames.get(destination)
         if source is not None:
             return _rename_lines(root, self._base, source, destination)
@@ -156,17 +160,22 @@ class DiffScope:
         return None
 
 
-def _find_moves(root: Path, base: str) -> _Moves:
+def _find_moves(root: Path, base: str) -> _Moves | None:
     """Returns the renames and exact copies in the diff of `root` from `base`.
 
     Git uses one similarity threshold for renames and copies, so a rename pairs
     at git's default while a copy must match exactly: a new file that merely
-    resembles an existing one is new code.
+    resembles an existing one is new code. The exact pass keeps renames too,
+    since git may label one of two identical additions a rename and the other a
+    copy. The result is `None` when git fails, so every added file counts as
+    new.
     """
     renames = _move_records(root, base, ["-M", "--diff-filter=R"])
     copies = _move_records(
-        root, base, ["-C100%", "--find-copies-harder", "--diff-filter=C"]
+        root, base, ["-C100%", "--find-copies-harder", "--diff-filter=RC"]
     )
+    if renames is None or copies is None:
+        return None
     return _Moves(
         renames={destination: source for source, destination in renames},
         copies=frozenset(destination for _, destination in copies),
@@ -182,8 +191,13 @@ def _is_tracked(path: Path) -> bool:
     return listed.returncode == 0
 
 
-def _move_records(root: Path, base: str, detection: list[str]) -> list[tuple[str, str]]:
-    """Returns the (source, destination) pairs a status diff reports."""
+def _move_records(
+    root: Path, base: str, detection: list[str]
+) -> list[tuple[str, str]] | None:
+    """Returns the (source, destination) pairs a status diff reports.
+
+    The result is `None` when git fails.
+    """
     status = _run_git(
         [
             "diff",
@@ -194,11 +208,12 @@ def _move_records(root: Path, base: str, detection: list[str]) -> list[tuple[str
             "-z",
             *detection,
             base,
+            "--",
         ],
         root,
     )
     if status.returncode != 0:
-        return []
+        return None
     # Each record is a status, its source, and its destination
     fields = [os.fsdecode(field) for field in status.stdout.split(b"\0")]
     return [(fields[i + 1], fields[i + 2]) for i in range(0, len(fields) - 2, 3)]
@@ -216,6 +231,8 @@ def _rename_lines(
             "--no-ext-diff",
             "--no-relative",
             "--unified=0",
+            "--inter-hunk-context=0",
+            "--text",
             "-M",
             "--diff-filter=R",
             base,
