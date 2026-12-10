@@ -13,6 +13,9 @@ from repostyle.rules._violation import (
 from repostyle.rules._violation import RS_NONSTANDARD_DASH as RS_NONSTANDARD_DASH
 from repostyle.rules._violation import RS_OVER_BROAD_EXCEPT as RS_OVER_BROAD_EXCEPT
 from repostyle.rules._violation import (
+    RS_PACKAGE_MODULE_COUNT as RS_PACKAGE_MODULE_COUNT,
+)
+from repostyle.rules._violation import (
     RS_PARALLEL_CONSTRUCTION as RS_PARALLEL_CONSTRUCTION,
 )
 from repostyle.rules._violation import (

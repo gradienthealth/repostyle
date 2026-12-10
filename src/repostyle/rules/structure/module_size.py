@@ -14,6 +14,7 @@ from repostyle._shared import (
     find_config_file,
     is_test_file,
     parse_python,
+    positive_int,
     repostyle_table,
 )
 from repostyle.rules._violation import (
@@ -44,8 +45,10 @@ def check_source_module_size(path: Path, source: str) -> Iterator[Violation]:
     tree = parse_python(path, source)
     if tree is None:
         return
-    limit = _max_file_lines(
-        path, _MAX_SOURCE_FILE_LINES_KEY, _DEFAULT_MAX_SOURCE_FILE_LINES
+    limit = positive_int(
+        repostyle_table(find_config_file(path)),
+        _MAX_SOURCE_FILE_LINES_KEY,
+        _DEFAULT_MAX_SOURCE_FILE_LINES,
     )
     code_lines = _module_code_lines(tree, source)
     if len(code_lines) <= limit:
@@ -72,8 +75,10 @@ def check_test_module_size(path: Path, source: str) -> Iterator[Violation]:
     tree = parse_python(path, source)
     if tree is None:
         return
-    limit = _max_file_lines(
-        path, _MAX_TEST_FILE_LINES_KEY, _DEFAULT_MAX_TEST_FILE_LINES
+    limit = positive_int(
+        repostyle_table(find_config_file(path)),
+        _MAX_TEST_FILE_LINES_KEY,
+        _DEFAULT_MAX_TEST_FILE_LINES,
     )
     code_lines = _module_code_lines(tree, source)
     if len(code_lines) <= limit:
@@ -85,20 +90,6 @@ def check_test_module_size(path: Path, source: str) -> Iterator[Violation]:
         f"test module has {len(code_lines)} code lines (limit: {limit}); review "
         + "responsibility boundaries and split tests into cohesive modules",
     )
-
-
-def _max_file_lines(path: Path, key: str, default: int) -> int:
-    """Returns the positive module line limit configured under `key`."""
-    table = repostyle_table(find_config_file(path))
-    configured = table.get(key, default)
-    if (
-        not isinstance(configured, int)
-        or isinstance(configured, bool)
-        or configured <= 0
-    ):
-        message = f"`{key}` must be a positive integer"
-        raise ValueError(message)
-    return configured
 
 
 def _module_code_lines(tree: ast.AST, source: str) -> set[int]:

@@ -153,6 +153,9 @@ from repostyle.rules.structure.module_size import (
 from repostyle.rules.structure.module_size import (
     check_test_module_size as check_test_module_size,
 )
+from repostyle.rules.structure.package_size import (
+    check_package_module_count as check_package_module_count,
+)
 from repostyle.rules.structure.ports import (
     check_port_no_implementation as check_port_no_implementation,
 )

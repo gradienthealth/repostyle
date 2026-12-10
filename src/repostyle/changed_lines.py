@@ -69,6 +69,9 @@ def _rev_parse(ref: str, directory: Path) -> bool:
 def changed_lines(path: Path, base: str) -> frozenset[int] | None:
     """Returns the new-file line numbers `path` adds or modifies versus `base`.
 
+    A file added since `base` always includes line 1, even when it is empty, so
+    a finding anchored to the top of a new file is kept.
+
     Returns:
         `None` when the change set cannot be trusted -- git is unavailable,
         `base` is unknown, or `path` is untracked -- so the caller reports
@@ -84,6 +87,8 @@ def changed_lines(path: Path, base: str) -> frozenset[int] | None:
         header = _HUNK_HEADER.match(line)
         if header is not None:
             new_lineno = int(header.group(1))
+        elif line.startswith("new file mode"):
+            lines.add(1)
         elif line.startswith("+") and not line.startswith("+++"):
             lines.add(new_lineno)
             new_lineno += 1

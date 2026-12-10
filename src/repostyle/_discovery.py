@@ -71,19 +71,42 @@ def expand_paths(paths: Iterable[Path]) -> Sequence[Path]:
     file argument passes through whatever its suffix. Either way, a file is
     dropped when a `[tool.repostyle] exclude` glob matches it or its language
     is one the repo has not enabled, and a resolved path reachable from more
-    than one argument appears once.
+    than one argument appears once, spelled by a non-symlink path with the same
+    suffix when one was found.
     """
     expanded: list[Path] = []
-    seen: set[Path] = set()
+    positions: dict[Path, int] = {}
+    for candidate in _kept_candidates(paths):
+        resolved = candidate.resolve()
+        position = positions.get(resolved)
+        if position is None:
+            positions[resolved] = len(expanded)
+            expanded.append(candidate)
+        elif _is_real_spelling_of(candidate, expanded[position]):
+            expanded[position] = candidate
+    return expanded
+
+
+def _is_real_spelling_of(candidate: Path, kept: Path) -> bool:
+    """Reports whether `candidate` should replace the symlink `kept`.
+
+    Rules pick a file's language by its suffix, so a symlink is replaced only
+    by a non-symlink path with the same suffix.
+    """
+    return (
+        kept.is_symlink()
+        and not candidate.is_symlink()
+        and candidate.suffix == kept.suffix
+    )
+
+
+def _kept_candidates(paths: Iterable[Path]) -> Iterator[Path]:
+    """Yields each argument's files that `exclude` and `languages` keep."""
     for path in paths:
         candidates = sorted(_lintable_files(path)) if path.is_dir() else [path]
         for candidate in candidates:
-            resolved = candidate.resolve()
-            if resolved in seen or _is_excluded(candidate) or _is_unenabled(candidate):
-                continue
-            seen.add(resolved)
-            expanded.append(candidate)
-    return expanded
+            if not _is_excluded(candidate) and not _is_unenabled(candidate):
+                yield candidate
 
 
 def _is_excluded(path: Path) -> bool:

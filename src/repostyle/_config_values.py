@@ -91,6 +91,24 @@ def comment_ticket_pattern(table: Mapping[str, object], default: str) -> str:
     raise ValueError(message)
 
 
+def positive_int(table: Mapping[str, object], key: str, default: int) -> int:
+    """Reads the positive integer under `key`, or `default` when it is unset.
+
+    Raises:
+        ValueError: When `key` is set to anything but a positive integer,
+            including a boolean.
+    """
+    configured = table.get(key, default)
+    if (
+        not isinstance(configured, int)
+        or isinstance(configured, bool)
+        or configured <= 0
+    ):
+        message = f"`{key}` must be a positive integer"
+        raise ValueError(message)
+    return configured
+
+
 def string_list(table: Mapping[str, object], key: str) -> tuple[str, ...]:
     """Returns the nonempty strings configured under `key`."""
     configured = table.get(key, ())

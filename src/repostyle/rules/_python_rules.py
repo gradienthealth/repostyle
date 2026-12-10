@@ -26,6 +26,7 @@ from repostyle.rules._violation import (
     RS_NO_NEGATED_BOOLEAN,
     RS_NO_PHI_SAFE_EXC_INFO,
     RS_OVER_BROAD_EXCEPT,
+    RS_PACKAGE_MODULE_COUNT,
     RS_PORT_NO_IMPLEMENTATION,
     RS_PREDICATE_FUNCTION_NAMING,
     RS_PRIVATE_IMPORT,
@@ -98,6 +99,7 @@ from repostyle.rules.structure.layout import (
 from repostyle.rules.structure.module_size import (
     check_source_module_size,
 )
+from repostyle.rules.structure.package_size import check_package_module_count
 from repostyle.rules.structure.ports import (
     check_port_no_implementation,
     check_protocol_outside_ports,
@@ -120,6 +122,7 @@ RULES: Final[RuleTable] = {
     RS_GCP_BARE_IDENTIFIER: (check_gcp_bare_identifier,),
     RS_COGNITIVE_COMPLEXITY: (check_cognitive_complexity,),
     RS_SOURCE_MODULE_SIZE: (check_source_module_size,),
+    RS_PACKAGE_MODULE_COUNT: (PathRule(check_package_module_count),),
     RS_BANNED_IMPORT_BY_PATH: (check_banned_import_by_path,),
     RS_ELEMENT_ORDER: (check_module_element_order, check_class_member_order),
     RS_IMPERATIVE_DOCSTRING_OPENING: (check_imperative_docstring_opening,),
