@@ -57,11 +57,15 @@ def check_deeply_nested_type(path: Path, source: str) -> Iterator[Violation]:
     tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
-    final_names, typing_modules = _unique_final_imports(tree)
+    final_imports: tuple[frozenset[str], frozenset[str]] | None = None
     for annotation in _annotation_roots(tree):
-        depth = _subscript_depth(
-            _unwrap_outer_final(annotation, final_names, typing_modules)
-        )
+        # Unwrapping `Final` only lowers the depth, so the module's imports are
+        # resolved once an annotation is deep enough to need it.
+        if _subscript_depth(annotation) <= _TYPE_NESTING_LIMIT:
+            continue
+        if final_imports is None:
+            final_imports = _unique_final_imports(tree)
+        depth = _subscript_depth(_unwrap_outer_final(annotation, *final_imports))
         if depth > _TYPE_NESTING_LIMIT:
             yield Violation(
                 annotation.lineno,
