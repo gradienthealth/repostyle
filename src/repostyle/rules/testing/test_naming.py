@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import ast
 import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
+from repostyle._ast_helpers import FunctionNode
 from repostyle._shared import (
     find_config_file,
     matches_config_glob,
@@ -34,7 +34,7 @@ def check_test_naming(path: Path, source: str) -> Iterator[Violation]:
     if tree is None:
         return
     for node in walk_tree(tree):
-        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+        if not isinstance(node, FunctionNode):
             continue
         if not node.name.startswith("test_") or _TEST_NAME_PATTERN.match(node.name):
             continue

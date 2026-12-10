@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import ast
 import re
 from collections.abc import Mapping, Sequence
 
+from repostyle._ast_helpers import FunctionNode
 from repostyle.rules._violation import (
     Violation,
 )
@@ -95,7 +95,5 @@ _SECTION_HEADER_PATTERN = re.compile(
 )
 
 
-def internal_violation(
-    node: ast.FunctionDef | ast.AsyncFunctionDef, rule: str, message: str
-) -> Violation:
+def internal_violation(node: FunctionNode, rule: str, message: str) -> Violation:
     return Violation(node.lineno, node.col_offset + 1, rule, message)

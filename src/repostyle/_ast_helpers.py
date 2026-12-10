@@ -39,9 +39,7 @@ SCOPE_DEF_NODES: Final = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 STATEMENT_HOLDERS: Final = (ast.stmt, ast.excepthandler, ast.match_case)
 
 
-def has_decorator(
-    node: ast.FunctionDef | ast.AsyncFunctionDef, names: frozenset[str] | set[str]
-) -> bool:
+def has_decorator(node: FunctionNode, names: frozenset[str] | set[str]) -> bool:
     """Reports whether the definition carries a decorator named in `names`.
 
     Match both the bare (`@override`) and dotted (`@typing.override`) forms,

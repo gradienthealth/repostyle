@@ -16,6 +16,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from repostyle._ast_helpers import (
     COMPREHENSION_NODES,
     SCOPE_DEF_NODES,
+    FunctionNode,
     import_bound_names,
 )
 from repostyle.rules.records._record_imports import ModuleParts, count_bindings
@@ -29,7 +30,7 @@ def class_scope_bindings(node: ast.ClassDef) -> frozenset[str]:
 
 
 def function_scope_bindings(
-    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    node: FunctionNode,
 ) -> frozenset[str]:
     """Returns names bound by the function's type params, args, or own body."""
     args = node.args
@@ -134,7 +135,7 @@ def _walrus_targets(node: ast.AST) -> Iterator[str]:
 
 def _definition_header_nodes(node: ast.AST) -> list[ast.AST]:
     """Returns header expressions evaluated in the enclosing scope."""
-    if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+    if isinstance(node, FunctionNode):
         kw_defaults = [d for d in node.args.kw_defaults if d is not None]
         return [*node.decorator_list, *node.args.defaults, *kw_defaults]
     if isinstance(node, ast.ClassDef):

@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import NamedTuple
 
-from repostyle._ast_helpers import parse_annotation_string
+from repostyle._ast_helpers import FunctionNode, parse_annotation_string
 from repostyle.rules.records._container_scopes import verified_override_symbols
 from repostyle.rules.records._record_annotations import dotted_parts
 from repostyle.rules.records._record_imports import (
@@ -173,9 +173,7 @@ def is_ignored_class_base(
     )
 
 
-def is_override_method(
-    node: ast.FunctionDef | ast.AsyncFunctionDef, imports: StdlibImports
-) -> bool:
+def is_override_method(node: FunctionNode, imports: StdlibImports) -> bool:
     """Reports whether `node` has a verified `typing.override` decorator."""
     for decorator in node.decorator_list:
         target = decorator.func if isinstance(decorator, ast.Call) else decorator

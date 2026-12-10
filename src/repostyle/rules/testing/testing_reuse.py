@@ -10,6 +10,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from repostyle._ast_helpers import FunctionNode
 from repostyle._shared import find_config_file, is_excluded, is_test_file, parse_python
 from repostyle.rules._violation import (
     RS_REPEATED_TEST_SETUP,
@@ -304,13 +305,13 @@ def _reuse_functions(path: Path, source: str) -> tuple[ReuseFunction, ...]:
     context = import_context(tree, path)
     functions: list[ReuseFunction] = []
     for statement in tree.body:
-        if isinstance(statement, ast.FunctionDef | ast.AsyncFunctionDef):
+        if isinstance(statement, FunctionNode):
             functions.append(ReuseFunction(statement, path, "", context))
         elif isinstance(statement, ast.ClassDef):
             functions.extend(
                 ReuseFunction(member, path, statement.name, context)
                 for member in statement.body
-                if isinstance(member, ast.FunctionDef | ast.AsyncFunctionDef)
+                if isinstance(member, FunctionNode)
             )
     return tuple(functions)
 

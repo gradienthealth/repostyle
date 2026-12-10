@@ -102,7 +102,7 @@ def _param_names(init: FunctionNode, param: str) -> Iterator[ast.Name]:
 
 def _rebinds(node: ast.AST, name: str) -> bool:
     """Reports whether a nested scope binds `name` itself."""
-    if isinstance(node, ast.Lambda | ast.FunctionDef | ast.AsyncFunctionDef):
+    if isinstance(node, ast.Lambda | FunctionNode):
         arguments = node.args
         declared = [
             *arguments.posonlyargs,

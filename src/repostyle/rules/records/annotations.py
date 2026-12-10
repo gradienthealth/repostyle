@@ -16,7 +16,7 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._ast_helpers import is_type_alias
+from repostyle._ast_helpers import FunctionNode, is_type_alias
 from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import RS_DEEPLY_NESTED_TYPE, Violation
 from repostyle.rules.records._record_imports import (
@@ -87,7 +87,7 @@ def _node_annotation_roots(node: ast.AST) -> Iterator[ast.expr]:
     """Yields the type expressions a single node annotates, if any."""
     if isinstance(node, ast.arg) and node.annotation is not None:
         yield node.annotation
-    elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+    elif isinstance(node, FunctionNode):
         if node.returns is not None:
             yield node.returns
     elif isinstance(node, ast.AnnAssign):
