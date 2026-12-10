@@ -23,22 +23,24 @@ def check_package_module_count(
 ) -> Iterator[tuple[Path, Violation]]:
     """Warns on each module of a directory holding too many direct modules.
 
-    A directory's direct `.py` modules are counted, leaving out `__init__.py`,
-    modules an `exclude` glob matches, and the modules of its subdirectories. A
-    directory without `__init__.py`, such as `tests/`, counts the same way.
-    When the count exceeds `package-module-limit` (default 30), every module in
-    the directory is reported at its first line, so a change that touches or
-    adds one of them sees the finding. A wide flat package hides its structure;
-    subpackages grouped by concept make the boundaries visible and enforceable
-    with import contracts.
+    A directory's direct `.py` modules are counted whether or not their source
+    decodes, leaving out `__init__.py`, modules an `exclude` glob matches, file
+    symlinks, and the modules of its subdirectories. A directory without
+    `__init__.py`, such as `tests/`, counts the same way. The limit is
+    `package-module-limit` (default 30) in the config file above the directory.
+    Over the limit, every counted module is reported at its first line. A wide
+    flat package hides its structure; subpackages grouped by concept make the
+    boundaries visible and enforceable with import contracts.
     """
-    for directory, modules in _modules_by_directory(files).items():
-        config = find_config_file(modules[0])
+    directories = {path.parent for path, _ in files if path.suffix == ".py"}
+    for directory in sorted(directories):
+        config = find_config_file(directory)
         limit = positive_int(
             repostyle_table(config),
             _PACKAGE_MODULE_LIMIT_KEY,
             _DEFAULT_PACKAGE_MODULE_LIMIT,
         )
+        modules = _counted_modules(directory, config)
         if len(modules) <= limit:
             continue
         name = relative_to_pyproject(directory, config)
@@ -50,22 +52,21 @@ def check_package_module_count(
             yield module, Violation(1, 1, RS_PACKAGE_MODULE_COUNT, message)
 
 
-def _modules_by_directory(
-    files: Sequence[tuple[Path, str]],
-) -> dict[Path, list[Path]]:
-    """Groups the counted Python modules by their parent directory."""
-    grouped: dict[Path, list[Path]] = {}
-    for path, _ in files:
-        if (
-            path.suffix == ".py"
+def _counted_modules(directory: Path, config: Path | None) -> tuple[Path, ...]:
+    """Returns the direct modules of `directory` that count toward its limit.
+
+    A module counts whether or not its source decodes. `__init__.py`, a module
+    an `exclude` glob matches, and a symlink to a file elsewhere do not count.
+    """
+    table = repostyle_table(config)
+    return tuple(
+        sorted(
+            path
+            for path in directory.iterdir()
+            if path.suffix == ".py"
             and path.name != "__init__.py"
-            and not _is_excluded(path)
-        ):
-            grouped.setdefault(path.parent, []).append(path)
-    return grouped
-
-
-def _is_excluded(path: Path) -> bool:
-    """Reports whether a `[tool.repostyle] exclude` glob matches `path`."""
-    config = find_config_file(path)
-    return matches_config_glob(path, config, repostyle_table(config), "exclude")
+            and path.is_file()
+            and not path.is_symlink()
+            and not matches_config_glob(path, config, table, "exclude")
+        )
+    )

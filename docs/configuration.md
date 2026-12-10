@@ -142,7 +142,7 @@ RS062 and RS066 count physical code lines. Blank lines, comment-only lines, modu
 package-module-limit = 30
 ```
 
-RS085 counts each directory's direct `.py` modules, leaving out `__init__.py`, excluded modules, and subpackage modules, and warns on every module of a directory over the limit. The value must be a positive integer.
+RS085 counts each directory's direct `.py` modules, leaving out `__init__.py`, excluded modules, file symlinks, and subpackage modules, and warns on every counted module of a directory over the limit. The limit comes from the config file above the directory and must be a positive integer.
 
 ## Configure parallel construction
 
@@ -212,4 +212,4 @@ The card expands the short finding into its contract, rationale, examples, and r
 
 ## Legacy changed-line mode
 
-`--diff` is deprecated. It intersects finding lines with a Git diff and needs the base commit available locally. Baselines handle inherited debt without hiding findings on untouched lines, so new integrations should use them.
+`--diff` is deprecated. It intersects finding lines with a Git diff and needs the base commit available locally. A file added since the base counts as changed at line 1, even when it is empty. Baselines handle inherited debt without hiding findings on untouched lines, so new integrations should use them.

@@ -23,6 +23,15 @@ class TestChangedLines:
         _ = target.write_text("a = 1\nb = 2\nc = 3\n", encoding="utf-8")
         assert changed_lines(target, "HEAD") == frozenset({2, 3})
 
+    def test_AddedEmptyFile_ReportsLineOne(
+        self, git_repo: Path, git: Callable[..., None]
+    ) -> None:
+        _ = _commit_file(git_repo, git, "tracked.py", "a = 1\n")
+        added = git_repo / "new.py"
+        _ = added.write_text("", encoding="utf-8")
+        git("add", "new.py")
+        assert changed_lines(added, "HEAD") == frozenset({1})
+
     def test_UnchangedTrackedFile_ReturnsEmptySet(
         self, git_repo: Path, git: Callable[..., None]
     ) -> None:

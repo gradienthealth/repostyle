@@ -85,6 +85,30 @@ class TestCheckPackageModuleCount:
         with pytest.raises(ValueError, match="must be a positive integer"):
             _ = list(check_package_module_count(files))
 
+    def test_SymlinkedModule_IsSkippedAndDoesNotBorrowItsTargetsConfig(
+        self, tmp_path: Path
+    ) -> None:
+        a_files = _write_modules(tmp_path / "a", "pkg", 1, "")
+        b_files = _write_modules(
+            tmp_path / "b", "pkg", 2, "[tool.repostyle]\npackage-module-limit = 1\n"
+        )
+        link = tmp_path / "b" / "pkg" / "linked.py"
+        link.symlink_to(a_files[0][0])
+        findings = list(check_package_module_count([*b_files, (link, "")]))
+        assert sorted(path.name for path, _ in findings) == [
+            "module_0.py",
+            "module_1.py",
+        ]
+        assert "has 2 modules (limit 1)" in findings[0][1].message
+
+    def test_UndecodableModule_StillCounts(self, tmp_path: Path) -> None:
+        files = _write_modules(tmp_path, "src/wren", 3, _LIMITED)
+        undecodable = tmp_path / "src" / "wren" / "latin.py"
+        _ = undecodable.write_bytes(b"NAME = '\xff'\n")
+        findings = list(check_package_module_count(files))
+        assert undecodable in {path for path, _ in findings}
+        assert "has 4 modules (limit 3)" in findings[0][1].message
+
     def test_Severity_IsWarning(self) -> None:
         assert severity_of(RS_PACKAGE_MODULE_COUNT) is Severity.WARNING
 
@@ -107,11 +131,32 @@ class TestPackageModuleCountScope:
         assert findings == {}
 
     @pytest.mark.parametrize(
+        "order",
+        [("a", "b"), ("b", "a")],
+        ids=["quiet-project-first", "wide-project-first"],
+    )
+    def test_MixedProjectRun_ScansEachProjectFromItsOwnConfig(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        order: tuple[str, str],
+    ) -> None:
+        quiet = _write_modules(tmp_path / "a", "pkg", 1, "[tool.repostyle]\n")
+        wide = _write_modules(
+            tmp_path / "b", "pkg", 2, "[tool.repostyle]\npackage-module-limit = 1\n"
+        )
+        targets = {"a": quiet[0][0], "b": wide[1][0]}
+        _ = main([str(targets[project]) for project in order])
+        out = capsys.readouterr().out
+        assert f"{targets['b']}:1:1: warning: RS085" in out
+        assert out.count("RS085") == 1
+
+    @pytest.mark.parametrize(
         ("target_name", "expected_count"),
         [("module_new.py", 1), ("module_0.py", 0)],
         ids=["added-module", "unchanged-module"],
     )
-    def test_DiffRun_ReportsOnlyTheAddedModule(
+    def test_DiffRun_ReportsOnlyTheAddedEmptyModule(
         self,
         git_repo: Path,
         git: Callable[..., None],
@@ -127,7 +172,7 @@ class TestPackageModuleCountScope:
         git("add", ".")
         git("commit", "-m", "base")
         package = git_repo / "src" / "wren"
-        _ = (package / "module_new.py").write_text("VALUE = 1\n", encoding="utf-8")
+        _ = (package / "module_new.py").write_text("", encoding="utf-8")
         git("add", ".")
         _ = main(["--diff", "--diff-base", "HEAD", str(package / target_name)])
         out = capsys.readouterr().out
@@ -144,6 +189,7 @@ def _write_modules(
     has_init: bool = True,
 ) -> list[tuple[Path, str]]:
     """Writes `count` modules into `root/directory` and returns them."""
+    root.mkdir(parents=True, exist_ok=True)
     _ = (root / "pyproject.toml").write_text(pyproject, encoding="utf-8")
     package = root / directory
     package.mkdir(parents=True, exist_ok=True)
