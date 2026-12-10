@@ -7,7 +7,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._shared import find_config_file, find_project_config
+from repostyle._shared import config_run, find_config_file, find_project_config
 from repostyle.rules import Violation
 from repostyle.runner import PARSE_FAILURE, lint_package, lint_path, resolve_rules
 
@@ -44,32 +44,36 @@ def resolve_projects(
     Raises:
         ValueError: When any of those config files holds an invalid setting.
     """
-    configs = dict.fromkeys(find_project_config(path) for path in (*roots, *paths))
-    rules = {config: resolve_rules(config) for config in configs}
-    grouped: dict[tuple[Path, Path | None], list[Path]] = {}
-    for path in paths:
-        config = find_project_config(path)
-        key = (_scan_root(path, config, roots), config)
-        grouped.setdefault(key, []).append(path)
+    with config_run():
+        configs = dict.fromkeys(find_project_config(path) for path in (*roots, *paths))
+        rules = {config: resolve_rules(config) for config in configs}
+        arguments: dict[Path, Path] = {}
+        for root in roots:
+            _ = arguments.setdefault(Path(os.path.abspath(root)), root)
+        grouped: dict[tuple[Path, Path | None], list[Path]] = {}
+        for path in paths:
+            config = find_project_config(path)
+            key = (_scan_root(path, config, arguments), config)
+            grouped.setdefault(key, []).append(path)
     return tuple(
         Project(root, tuple(group), *rules[config])
         for (root, config), group in grouped.items()
     )
 
 
-def _scan_root(path: Path, config: Path | None, roots: Sequence[Path]) -> Path:
-    """Returns the directory the package scan covering `path` starts from."""
+def _scan_root(path: Path, config: Path | None, arguments: Mapping[Path, Path]) -> Path:
+    """Returns the directory the package scan covering `path` starts from.
+
+    `arguments` maps each argument's absolute spelling to the argument, so the
+    widest argument holding `path` is found by walking up from it.
+    """
     if config is not None:
         return config.parent
-    spelled = os.path.abspath(path)
-    widest = min(
-        (
-            root
-            for root in roots
-            if os.path.commonpath([os.path.abspath(root), spelled])
-            == os.path.abspath(root)
-        ),
-        key=lambda root: len(Path(os.path.abspath(root)).parts),
+    spelled = Path(os.path.abspath(path))
+    widest = next(
+        arguments[candidate]
+        for candidate in reversed((spelled, *spelled.parents))
+        if candidate in arguments
     )
     directory = (widest if widest.is_dir() else widest.parent).resolve()
     nearest = find_config_file(directory)
@@ -83,13 +87,14 @@ def lint_projects(
 
     Returns findings keyed by each path's resolved location.
     """
-    return {
-        path: violations
-        for project in projects
-        for path, violations in lint_package(
-            project.paths, project.enabled, root_paths=[project.root]
-        ).items()
-    }
+    with config_run():
+        return {
+            path: violations
+            for project in projects
+            for path, violations in lint_package(
+                project.paths, project.enabled, root_paths=[project.root]
+            ).items()
+        }
 
 
 def baseline_rules(

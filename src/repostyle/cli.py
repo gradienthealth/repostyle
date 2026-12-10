@@ -10,7 +10,7 @@ from typing import NamedTuple
 
 from repostyle import baseline as baseline_file
 from repostyle._cli_args import parse_args, parse_explain_args
-from repostyle._shared import clear_project_cache, find_config_file
+from repostyle._shared import config_run, find_config_file
 from repostyle.baseline import DEFAULT_BASELINE_NAME, Baseline
 from repostyle.changed_lines import DiffScope, resolve_diff_base
 from repostyle.explain import discovery_hint, explain_rule
@@ -50,7 +50,8 @@ def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args and args[0] == "explain":
         return _run_explain(args[1:])
-    return _run_lint(args)
+    with config_run():
+        return _run_lint(args)
 
 
 def _run_explain(argv: list[str]) -> int:
@@ -123,6 +124,8 @@ class _Scope(NamedTuple):
     """The path arguments with each directory expanded to its files."""
     projects: tuple[Project, ...]
     """The expanded files grouped by config root, each with its own rules."""
+    package: Mapping[Path, Sequence[Violation]]
+    """The projects' whole-package findings, keyed by resolved path."""
 
 
 def _run_lint(argv: list[str]) -> int:
@@ -142,9 +145,8 @@ def _run_lint(argv: list[str]) -> int:
     if writing and baseline_opted_out(scope.roots):
         print(_OPTED_OUT, file=sys.stderr)
         return 2
-    package = lint_projects(scope.projects)
     if writing:
-        return _write_baseline(options, scope, package)
+        return _write_baseline(options, scope)
     reporting = _resolve_reporting(options, scope)
     if reporting is None:
         return 2
@@ -157,7 +159,7 @@ def _run_lint(argv: list[str]) -> int:
         project = project_of[path]
         if options.fix and fix_path(path, project.enabled):
             fixed.append(path)
-        extra = package.get(path.resolve(), [])
+        extra = scope.package.get(path.resolve(), [])
         report = _report_path(path, project, reporting, extra)
         failed = report.has_failure or failed
         fired |= report.fired
@@ -267,10 +269,11 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
     """Resolves the files to lint and the rules to lint them with.
 
     Returns `None` after reporting the problem on stderr when a path argument
-    does not exist or any project's config holds an invalid setting, so neither
-    is mistaken for a clean run. Writing a baseline with no path argument scans
-    the working directory, since a baseline covers a tree rather than a file
-    list.
+    does not exist or any config the run consults cannot be read or holds an
+    invalid setting, so neither is mistaken for a clean run. Every config is
+    consulted here, package scans included, before any finding prints. Writing
+    a baseline with no path argument scans the working directory, since a
+    baseline covers a tree rather than a file list.
     """
     missing = [path for path in options.paths if not path.exists()]
     if missing:
@@ -279,10 +282,10 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
         return None
     writing = options.write_baseline or options.update_baseline
     roots = options.paths or ([Path.cwd()] if writing else [])
-    clear_project_cache()
     try:
         paths = expand_paths(roots)
         projects = resolve_projects(paths, roots)
+        package = lint_projects(projects)
     except ValueError as error:
         print(f"repostyle: {error}", file=sys.stderr)
         return None
@@ -291,14 +294,10 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
             frozenset(ALL_RULE_IDS) if options.warnings_as_errors else frozenset[str]()
         )
         projects = tuple(project._replace(promoted=promoted) for project in projects)
-    return _Scope(roots=roots, paths=paths, projects=projects)
+    return _Scope(roots=roots, paths=paths, projects=projects, package=package)
 
 
-def _write_baseline(
-    options: argparse.Namespace,
-    scope: _Scope,
-    package: Mapping[Path, Sequence[Violation]],
-) -> int:
+def _write_baseline(options: argparse.Namespace, scope: _Scope) -> int:
     """Records the scanned tree's findings as grandfathered and reports where.
 
     Returns 2 when no `repostyle.toml` or `pyproject.toml` marks the repo root,
@@ -317,7 +316,7 @@ def _write_baseline(
         return 2
     root = repo_root(scope.roots)
     try:
-        findings = baseline_findings(scope.projects, package)
+        findings = baseline_findings(scope.projects, scope.package)
     except ValueError as error:
         print(f"repostyle: {error}", file=sys.stderr)
         return 2

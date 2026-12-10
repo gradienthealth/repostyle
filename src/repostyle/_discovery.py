@@ -270,39 +270,41 @@ def _child_context(
 ) -> _WalkContext | None:
     """Returns the context to walk `child` under, or `None` to prune it.
 
-    A child that roots a project of its own is pruned under
-    `should_skip_projects` and otherwise walked under its own config.
+    A `_SKIPPED_DIRS` name, a Maven `target/` output, or a nested repository
+    checkout is always pruned, before its config is read. A child that roots a
+    project of its own is pruned under `should_skip_projects` and otherwise
+    entered under its own config, whose patterns then apply only below it.
     """
+    if (
+        child.name in _SKIPPED_DIRS
+        or _is_nested_checkout(child)
+        or _is_maven_output(child)
+    ):
+        return None
     if is_project_root(child):
         if should_skip_projects:
             return None
-        context = _walk_context(
+        return _walk_context(
             find_config_file(child), should_apply_excludes=should_apply_excludes
         )
-    return None if _is_pruned_dir(child, *context) else context
+    return None if _is_ignored_dir(child, *context) else context
 
 
-def _is_pruned_dir(
+def _is_ignored_dir(
     directory: Path,
     pyproject: Path | None,
     table: Mapping[str, object],
     gitignore: GitignoreRules,
 ) -> bool:
-    """Reports whether a directory's subtree is pruned from a walk.
+    """Reports whether a project's config prunes a directory's subtree.
 
-    A `_SKIPPED_DIRS` name, a Maven `target/` output, or a nested repository
-    checkout is always pruned. Otherwise the directory is pruned when the
-    config's `exclude` globs match its whole subtree, or when the repo's
-    `.gitignore` names it and `respect-gitignore` is set. An empty `table` (the
-    whole-package walk, which does not apply excludes) matches no `exclude`
-    glob, but the `.gitignore` prune still applies there -- a gitignored tree
-    is not part of the repo for any rule, including the cross-module index.
+    The directory is pruned when the config's `exclude` globs match its whole
+    subtree, or when the repo's `.gitignore` names it and `respect-gitignore`
+    is set. An empty `table` (the whole-package walk, which does not apply
+    excludes) matches no `exclude` glob, but the `.gitignore` prune still
+    applies there -- a gitignored tree is not part of the repo for any rule,
+    including the cross-module index.
     """
-    name = directory.name
-    if name in _SKIPPED_DIRS or _is_nested_checkout(directory):
-        return True
-    if _is_maven_output(directory):
-        return True
     if dir_matches_config_glob(directory, pyproject, table, "exclude"):
         return True
     return gitignore_prunes_dir(directory, pyproject, gitignore)

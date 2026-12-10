@@ -328,6 +328,88 @@ class TestProjectBoundaries:
         assert captured.out == ""
 
 
+class TestConfigReads:
+    def test_NestedGitignoreNamingItsRoot_KeepsTheProjectWalked(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """A project's own `.gitignore` reaches only what lies below it."""
+        sdk = tmp_path / "outer" / "sdk"
+        _write_config(tmp_path / "outer", 'select = ["RS001"]\n')
+        _write_config(sdk, 'select = ["RS001"]\nrespect-gitignore = true\n')
+        _ = (sdk / ".gitignore").write_text("sdk/\n", encoding="utf-8")
+        _ = (sdk / "x.py").write_text(_ACRONYM_SOURCE, encoding="utf-8")
+        exit_code, out = _lint(capsys, tmp_path / "outer")
+        assert exit_code == 1
+        assert f"{sdk / 'x.py'}:4:5: error: RS001" in out
+
+    def test_NonUtf8AncestorConfig_FailsAtStartup(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        config = tmp_path / "pyproject.toml"
+        _ = config.write_bytes(b"[tool.repostyle]\n# \xff\n")
+        member = tmp_path / "member"
+        member.mkdir()
+        _ = (member / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+        _ = (member / "x.py").write_text("x = 1\n", encoding="utf-8")
+        exit_code = main([str(member / "x.py")])
+        captured = capsys.readouterr()
+        assert exit_code == 2
+        assert captured.err == (
+            f"repostyle: cannot read {config}: it is not valid UTF-8\n"
+        )
+
+    def test_SecondRun_ReadsTheEditedConfig(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        _write_config(tmp_path, 'select = ["RS001"]\n')
+        target = tmp_path / "x.py"
+        _ = target.write_text(_ACRONYM_SOURCE, encoding="utf-8")
+        first, _ = _lint(capsys, target)
+        _write_config(tmp_path, 'select = ["RS001"]\nexclude = ["x.py"]\n')
+        second, out = _lint(capsys, target)
+        assert (first, second, out) == (1, 0, "")
+
+    def test_SecondResolve_SeesANewProject(self, tmp_path: Path) -> None:
+        _write_config(tmp_path, 'select = ["RS001"]\n')
+        inner = tmp_path / "inner"
+        inner.mkdir()
+        target = inner / "x.py"
+        _ = target.write_text("x = 1\n", encoding="utf-8")
+        before = resolve_projects([target], [target])
+        _write_config(inner, 'select = ["RS029"]\n')
+        after = resolve_projects([target], [target])
+        assert [project.root for project in before] == [tmp_path.resolve()]
+        assert [project.root for project in after] == [inner.resolve()]
+        assert after[0].enabled == {"RS029"}
+
+    def test_UnreadableConfigInSkippedDirectory_IsNotRead(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        _write_config(tmp_path, 'select = ["RS001"]\n')
+        venv = tmp_path / ".venv"
+        venv.mkdir()
+        _ = (venv / "pyproject.toml").write_bytes(b"# \xff\n")
+        _ = (venv / "x.py").write_text(_ACRONYM_SOURCE, encoding="utf-8")
+        _ = (tmp_path / "x.py").write_text("x = 1\n", encoding="utf-8")
+        assert _lint(capsys, tmp_path) == (0, "")
+
+    def test_ArgumentSpellings_ShareTheWidestScan(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Relative and absolute spellings of one tree group together."""
+        if find_config_file(tmp_path) is not None:
+            pytest.skip("temp tree has an ancestor config file")
+        monkeypatch.chdir(tmp_path)
+        (tmp_path / "sub").mkdir()
+        _ = (tmp_path / "sub" / "app.py").write_text(_HELPER_MODULE, encoding="utf-8")
+        _ = (tmp_path / "caller.py").write_text(_HELPER_CALLER, encoding="utf-8")
+        _, out = _lint(capsys, Path("sub/app.py"), tmp_path)
+        assert "RS029 'helper'" not in out
+
+
 def _lint(capsys: pytest.CaptureFixture[str], *paths: Path) -> tuple[int, str]:
     """Runs one lint over `paths` and returns its exit code and stdout."""
     exit_code = main(["--no-explain-hint", *(str(path) for path in paths)])
