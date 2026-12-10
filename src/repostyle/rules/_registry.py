@@ -88,7 +88,6 @@ from repostyle.rules.records.plumbing import (
     check_parallel_construction,
 )
 from repostyle.rules.records.records import check_record_unpacked_to_tuple
-from repostyle.rules.structure.package_size import check_package_module_count
 from repostyle.rules.structure.visibility import (
     check_should_be_private,
     check_test_only_name,
@@ -127,7 +126,6 @@ PACKAGE_RULES: Final[dict[str, tuple[PackageCheck, ...]]] = {
     RS_TEST_ONLY_NAME: (check_test_only_name,),
     RS_RECORD_UNPACKED_TO_TUPLE: (check_record_unpacked_to_tuple,),
     RS_MUTABLE_CONTAINER_EXPOSURE: (check_mutable_container_exposure,),
-    RS_PACKAGE_MODULE_COUNT: (check_package_module_count,),
 }
 
 

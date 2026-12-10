@@ -10,7 +10,6 @@ from repostyle.rules import (
     check_package_module_count,
     severity_of,
 )
-from repostyle.runner import lint_package
 
 _LIMITED = "[tool.repostyle]\npackage-module-limit = 3\n"
 
@@ -18,31 +17,22 @@ _LIMITED = "[tool.repostyle]\npackage-module-limit = 3\n"
 class TestCheckPackageModuleCount:
     @pytest.mark.parametrize(
         ("module_count", "expected_count"),
-        [(29, 0), (30, 0), (31, 31)],
+        [(29, 0), (30, 0), (31, 1)],
         ids=["under-limit", "at-limit", "over-limit"],
     )
-    def test_DefaultLimit_ReportsEveryModuleOnlyOverThirty(
+    def test_DefaultLimit_WarnsOnlyOverThirty(
         self, tmp_path: Path, module_count: int, expected_count: int
     ) -> None:
-        files = _write_modules(tmp_path, "src/wren", module_count)
-        findings = list(check_package_module_count(files))
-        assert len(findings) == expected_count
-        assert {violation.rule for _, violation in findings} <= {
-            RS_PACKAGE_MODULE_COUNT
-        }
+        modules = _write_modules(tmp_path, "src/wren", module_count)
+        violations = list(check_package_module_count(modules[0]))
+        assert len(violations) == expected_count
+        assert {violation.rule for violation in violations} <= {RS_PACKAGE_MODULE_COUNT}
 
     def test_OverLimit_ReportsCountAndLimitAtFirstLine(self, tmp_path: Path) -> None:
-        files = _write_modules(tmp_path, "src/wren", 4, _LIMITED)
-        findings = list(check_package_module_count(files))
-        assert sorted(path.name for path, _ in findings) == [
-            "module_0.py",
-            "module_1.py",
-            "module_2.py",
-            "module_3.py",
-        ]
-        _, violation = findings[0]
-        assert (violation.line, violation.col) == (1, 1)
-        assert violation.message == (
+        modules = _write_modules(tmp_path, "src/wren", 4, _LIMITED)
+        violations = list(check_package_module_count(modules[2]))
+        assert [(v.line, v.col) for v in violations] == [(1, 1)]
+        assert violations[0].message == (
             "package 'src/wren' has 4 modules (limit 3); "
             + "group them into subpackages by concept"
         )
@@ -60,19 +50,22 @@ class TestCheckPackageModuleCount:
         self, tmp_path: Path, extra: tuple[str, ...]
     ) -> None:
         pyproject = _LIMITED + 'exclude = ["*_pb2.py"]\n'
-        files = _write_modules(tmp_path, "src/wren", 3, pyproject)
+        modules = _write_modules(tmp_path, "src/wren", 3, pyproject)
         for name in extra:
             path = tmp_path / "src" / "wren" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             _ = path.write_text("", encoding="utf-8")
-            files.append((path, ""))
-        assert list(check_package_module_count(files)) == []
+        assert list(check_package_module_count(modules[0])) == []
+
+    def test_InitModule_IsNotReported(self, tmp_path: Path) -> None:
+        _ = _write_modules(tmp_path, "src/wren", 4, _LIMITED)
+        init = tmp_path / "src" / "wren" / "__init__.py"
+        assert list(check_package_module_count(init)) == []
 
     def test_NamespaceDirectory_IsCounted(self, tmp_path: Path) -> None:
-        files = _write_modules(tmp_path, "tests", 4, _LIMITED, has_init=False)
-        findings = list(check_package_module_count(files))
-        assert len(findings) == 4
-        assert "package 'tests' has 4 modules" in findings[0][1].message
+        modules = _write_modules(tmp_path, "tests", 4, _LIMITED, has_init=False)
+        violations = list(check_package_module_count(modules[0]))
+        assert "package 'tests' has 4 modules" in violations[0].message
 
     @pytest.mark.parametrize(
         "value",
@@ -81,75 +74,43 @@ class TestCheckPackageModuleCount:
     )
     def test_InvalidLimit_RaisesValueError(self, tmp_path: Path, value: str) -> None:
         pyproject = f"[tool.repostyle]\npackage-module-limit = {value}\n"
-        files = _write_modules(tmp_path, "src/wren", 1, pyproject)
+        modules = _write_modules(tmp_path, "src/wren", 1, pyproject)
         with pytest.raises(ValueError, match="must be a positive integer"):
-            _ = list(check_package_module_count(files))
+            _ = list(check_package_module_count(modules[0]))
 
-    def test_SymlinkedModule_IsSkippedAndDoesNotBorrowItsTargetsConfig(
-        self, tmp_path: Path
-    ) -> None:
-        a_files = _write_modules(tmp_path / "a", "pkg", 1, "")
-        b_files = _write_modules(
+    def test_SymlinkedModule_IsSkippedAndNotCounted(self, tmp_path: Path) -> None:
+        target = _write_modules(tmp_path / "a", "pkg", 1, "")[0]
+        modules = _write_modules(
             tmp_path / "b", "pkg", 2, "[tool.repostyle]\npackage-module-limit = 1\n"
         )
         link = tmp_path / "b" / "pkg" / "linked.py"
-        link.symlink_to(a_files[0][0])
-        findings = list(check_package_module_count([*b_files, (link, "")]))
-        assert sorted(path.name for path, _ in findings) == [
-            "module_0.py",
-            "module_1.py",
-        ]
-        assert "has 2 modules (limit 1)" in findings[0][1].message
+        link.symlink_to(target)
+        assert list(check_package_module_count(link)) == []
+        violations = list(check_package_module_count(modules[0]))
+        assert "has 2 modules (limit 1)" in violations[0].message
 
-    def test_UndecodableModule_StillCounts(self, tmp_path: Path) -> None:
-        files = _write_modules(tmp_path, "src/wren", 3, _LIMITED)
-        undecodable = tmp_path / "src" / "wren" / "latin.py"
-        _ = undecodable.write_bytes(b"NAME = '\xff'\n")
-        findings = list(check_package_module_count(files))
-        assert undecodable in {path for path, _ in findings}
-        assert "has 4 modules (limit 3)" in findings[0][1].message
+    def test_UndecodableSiblings_StillCount(self, tmp_path: Path) -> None:
+        checked = _write_modules(tmp_path, "src/wren", 1, _LIMITED)[0]
+        for index in range(3):
+            latin = tmp_path / "src" / "wren" / f"latin_{index}.py"
+            _ = latin.write_bytes(b"NAME = '\xff'\n")
+        violations = list(check_package_module_count(checked))
+        assert "has 4 modules (limit 3)" in violations[0].message
 
     def test_Severity_IsWarning(self) -> None:
         assert severity_of(RS_PACKAGE_MODULE_COUNT) is Severity.WARNING
 
 
 class TestPackageModuleCountScope:
-    def test_PackageRun_ReportsOnlyPassedPaths(self, tmp_path: Path) -> None:
-        files = _write_modules(tmp_path, "src/wren", 4, _LIMITED)
-        touched = files[0][0]
-        findings = lint_package(
-            [touched], {RS_PACKAGE_MODULE_COUNT}, root_paths=[tmp_path]
-        )
-        assert list(findings) == [touched.resolve()]
-
-    def test_PackageRunOutsideWidePackage_ReportsNothing(self, tmp_path: Path) -> None:
-        _ = _write_modules(tmp_path, "src/wren", 4, _LIMITED)
-        quiet = _write_modules(tmp_path, "src/finch", 1, _LIMITED)
-        findings = lint_package(
-            [quiet[0][0]], {RS_PACKAGE_MODULE_COUNT}, root_paths=[tmp_path]
-        )
-        assert findings == {}
-
-    @pytest.mark.parametrize(
-        "order",
-        [("a", "b"), ("b", "a")],
-        ids=["quiet-project-first", "wide-project-first"],
-    )
-    def test_MixedProjectRun_ScansEachProjectFromItsOwnConfig(
-        self,
-        tmp_path: Path,
-        capsys: pytest.CaptureFixture[str],
-        order: tuple[str, str],
+    def test_ChangedFilesRun_ReportsOnlyPassedPaths(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        quiet = _write_modules(tmp_path / "a", "pkg", 1, "[tool.repostyle]\n")
-        wide = _write_modules(
-            tmp_path / "b", "pkg", 2, "[tool.repostyle]\npackage-module-limit = 1\n"
-        )
-        targets = {"a": quiet[0][0], "b": wide[1][0]}
-        _ = main([str(targets[project]) for project in order])
+        pyproject = _LIMITED + 'select = ["RS085"]\n'
+        modules = _write_modules(tmp_path, "src/wren", 4, pyproject)
+        _ = main([str(modules[0])])
         out = capsys.readouterr().out
-        assert f"{targets['b']}:1:1: warning: RS085" in out
         assert out.count("RS085") == 1
+        assert f"{modules[0]}:1:1: warning: RS085" in out
 
     @pytest.mark.parametrize(
         ("target_name", "expected_count"),
@@ -187,18 +148,17 @@ def _write_modules(
     pyproject: str = "[tool.repostyle]\n",
     *,
     has_init: bool = True,
-) -> list[tuple[Path, str]]:
-    """Writes `count` modules into `root/directory` and returns them."""
+) -> list[Path]:
+    """Writes `count` modules into `root/directory` and returns their paths."""
     root.mkdir(parents=True, exist_ok=True)
     _ = (root / "pyproject.toml").write_text(pyproject, encoding="utf-8")
     package = root / directory
     package.mkdir(parents=True, exist_ok=True)
     if has_init:
         _ = (package / "__init__.py").write_text("", encoding="utf-8")
-    files: list[tuple[Path, str]] = []
+    modules: list[Path] = []
     for index in range(count):
         path = package / f"module_{index}.py"
-        source = f"VALUE = {index}\n"
-        _ = path.write_text(source, encoding="utf-8")
-        files.append((path, source))
-    return files
+        _ = path.write_text(f"VALUE = {index}\n", encoding="utf-8")
+        modules.append(path)
+    return modules

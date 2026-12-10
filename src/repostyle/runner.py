@@ -299,42 +299,25 @@ def lint_package(
 
     A package rule sees every first-party file under the repo root so its
     cross-module view is whole, but findings are reported only on the paths
-    passed in -- keeping it sound under pre-commit's per-file batching. Paths
-    under different config files are scanned separately, each from its own
-    config file's directory. Returns findings keyed by each path's resolved
-    location.
+    passed in -- keeping it sound under pre-commit's per-file batching. Returns
+    findings keyed by each path's resolved location.
 
     Args:
         paths: The files findings are reported on, the pre-commit batch.
         enabled: The resolved rule set; only its package rules run here.
-        root_paths: Locates the package root for paths that have no config file
-            of their own, defaulting to `paths`. Pass the pre-expansion
-            arguments when `paths` has already been expanded from a directory,
-            so the root is discovered from what the caller pointed at rather
-            than an arbitrary file the expansion happened to sort first.
+        root_paths: Locates the package root, defaulting to `paths`. Pass the
+            pre-expansion arguments when `paths` has already been expanded from
+            a directory, so the root is discovered from what the caller pointed
+            at rather than an arbitrary file the expansion happened to sort
+            first.
     """
     paths = list(paths)
     package_rules = enabled & set(PACKAGE_RULES)
     if not package_rules or not paths:
         return {}
     root_paths = list(root_paths) if root_paths is not None else paths
-    fallback = find_config_file(root_paths[0])
-    groups: dict[Path, list[Path]] = {}
-    for path in paths:
-        config = find_config_file(path) or fallback
-        root = config.parent if config is not None else root_paths[0]
-        groups.setdefault(root, []).append(path)
-    findings: dict[Path, Sequence[Violation]] = {}
-    for root, group in groups.items():
-        findings.update(_lint_package_root(root, group, package_rules))
-    return findings
-
-
-def _lint_package_root(
-    root: Path, paths: Sequence[Path], package_rules: AbstractSet[str]
-) -> Mapping[Path, Sequence[Violation]]:
-    """Runs package rules over every file under `root`, keeping `paths`."""
-    files = package_files(root)
+    root = find_config_file(root_paths[0])
+    files = package_files(root.parent if root is not None else root_paths[0])
     sources = {path.resolve(): source for path, source in files}
     scope = {path.resolve() for path in paths}
     findings: dict[Path, list[Violation]] = {}
