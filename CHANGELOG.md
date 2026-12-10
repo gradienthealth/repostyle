@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.51.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.50.1...repostyle-v0.51.0) (2026-12-10)
+
+
+### Features
+
+* **NO-ISSUE:** raise the default module size limit to 400 code lines ([#244](https://github.com/gradienthealth/repostyle/issues/244)) ([c4f06e6](https://github.com/gradienthealth/repostyle/commit/c4f06e6b71dba9f3000866bb58e0cb8d0600f887))
+
+
+### Performance Improvements
+
+* **NO-ISSUE:** lint files in worker processes and run the hook in one process ([#240](https://github.com/gradienthealth/repostyle/issues/240)) ([a712ba9](https://github.com/gradienthealth/repostyle/commit/a712ba9df8878e32935a2e59cbfc0dd8cdc424fb))
+* **NO-ISSUE:** parse each file once per lint call ([#237](https://github.com/gradienthealth/repostyle/issues/237)) ([416e91a](https://github.com/gradienthealth/repostyle/commit/416e91ab04181dc54c7c820dcb2c1f0f2816ccae))
+* **NO-ISSUE:** skip work the twelve slowest per-file rules cannot need ([#238](https://github.com/gradienthealth/repostyle/issues/238)) ([3eafd4d](https://github.com/gradienthealth/repostyle/commit/3eafd4d061c7adad8788d5b8da2ea1576df29d0f))
+
 ## [0.50.1](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.50.0...repostyle-v0.50.1) (2026-12-10)
 
 
