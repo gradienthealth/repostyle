@@ -1,3 +1,4 @@
+import contextvars
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -278,6 +279,71 @@ class TestPackageLayout:
         release.set()
         holder.join()
         assert before == []
+        assert [(p.name, v.rule) for p, v in after] == [
+            ("judge.py", RS_FORWARDED_COLLABORATOR)
+        ]
+
+    def test_ContextCopiedFromAClosedScan_ReadsTheNewLayout(
+        self, tmp_path: Path
+    ) -> None:
+        """A context copied in a scan finds nothing cached after it closes."""
+        _ = (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+        directory = tmp_path / "src" / "pkg"
+        directory.mkdir(parents=True)
+        files = [
+            (directory / "questions.py", _QUESTIONS),
+            (directory / "judge.py", _FORWARDING_JUDGE),
+        ]
+        for path, source in files:
+            _ = path.write_text(source, encoding="utf-8")
+        inside: list[int] = []
+        copies: list[contextvars.Context] = []
+
+        def copying_paths() -> Iterator[Path]:
+            inside.append(len(list(check_forwarded_collaborator(files))))
+            copies.append(contextvars.copy_context())
+            yield from ()
+
+        _ = lint_package(copying_paths(), set[str]())
+        (directory / "__init__.py").touch()
+        after = copies[0].run(lambda: list(check_forwarded_collaborator(files)))
+        assert inside == [0]
+        assert [(p.name, v.rule) for p, v in after] == [
+            ("judge.py", RS_FORWARDED_COLLABORATOR)
+        ]
+
+    def test_CopiedContextOnAnotherThread_DoesNotShareTheOpenScan(
+        self, tmp_path: Path
+    ) -> None:
+        """Another thread running a copied context caches on its own."""
+        _ = (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+        directory = tmp_path / "src" / "pkg"
+        directory.mkdir(parents=True)
+        files = [
+            (directory / "questions.py", _QUESTIONS),
+            (directory / "judge.py", _FORWARDING_JUDGE),
+        ]
+        for path, source in files:
+            _ = path.write_text(source, encoding="utf-8")
+        opened, release = threading.Event(), threading.Event()
+        inside: list[int] = []
+        copies: list[contextvars.Context] = []
+
+        def held_paths() -> Iterator[Path]:
+            inside.append(len(list(check_forwarded_collaborator(files))))
+            copies.append(contextvars.copy_context())
+            opened.set()
+            _ = release.wait()
+            yield from ()
+
+        holder = threading.Thread(target=lint_package, args=(held_paths(), set[str]()))
+        holder.start()
+        _ = opened.wait()
+        (directory / "__init__.py").touch()
+        after = copies[0].run(lambda: list(check_forwarded_collaborator(files)))
+        release.set()
+        holder.join()
+        assert inside == [0]
         assert [(p.name, v.rule) for p, v in after] == [
             ("judge.py", RS_FORWARDED_COLLABORATOR)
         ]
