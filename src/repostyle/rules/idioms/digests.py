@@ -16,6 +16,8 @@ from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import RS_FIELD_NAME_DIGEST, Violation
 
 _HMAC_DIGESTS = frozenset({"hmac.new", "hmac.digest"})
+# A call is a digest only when it resolves into one of these modules
+_DIGEST_MODULES = frozenset({"hashlib", "hmac"})
 _SCOPES = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 # Maps a name a module binds by import to the dotted path it imports
@@ -44,6 +46,10 @@ def check_field_name_digest(path: Path, source: str) -> Iterator[Violation]:
         return
     nodes = walk_tree(tree)
     imports = _imports(nodes)
+    if not any(
+        dotted.partition(".")[0] in _DIGEST_MODULES for dotted in imports.values()
+    ):
+        return
     for scope in nodes:
         if isinstance(scope, _SCOPES):
             yield from _scope_violations(scope, imports)
