@@ -28,6 +28,7 @@ from repostyle._shared import (
     is_object_list,
     is_str_mapping,
     parse_python,
+    read_toml_text,
     relative_to_pyproject,
     repostyle_table,
     walk_tree,
@@ -335,9 +336,15 @@ def _entry_point_names(anchor: Path) -> tuple[str, ...]:
 
 @cache_by_file
 def _load_pyproject(pyproject: Path) -> Mapping[str, object]:
+    """Reads `pyproject`, empty when it cannot be read, decoded, or parsed.
+
+    The outcome, empty or not, is cached until the file changes.
+    """
     try:
-        return tomllib.loads(pyproject.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError):
+        return read_toml_text(pyproject)
+    except OSError:
+        return {}
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
         return {}
 
 

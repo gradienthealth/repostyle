@@ -9,7 +9,10 @@ from typing import Any, BinaryIO, cast
 import pytest
 
 from repostyle.cli import main
-from repostyle.rules import check_source_module_size
+from repostyle.rules import (
+    check_source_module_size,
+    check_stdlib_type_checking_import,
+)
 from repostyle.runner import find_config_file, load_config
 
 _ACRONYM_SOURCE = "\n\nif True:\n    class FhirClient: ...\n"
@@ -71,6 +74,33 @@ class TestFileCaches:
             list(check_source_module_size(target, "x = 1\n")) for _ in range(500)
         ]
         assert findings == [[]] * 500
+        assert len(parses) == 1
+
+    def test_ConfigAndTargetVersionReads_ShareOneParse(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _ = (tmp_path / "pyproject.toml").write_text(
+            '[project]\nrequires-python = ">=3.14"\n'
+            + "[tool.repostyle]\nmax-source-file-lines = 400\n",
+            encoding="utf-8",
+        )
+        target = tmp_path / "x.py"
+        _ = target.write_text("x = 1\n", encoding="utf-8")
+        parses: list[object] = []
+        load, loads = tomllib.load, tomllib.loads
+
+        def counting_load(file: BinaryIO) -> dict[str, Any]:
+            parses.append(file)
+            return load(file)
+
+        def counting_loads(text: str) -> dict[str, Any]:
+            parses.append(text)
+            return loads(text)
+
+        monkeypatch.setattr(tomllib, "load", counting_load)
+        monkeypatch.setattr(tomllib, "loads", counting_loads)
+        assert list(check_source_module_size(target, "x = 1\n")) == []
+        assert list(check_stdlib_type_checking_import(target, "x = 1\n")) == []
         assert len(parses) == 1
 
     def test_UnreadableConfig_FailsEveryRun(
