@@ -11,6 +11,9 @@ from repostyle._shared import find_config_file, find_project_config
 from repostyle.rules import Violation
 from repostyle.runner import lint_package, resolve_rules
 
+# Whole-package findings keyed by each path's resolved location
+type PackageFindings = Mapping[Path, Sequence[Violation]]
+
 
 class Project(NamedTuple):
     """The files of one run that share a config root, and their rules."""
@@ -84,9 +87,7 @@ def _scan_root(path: Path, config: Path | None, arguments: Mapping[Path, Path]) 
     return directory if nearest is None else nearest.parent
 
 
-def lint_projects(
-    projects: Iterable[Project],
-) -> Mapping[Path, Sequence[Violation]]:
+def lint_projects(projects: Iterable[Project]) -> PackageFindings:
     """Runs each project's package rules from its own root.
 
     Returns findings keyed by each path's resolved location.

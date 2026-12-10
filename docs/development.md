@@ -77,7 +77,7 @@ Read the existing check's docstring before changing behavior. A new rule needs e
 
 1. Define the `RSnnn` id in `_violation.py`.
 1. Implement the check in the subject module of its theme package.
-1. Register its checker in the per-file table that fits (`_python_rules.py`, `_documentation_rules.py`, or `_testing_rules.py`), in `PACKAGE_RULES` in `_registry.py` for a whole-package rule, or in `rules/java/__init__.py` for a Java rule. A warning also goes in `RULE_SEVERITY` in `_registry.py`.
+1. Register its checker in the per-file table that fits (`_python_rules.py`, `_documentation_rules.py`, or `_testing_rules.py`), in `PACKAGE_RULES` and one group of `PACKAGE_RULE_GROUPS` in `_registry.py` for a whole-package rule, or in `rules/java/__init__.py` for a Java rule. A warning also goes in `RULE_SEVERITY` in `_registry.py`.
 1. For a fixable rule, add `(rule_id, fixer)` to `FIXERS` in `_fixers.py` at the position it must run in.
 1. Re-export the public surface with explicit same-name aliases in the matching `rules/_exports_*.py` module (`_exports_core.py` for the core API and fixers, `_exports_ids.py`, or `_exports_checks.py` for checks); `rules/__init__.py` star-imports them and derives `__all__` from them. Raise the export count in `tests/test_rules.py` to match.
 1. Add its explanation metadata to `rules/catalog.toml`.

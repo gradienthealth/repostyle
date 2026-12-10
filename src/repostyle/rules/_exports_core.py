@@ -9,6 +9,7 @@ from repostyle.rules._catalog import rule_doc as rule_doc
 from repostyle.rules._fixers import FIXABLE_RULES as FIXABLE_RULES
 from repostyle.rules._fixers import FIXERS as FIXERS
 from repostyle.rules._registry import ALL_RULE_IDS as ALL_RULE_IDS
+from repostyle.rules._registry import PACKAGE_RULE_GROUPS as PACKAGE_RULE_GROUPS
 from repostyle.rules._registry import PACKAGE_RULES as PACKAGE_RULES
 from repostyle.rules._registry import RULE_SEVERITY as RULE_SEVERITY
 from repostyle.rules._registry import RULES as RULES

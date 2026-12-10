@@ -131,6 +131,31 @@ PACKAGE_RULES: Final[dict[str, tuple[PackageCheck, ...]]] = {
     RS_MUTABLE_CONTAINER_EXPOSURE: (check_mutable_container_exposure,),
 }
 
+# The package rules a worker runs together. Rules that read the same index of
+# the package, which a scan builds once, share a group: RS073, RS074, RS079,
+# and RS080 the class index, RS029 and RS077 the visibility index. Each group
+# parses the whole package again, so there are only two, balanced to take about
+# as long as each other. Every package rule belongs to exactly one group.
+PACKAGE_RULE_GROUPS: Final[tuple[frozenset[str], ...]] = (
+    frozenset(
+        {
+            RS_FORWARDED_COLLABORATOR,
+            RS_PARALLEL_CONSTRUCTION,
+            RS_RECORD_UNPACKED_TO_TUPLE,
+            RS_MUTABLE_CONTAINER_EXPOSURE,
+            RS_SHARED_TEST_HELPER,
+        }
+    ),
+    frozenset(
+        {
+            RS_SHOULD_BE_PRIVATE,
+            RS_TEST_ONLY_NAME,
+            RS_DUPLICATE_TYPE_DEFINITION,
+            RS_DUPLICATE_TYPE_NAME,
+        }
+    ),
+)
+
 
 # An advisory rule -- a threshold, a judgment call, or a newer mechanical check
 # still proving out its false-positive rate -- registers Severity.WARNING here

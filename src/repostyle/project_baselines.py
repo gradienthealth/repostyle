@@ -17,15 +17,13 @@ from typing import NamedTuple
 from repostyle import baseline as baseline_file
 from repostyle._shared import find_config_file, find_project_config
 from repostyle.baseline import DEFAULT_BASELINE_NAME, Baseline
-from repostyle.projects import Project
+from repostyle.projects import PackageFindings, Project
 from repostyle.rules import Violation
 from repostyle.runner import (
     PARSE_FAILURE,
     resolve_baseline_path,
     resolve_rules,
 )
-
-type _Findings = Mapping[Path, Sequence[Violation]]
 
 _NO_ANCHOR = (
     "no repostyle.toml or pyproject.toml found, so there is nowhere to anchor a "
@@ -80,7 +78,7 @@ def check_baselines(
 
 def write_baselines(
     plan: BaselinePlan,
-    package: _Findings,
+    package: PackageFindings,
     per_file: Callable[[Path], Sequence[Violation]],
 ) -> tuple[str, ...]:
     """Writes each checked baseline and describes each file written.
@@ -159,7 +157,7 @@ def _destinations(grouped: Mapping[Path | None, object]) -> Mapping[Path, Path]:
 def _plan(
     anchor: Path,
     members: Iterable[Project],
-    findings: _Findings,
+    findings: PackageFindings,
     existing: Baseline | None,
 ) -> Baseline:
     """Returns the baseline to write for one anchor."""
@@ -285,7 +283,7 @@ def baseline_anchor(project: Project, path: Path) -> Path | None:
 def _baseline_findings(
     projects: Iterable[Project],
     per_file: Callable[[Path], Sequence[Violation]],
-    package: _Findings,
+    package: PackageFindings,
 ) -> Mapping[Path, Sequence[Violation]]:
     """Returns every finding a baseline over `projects` would record, by path.
 
