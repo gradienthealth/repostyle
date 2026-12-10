@@ -212,4 +212,4 @@ The card expands the short finding into its contract, rationale, examples, and r
 
 ## Legacy changed-line mode
 
-`--diff` is deprecated. It intersects finding lines with a Git diff and needs the base commit available locally. A file added since the base counts as changed at line 1, even when it is empty. Baselines handle inherited debt without hiding findings on untouched lines, so new integrations should use them.
+`--diff` is deprecated. It intersects finding lines with a Git diff and needs the base commit available locally. A file added since the base counts as changed at line 1, even when it is empty; a renamed file counts only its edited lines, and an exact copy of a tracked file counts none. Baselines handle inherited debt without hiding findings on untouched lines, so new integrations should use them.
