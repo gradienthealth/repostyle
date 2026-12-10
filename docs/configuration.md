@@ -2,7 +2,7 @@
 
 `repostyle` reads its settings from a config file: a `repostyle.toml`, which holds them at its top level, or a `pyproject.toml`, which holds them under `[tool.repostyle]`. A directory holding both uses `repostyle.toml`, so a repository without Python packaging, such as a Java service, configures the linter without a `pyproject.toml`. The examples below use the `pyproject.toml` form. An absent or empty table enables every rule.
 
-Each file is linted as part of a project: the directory of the nearest config file above it that holds repostyle settings. A monorepo member whose `pyproject.toml` has no `[tool.repostyle]` table stays part of the project above it for rule selection and package-wide rules, though per-file settings such as `exclude` still come from the member's own file. One run can name files from several projects; each project's files get that project's `select`, `ignore`, and `error` settings, and its package-wide rules, such as RS029, read only that project's tree, leaving out any project nested in it and any symlink into another project. A nested project's own `exclude` and `.gitignore` decide which of its directories a walk enters. Files with no repostyle settings above them use every rule, and their package-wide rules read the tree of the nearest config file above the widest argument that names them, or of that argument when there is none. Every project's config is checked before linting starts, and a config that is not UTF-8 fails the run. The baseline and `--diff` base still come from the first target path.
+Each file is linted as part of a project: the directory of the nearest config file above it that holds repostyle settings. A monorepo member whose `pyproject.toml` has no `[tool.repostyle]` table stays part of the project above it for rule selection and package-wide rules, though per-file settings such as `exclude` still come from the member's own file. One run can name files from several projects; each project's files get that project's `select`, `ignore`, and `error` settings, and its package-wide rules, such as RS029, read only that project's tree, leaving out any project nested in it and any symlink into another project. A nested project's own `exclude` and `.gitignore` decide which of its directories a walk enters. Files with no repostyle settings above them use every rule, and their package-wide rules read the tree of the nearest config file above the widest argument that names them, or of that argument when there is none. Every config a run consults, including an ancestor read only to find a file's project, is checked before linting starts, and one that cannot be read, is not UTF-8, or is not valid TOML fails the run with status 2. Each file is checked against its own project's baseline, whatever order the paths arrive in; a file with no repostyle settings above it uses the baseline beside the nearest config file above it. The `--diff` base is a Git ref, so it comes from the repository of the first target path.
 
 ## Select and promote rules
 
@@ -37,7 +37,7 @@ Create a baseline when a repository adopts rules with existing debt:
 repostyle --write-baseline .
 ```
 
-The command writes `.repostyle-baseline.json` beside `pyproject.toml`. It counts findings per file and rule instead of storing line numbers, so ordinary edits do not revive unchanged debt.
+The command writes `.repostyle-baseline.json` beside the project's config file, keyed by paths relative to that file's directory. A run over several projects writes one baseline per project, computing them all before writing any. It counts findings per file and rule instead of storing line numbers, so ordinary edits do not revive unchanged debt.
 
 After fixes, lower the recorded counts:
 
@@ -59,7 +59,7 @@ baseline = false
 warnings-as-errors = true
 ```
 
-With `baseline = false`, runs ignore any `.repostyle-baseline.json`, so delete one the repository already holds. The `--write-baseline` and `--update-baseline` flags exit with status 2 without writing. The baseline sync workflow skips the repository and closes its open refresh pull request, so findings from rules added in a new release fail the build instead of being grandfathered. Any value other than a nonempty path or `false` is a configuration error.
+With `baseline = false`, runs ignore any `.repostyle-baseline.json`, so delete one the repository already holds. The `--write-baseline` and `--update-baseline` flags exit with status 2 without writing when any project the run covers opts out. The baseline sync workflow skips the repository and closes its open refresh pull request, so findings from rules added in a new release fail the build instead of being grandfathered. Any value other than a nonempty path or `false` is a configuration error.
 
 ## Exclude generated and ignored paths
 

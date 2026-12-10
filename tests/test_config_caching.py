@@ -126,10 +126,10 @@ class TestFileStamps:
         assert load_config(config) == {"select": ["RS001"]}
         config.chmod(0)
         try:
-            unreadable = load_config(config)
+            with pytest.raises(ValueError, match="Permission denied"):
+                _ = load_config(config)
         finally:
             config.chmod(0o644)
-        assert unreadable is None
 
     def test_DanglingConfigSymlink_IsFoundOnceItsTargetExists(
         self, tmp_path: Path

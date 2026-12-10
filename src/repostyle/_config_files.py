@@ -107,8 +107,8 @@ def find_project_config(start: Path) -> Path | None:
         settings.
 
     Raises:
-        ValueError: When a `pyproject.toml` on the way up is not UTF-8, since
-            whether it bounds a project cannot be told.
+        ValueError: When a `pyproject.toml` on the way up cannot be read or
+            parsed, since whether it bounds a project cannot be told.
     """
     return next(
         (
@@ -126,7 +126,7 @@ def is_project_root(directory: Path) -> bool:
     Such a directory roots a project of its own.
 
     Raises:
-        ValueError: When its `pyproject.toml` is not UTF-8.
+        ValueError: When its `pyproject.toml` cannot be read or parsed.
     """
     return _project_config_in(directory) is not None
 
@@ -147,11 +147,11 @@ def repostyle_table(pyproject: Path | None) -> Mapping[str, object]:
     """Reads the repostyle settings from a config file, if any.
 
     A `repostyle.toml` holds them at its top level; a `pyproject.toml` holds
-    them under `[tool.repostyle]`. A missing, unparsable, or settings-free file
-    reads as an empty table.
+    them under `[tool.repostyle]`. A missing or settings-free file reads as an
+    empty table.
 
     Raises:
-        ValueError: When the file is not UTF-8.
+        ValueError: When the file cannot be read or parsed.
     """
     table = config_table(pyproject)
     return table if table is not None else _EMPTY_TABLE
@@ -161,8 +161,8 @@ def config_table(config: Path | None) -> Mapping[str, object] | None:
     """Returns the repostyle settings in a config file, or `None` for none.
 
     Raises:
-        ValueError: When the file is not UTF-8, so its settings cannot be read
-            and silently ignoring them would lint with the wrong rules.
+        ValueError: When the file cannot be read or parsed, since silently
+            ignoring its settings would lint with the wrong rules.
     """
     return None if config is None else _read_table(config)
 
@@ -194,16 +194,26 @@ def _directories_up(start: Path) -> Iterator[Path]:
 def _read_table(config: Path) -> Mapping[str, object] | None:
     """Reads the repostyle settings from `config`.
 
+    A file that is gone reads as no settings.
+
     Raises:
-        ValueError: When the file is not UTF-8.
+        ValueError: When the file exists but cannot be read, is not UTF-8, or
+            is not valid TOML, so the run would otherwise lint with the wrong
+            rules.
     """
     try:
         data = tomllib.loads(config.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
     except UnicodeDecodeError:
         message = f"cannot read {config}: it is not valid UTF-8"
         raise ValueError(message) from None
-    except (OSError, tomllib.TOMLDecodeError):
-        return None
+    except OSError as error:
+        message = f"cannot read {config}: {error.strerror}"
+        raise ValueError(message) from None
+    except tomllib.TOMLDecodeError as error:
+        message = f"cannot parse {config}: {error}"
+        raise ValueError(message) from None
     if config.name == "repostyle.toml":
         return data
     tool = data.get("tool")
