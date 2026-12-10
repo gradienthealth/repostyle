@@ -88,8 +88,8 @@ def _parse_outcome(source: str) -> ast.Module | ParseFailure:
 
     The cache is unbounded because each whole-package rule reads every file's
     tree in turn, and any bound smaller than the package would evict a tree
-    before the next rule reads it. The trees live as long as the process,
-    which a CLI run ends.
+    before the next rule reads it. The trees live as long as the process, which
+    a CLI run ends.
     """
     try:
         tree = ast.parse(source)
