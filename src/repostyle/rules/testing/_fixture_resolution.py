@@ -159,10 +159,8 @@ def _subscript_key_ids(node: ast.AST) -> set[int]:
     }
 
 
-def internal_test_functions(
-    tree: ast.AST,
-) -> Iterator[ast.AsyncFunctionDef | ast.FunctionDef]:
-    """Yields the `test`-prefixed functions and methods defined in the tree."""
+def internal_test_functions(tree: ast.AST) -> Iterator[FunctionNode]:
+    """Yields the `test_`-prefixed functions and methods in the tree."""
     for node in walk_tree(tree):
-        if isinstance(node, FunctionNode) and node.name.startswith("test"):
+        if isinstance(node, FunctionNode) and node.name.startswith("test_"):
             yield node
