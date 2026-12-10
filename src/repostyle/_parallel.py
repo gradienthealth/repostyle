@@ -6,8 +6,8 @@ import multiprocessing
 import pickle
 import sys
 import warnings
-from collections.abc import Generator, Iterator, Mapping, Sequence
-from concurrent.futures import Future, ProcessPoolExecutor
+from collections.abc import Callable, Generator, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple, cast
@@ -37,8 +37,8 @@ class ScopeFindings(NamedTuple):
 
     package: Mapping[Path, Sequence[Violation]]
     """Whole-package findings keyed by each path's resolved location."""
-    files: Iterator[FileResult]
-    """Per-file results in the order of the linted paths."""
+    file_result: Callable[[Path], FileResult]
+    """Returns a path's per-file result, linting it here when no worker did."""
 
 
 @contextmanager
@@ -54,8 +54,9 @@ def lint_scope(
     Each path is linted with the rules of the project in `projects` that holds
     it. With `jobs` above 1 and at least `_MIN_PARALLEL_FILES` paths, up to
     `jobs` worker processes lint the paths, largest first, while this process
-    runs the package scans; otherwise each path is linted in this process as
-    its result is read. Closing the block stops any workers still running.
+    runs the package scans; otherwise each path is linted in this process when
+    its result is asked for, each time it is asked for. Closing the block stops
+    any workers still running.
 
     Under `should_fix` the scans finish first, and then this process fixes and
     lints each path in turn, whatever `jobs` says. A rule can read another
@@ -69,24 +70,22 @@ def lint_scope(
     enabled = {path: project.enabled for project in projects for path in project.paths}
     executor = None if should_fix else _start_workers(len(paths), jobs)
     if executor is None:
-        package = lint_projects(projects)
-        files = (
-            _lint_one(path, enabled[path], should_fix=should_fix) for path in paths
-        )
-        yield ScopeFindings(package, files)
+
+        def lint_here(path: Path) -> FileResult:
+            return _lint_one(path, enabled[path], should_fix=should_fix)
+
+        yield ScopeFindings(lint_projects(projects), lint_here)
         return
     try:
-        largest_first = sorted(
-            range(len(paths)), key=lambda index: _file_size(paths[index]), reverse=True
-        )
         queued = {
-            index: executor.submit(
-                _lint_one, paths[index], enabled[paths[index]], should_fix=False
-            )
-            for index in largest_first
+            path: executor.submit(_lint_one, path, enabled[path], should_fix=False)
+            for path in sorted(set(paths), key=_file_size, reverse=True)
         }
-        package = lint_projects(projects)
-        yield ScopeFindings(package, _results(queued[i] for i in range(len(paths))))
+
+        def read_result(path: Path) -> FileResult:
+            return queued[path].result()
+
+        yield ScopeFindings(lint_projects(projects), read_result)
     finally:
         executor.shutdown(cancel_futures=True)
 
@@ -103,12 +102,6 @@ def _lint_one(path: Path, enabled: frozenset[str], *, should_fix: bool) -> FileR
     """Fixes, under `should_fix`, and lints one path."""
     is_fixed = should_fix and fix_path(path, enabled)
     return FileResult(is_fixed, lint_path(path, enabled))
-
-
-def _results(futures: Iterator[Future[FileResult]]) -> Iterator[FileResult]:
-    """Yields each future's result in turn."""
-    for future in futures:
-        yield future.result()
 
 
 def _start_workers(count: int, jobs: int) -> ProcessPoolExecutor | None:

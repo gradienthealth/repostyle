@@ -5,17 +5,22 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import ExitStack
 from pathlib import Path
 from typing import NamedTuple
 
 from repostyle._cli_args import parse_args, parse_explain_args
 from repostyle._parallel import ScopeFindings, lint_scope
-from repostyle._reporting import report_scope
+from repostyle._reporting import prepare_reporting, report_scope
 from repostyle.explain import explain_rule
-from repostyle.project_baselines import projects_by_anchor, write_baselines
-from repostyle.projects import Project, resolve_projects
+from repostyle.project_baselines import (
+    BaselinePlan,
+    check_baselines,
+    projects_by_anchor,
+    write_baselines,
+)
+from repostyle.projects import Project, lint_projects, resolve_projects
 from repostyle.rules import ALL_RULE_IDS
 from repostyle.runner import baseline_opted_out, expand_paths
 
@@ -101,8 +106,38 @@ def _run_lint(argv: list[str], default_jobs: int) -> int:
     scope = _resolve_scope(options)
     if scope is None:
         return 2
+    if options.write_baseline or options.update_baseline:
+        try:
+            plan = check_baselines(
+                scope.projects, scope.roots, should_refresh=options.update_baseline
+            )
+        except ValueError as error:
+            return _refuse(scope, [f"repostyle: {error}"])
+        return _lint_scope(options, scope, lambda found: _write_baselines(plan, found))
+    prepared = prepare_reporting(options, scope.projects, scope.roots)
+    reporting = prepared.reporting
+    if reporting is None:
+        return _refuse(scope, prepared.notices)
+
+    def report(found: ScopeFindings) -> int:
+        for notice in prepared.notices:
+            print(notice, file=sys.stderr)
+        return report_scope(options, reporting, scope.projects, scope.paths, found)
+
+    return _lint_scope(options, scope, report)
+
+
+def _lint_scope(
+    options: argparse.Namespace,
+    scope: _Scope,
+    finish: Callable[[ScopeFindings], int],
+) -> int:
+    """Lints the scope and returns what `finish` makes of the findings.
+
+    Returns 2 after explaining on stderr when a package rule rejects its
+    project's settings. A baseline write never fixes.
+    """
     writing = options.write_baseline or options.update_baseline
-    should_fix = options.fix and not writing
     with ExitStack() as stack:
         try:
             found = stack.enter_context(
@@ -110,15 +145,29 @@ def _run_lint(argv: list[str], default_jobs: int) -> int:
                     scope.projects,
                     scope.paths,
                     jobs=options.jobs,
-                    should_fix=should_fix,
+                    should_fix=options.fix and not writing,
                 )
             )
         except ValueError as error:
             print(f"repostyle: {error}", file=sys.stderr)
             return 2
-        if writing:
-            return _write_baselines(options, scope, found)
-        return report_scope(options, scope.roots, scope.projects, scope.paths, found)
+        return finish(found)
+
+
+def _refuse(scope: _Scope, messages: Sequence[str]) -> int:
+    """Prints why the run stops before any file is linted, and returns 2.
+
+    The package scans run first, as they would before a full run's own checks,
+    so a package rule that rejects its settings is the error reported.
+    """
+    try:
+        _ = lint_projects(scope.projects)
+    except ValueError as error:
+        print(f"repostyle: {error}", file=sys.stderr)
+        return 2
+    for message in messages:
+        print(message, file=sys.stderr)
+    return 2
 
 
 def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
@@ -157,23 +206,15 @@ def _resolve_scope(options: argparse.Namespace) -> _Scope | None:
     return _Scope(roots=roots, paths=paths, projects=projects)
 
 
-def _write_baselines(
-    options: argparse.Namespace, scope: _Scope, found: ScopeFindings
-) -> int:
-    """Writes each project's baseline from the run's findings.
+def _write_baselines(plan: BaselinePlan, found: ScopeFindings) -> int:
+    """Writes each checked baseline from the run's findings.
 
     Returns 2 after explaining on stderr when a baseline cannot be written, and
     0 after naming each file written.
     """
     try:
         reports = write_baselines(
-            scope.projects,
-            found.package,
-            scope.roots,
-            per_file=lambda: dict(
-                zip(scope.paths, (r.violations for r in found.files), strict=True)
-            ),
-            should_refresh=options.update_baseline,
+            plan, found.package, lambda path: found.file_result(path).violations
         )
     except ValueError as error:
         print(f"repostyle: {error}", file=sys.stderr)

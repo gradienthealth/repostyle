@@ -30,6 +30,14 @@ _UNRESOLVED_BASE = (
 )
 
 
+class PreparedReporting(NamedTuple):
+    """A reporting pass's settings, or `None` to refuse, and its notices."""
+
+    reporting: Reporting | None
+    notices: tuple[str, ...]
+    """Messages for stderr, printed once the package scans finish."""
+
+
 class _PathReport(NamedTuple):
     """What reporting one path produced."""
 
@@ -39,18 +47,37 @@ class _PathReport(NamedTuple):
     """Findings that printed as warnings, which the run summary reports."""
 
 
-class _Reporting(NamedTuple):
-    """Everything reporting a path needs beyond the path and its findings."""
+def prepare_reporting(
+    options: argparse.Namespace, projects: Sequence[Project], roots: list[Path]
+) -> PreparedReporting:
+    """Resolves the diff base and baselines a reporting pass needs.
 
-    diff_scope: DiffScope | None
-    """The diff `--diff` compares against, or `None` outside a diff run."""
-    baselines: Mapping[Path | None, Baseline | None]
-    """Each anchor config's loaded baseline, or `None` where there is none."""
+    The reporting is `None` when `--diff` was asked for and no base commit
+    resolves, so the caller can exit rather than report against a scope it
+    could not establish, and the notices then end with the reason.
+    """
+    notices: list[str] = []
+    diff_base = None
+    if options.diff:
+        notices.append(_DIFF_DEPRECATED)
+        start = roots[0] if roots else Path.cwd()
+        diff_base = resolve_diff_base(start, options.diff_base)
+        if diff_base is None:
+            named = options.diff_base or "the default branch"
+            notices.append(_UNRESOLVED_BASE.format(ref=named))
+            return PreparedReporting(None, tuple(notices))
+    baselines: dict[Path | None, Baseline | None] = {}
+    for anchor in projects_by_anchor(projects, roots):
+        baselines[anchor], notice = _load_baseline(options, anchor)
+        if notice is not None:
+            notices.append(notice)
+    diff_scope = None if diff_base is None else DiffScope(diff_base)
+    return PreparedReporting(Reporting(diff_scope, baselines), tuple(notices))
 
 
 def report_scope(
     options: argparse.Namespace,
-    roots: list[Path],
+    reporting: Reporting,
     projects: Sequence[Project],
     paths: Sequence[Path],
     found: ScopeFindings,
@@ -58,19 +85,16 @@ def report_scope(
     """Prints each path's findings in expansion order; returns the exit code.
 
     Each path prints with the promotions and baseline of its project in
-    `projects`, and the `--diff` base comes from the first of `roots`. Returns
-    2 when the `--diff` base does not resolve, 1 when an error-severity finding
-    remains or a file was fixed, and 0 otherwise.
+    `projects`. Returns 1 when an error-severity finding remains or a file was
+    fixed, and 0 otherwise.
     """
-    reporting = _resolve_reporting(options, projects, roots)
-    if reporting is None:
-        return 2
     failed = False
     fixed: list[Path] = []
     fired: set[str] = set()
     tolerated = 0
     project_of = {path: project for project in projects for path in project.paths}
-    for path, result in zip(paths, found.files, strict=True):
+    for path in paths:
+        result = found.file_result(path)
         if result.is_fixed:
             fixed.append(path)
         extra = found.package.get(path.resolve(), [])
@@ -82,6 +106,27 @@ def report_scope(
         tolerated += report.tolerated
     _print_run_summary(options, fixed, fired, tolerated)
     return 1 if failed or fixed else 0
+
+
+def _load_baseline(
+    options: argparse.Namespace, anchor: Path | None
+) -> tuple[Baseline | None, str | None]:
+    """Reads a project's baseline, or `None` when there is none to apply.
+
+    The second item is a notice for stderr when the baseline is unreadable.
+    """
+    if options.no_baseline:
+        return None, None
+    path = resolve_baseline_path(anchor)
+    if path is None or not path.is_file():
+        return None, None
+    loaded = baseline_file.load(path)
+    if loaded is None:
+        return None, (
+            f"repostyle: ignoring unreadable baseline {path}; regenerate it "
+            + "with --write-baseline"
+        )
+    return loaded, None
 
 
 def _print_run_summary(
@@ -110,7 +155,7 @@ def _print_run_summary(
 def _report_path(
     path: Path,
     project: Project,
-    reporting: _Reporting,
+    reporting: Reporting,
     own: Sequence[Violation],
     extra: Sequence[Violation],
 ) -> _PathReport:
@@ -143,45 +188,10 @@ def _report_path(
     return _PathReport(failed, fired, tolerated)
 
 
-def _resolve_reporting(
-    options: argparse.Namespace, projects: Sequence[Project], roots: list[Path]
-) -> _Reporting | None:
-    """Resolves the diff base and baseline a reporting pass needs.
+class Reporting(NamedTuple):
+    """Everything reporting a path needs beyond the path and its findings."""
 
-    Returns `None` after explaining the problem on stderr when `--diff` was
-    asked for and no base commit resolves, so the caller can exit rather than
-    report against a scope it could not establish.
-    """
-    diff_base = None
-    if options.diff:
-        print(_DIFF_DEPRECATED, file=sys.stderr)
-        start = roots[0] if roots else Path.cwd()
-        diff_base = resolve_diff_base(start, options.diff_base)
-        if diff_base is None:
-            named = options.diff_base or "the default branch"
-            print(_UNRESOLVED_BASE.format(ref=named), file=sys.stderr)
-            return None
-    return _Reporting(
-        diff_scope=None if diff_base is None else DiffScope(diff_base),
-        baselines={
-            anchor: _load_baseline(options, anchor)
-            for anchor in projects_by_anchor(projects, roots)
-        },
-    )
-
-
-def _load_baseline(options: argparse.Namespace, anchor: Path | None) -> Baseline | None:
-    """Reads a project's baseline, or `None` when there is none to apply."""
-    if options.no_baseline:
-        return None
-    path = resolve_baseline_path(anchor)
-    if path is None or not path.is_file():
-        return None
-    loaded = baseline_file.load(path)
-    if loaded is None:
-        print(
-            f"repostyle: ignoring unreadable baseline {path}; regenerate it "
-            + "with --write-baseline",
-            file=sys.stderr,
-        )
-    return loaded
+    diff_scope: DiffScope | None
+    """The diff `--diff` compares against, or `None` outside a diff run."""
+    baselines: Mapping[Path | None, Baseline | None]
+    """Each anchor config's loaded baseline, or `None` where there is none."""

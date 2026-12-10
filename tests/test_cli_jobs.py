@@ -332,6 +332,57 @@ class TestJobs:
         assert b"RS001" in serial[1]
         assert b"RS001" not in serial[0]
 
+    @pytest.mark.parametrize("jobs", ["1", "2"])
+    def test_SharedBaselineDestination_RefusesBeforeLintingAFile(
+        self, tmp_path: Path, jobs: str
+    ) -> None:
+        """No file is linted, so no `SyntaxWarning` prints."""
+        for name in ("alpha", "beta"):
+            _write_project(
+                tmp_path / name,
+                'select = ["RS001"]\nbaseline = "../shared.json"\n',
+                'value = "\\q"\n',
+                count=_FILE_COUNT // 2,
+            )
+        result = _run_cli(tmp_path, "--write-baseline", "--jobs", jobs, "alpha", "beta")
+        assert result.returncode == 2
+        assert result.stderr == (
+            f"repostyle: {tmp_path / 'alpha' / 'pyproject.toml'} and "
+            + f"{tmp_path / 'beta' / 'pyproject.toml'} both keep their baseline "
+            + f"in {tmp_path / 'beta' / '..' / 'shared.json'}, so neither was "
+            + "written\n"
+        )
+        assert not (tmp_path / "shared.json").exists()
+
+    def test_UnresolvedDiffBase_RefusesBeforeLintingAFile(self, tmp_path: Path) -> None:
+        _write_project(tmp_path, 'select = ["RS001"]\n', 'value = "\\q"\n')
+        result = _run_cli(
+            tmp_path, "--diff", "--diff-base", "no-such-ref", "--jobs", "2", "."
+        )
+        assert result.returncode == 2
+        assert [line.split(";")[0] for line in result.stderr.splitlines()] == [
+            "repostyle: --diff is deprecated and will be removed in a later release",
+            "repostyle: --diff cannot resolve no-such-ref",
+        ]
+
+    @pytest.mark.parametrize("jobs", ["1", "2"])
+    def test_FirstProjectDoesNotParse_RefusesTheBaselineWrite(
+        self, tmp_path: Path, jobs: str
+    ) -> None:
+        """One process stops at the first project that does not parse."""
+        _write_project(tmp_path / "alpha", 'select = ["RS001"]\n', "VALUE = 1\n")
+        _ = (tmp_path / "alpha" / "broken.py").write_text("def (\n", encoding="utf-8")
+        _write_project(tmp_path / "beta", 'select = ["RS001"]\n', 'value = "\\q"\n')
+        result = _run_cli(tmp_path, "--write-baseline", "--jobs", jobs, "alpha", "beta")
+        refusal = (
+            f"repostyle: {Path('alpha') / 'broken.py'} does not parse, so no "
+            + "baseline was written\n"
+        )
+        assert result.returncode == 2
+        assert result.stderr.endswith(refusal)
+        assert jobs != "1" or result.stderr == refusal
+        assert list(tmp_path.rglob(DEFAULT_BASELINE_NAME)) == []
+
     def test_SiblingProjects_WorkersPrintWhatASerialRunPrints(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
@@ -408,6 +459,18 @@ def _environment() -> dict[str, str]:
     """
     inherited = {k: v for k, v in os.environ.items() if k != "PYTHONWARNINGS"}
     return {**inherited, "PYTHONPATH": os.pathsep.join(sys.path)}
+
+
+def _write_project(
+    directory: Path, table: str, source: str, count: int = _FILE_COUNT
+) -> None:
+    """Writes a project of `count` modules that each hold `source`."""
+    directory.mkdir(parents=True, exist_ok=True)
+    _ = (directory / "pyproject.toml").write_text(
+        f"[tool.repostyle]\n{table}", encoding="utf-8"
+    )
+    for number in range(count):
+        _ = (directory / f"m{number:02}.py").write_text(source, encoding="utf-8")
 
 
 def _write_tree(tmp_path: Path, extra: str = "", select: str = _SELECT) -> list[Path]:
