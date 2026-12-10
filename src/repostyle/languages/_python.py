@@ -8,7 +8,7 @@ import re
 import symtable
 import tokenize
 from collections.abc import Iterator
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 
@@ -82,9 +82,15 @@ def python_parse_failure(source: str) -> ParseFailure | None:
     return outcome if isinstance(outcome, ParseFailure) else None
 
 
-@lru_cache(maxsize=128)
+@cache
 def _parse_outcome(source: str) -> ast.Module | ParseFailure:
-    """Parses `source` and resolves its scopes, or locates the failure."""
+    """Parses `source` and resolves its scopes, or locates the failure.
+
+    The cache is unbounded because each whole-package rule reads every file's
+    tree in turn, and any bound smaller than the package would evict a tree
+    before the next rule reads it. The trees live as long as the process,
+    which a CLI run ends.
+    """
     try:
         tree = ast.parse(source)
         _ = symtable.symtable(source, "<source>", "exec")

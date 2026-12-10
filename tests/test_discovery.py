@@ -2,7 +2,9 @@ from pathlib import Path
 
 import pytest
 
+from repostyle.languages import parse_python
 from repostyle.rules import (
+    ALL_RULE_IDS,
     RS_SHOULD_BE_PRIVATE,
 )
 from repostyle.runner import (
@@ -127,6 +129,19 @@ class TestExpandPaths:
 
 
 class TestLintPackage:
+    def test_EveryPackageRule_ParsesEachFileOnce(self, tmp_path: Path) -> None:
+        """Every package rule reads every file, so each must share one parse.
+
+        The package outnumbers any small cache bound, and each source names
+        `tmp_path` so no earlier test has parsed it.
+        """
+        paths = [tmp_path / f"mod_{number}.py" for number in range(300)]
+        for path in paths:
+            _ = path.write_text(f"# {path}\n{_HELPER_MODULE}", encoding="utf-8")
+        before = parse_python.cache_info().misses
+        _ = lint_package(paths, ALL_RULE_IDS, root_paths=[tmp_path])
+        assert parse_python.cache_info().misses - before == len(paths)
+
     def test_RootPathsOverride_ScansTheOriginalArgumentsTree(
         self, tmp_path: Path
     ) -> None:
