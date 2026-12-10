@@ -11,8 +11,9 @@ index, since a fake often shares the name of the class it stands in for.
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import cached_property, lru_cache
 from pathlib import Path
 
 from repostyle._ast_helpers import parse_annotation_string
@@ -22,6 +23,7 @@ from repostyle._shared import (
     parse_python,
     relative_to_pyproject,
 )
+from repostyle.rules.records._record_imports import ModuleImports, collect_imports
 
 # A method definition, sync or async
 MethodDef = ast.FunctionDef | ast.AsyncFunctionDef
@@ -59,6 +61,14 @@ class PackageIndex:
     )
     """Per module, the names it binds to first-party classes or modules."""
 
+    @cached_property
+    def imports(self) -> Mapping[Path, ModuleImports]:
+        """Per module, its import and binding facts, read once on first use."""
+        return {
+            path: collect_imports(tree, relative, self.first_party_names[path])
+            for path, tree, relative in self.sources
+        }
+
     def resolve(self, call: ast.Call, path: Path) -> ClassFacts | None:
         """Returns the first-party class `call` constructs, if it resolves."""
         func, bound = call.func, self.first_party_names.get(path, frozenset())
@@ -74,7 +84,16 @@ class PackageIndex:
 
 
 def build_index(files: Sequence[tuple[Path, str]]) -> PackageIndex:
-    """Indexes the resolvable first-party classes of the non-test `files`."""
+    """Indexes the resolvable first-party classes of the non-test `files`.
+
+    The last file list's index is kept, so the rules that read it over one
+    package scan share a single build. Readers must leave it unchanged.
+    """
+    return _build_index(tuple(files))
+
+
+@lru_cache(maxsize=1)
+def _build_index(files: tuple[tuple[Path, str], ...]) -> PackageIndex:
     index = PackageIndex()
     class_defs: dict[str, list[ClassFacts]] = {}
     function_names: set[str] = set()

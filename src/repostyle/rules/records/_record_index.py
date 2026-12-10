@@ -26,7 +26,6 @@ from repostyle.rules.records._record_annotations import (
 from repostyle.rules.records._record_imports import (
     ModuleImports,
     ModuleParts,
-    collect_imports,
     module_parts,
 )
 
@@ -224,7 +223,7 @@ def build_record_index(index: PackageIndex) -> RecordIndex:
     imports: dict[Path, ModuleImports] = {}
     for path, tree, relative in index.sources:
         mod_parts = module_parts(relative)
-        mod_imports = collect_imports(tree, relative, index.first_party_names[path])
+        mod_imports = index.imports[path]
         imports[path] = mod_imports
         path_classes: dict[str, _RawClass] = {}
         if not mod_imports.has_star_import:
