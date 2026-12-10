@@ -272,3 +272,23 @@ class TestCheckRecordUnpackedToTuple:
             in card
         )
         assert "astuple" not in card
+
+
+class TestRecordUnpackedToTupleOrder:
+    def test_NestedFunction_ReportsBeforeALaterTopLevelOne(
+        self, tmp_path: Path
+    ) -> None:
+        source = (
+            "from dataclasses import dataclass\n"
+            + "@dataclass\n"
+            + "class R:\n"
+            + "    x: int\n"
+            + "    y: int\n"
+            + "def outer():\n"
+            + "    def inner(r: R):\n"
+            + "        return (r.x, r.y)\n"
+            + "def second(r: R):\n"
+            + "    return (r.x, r.y)\n"
+        )
+        findings = check_record_unpacked_to_tuple([(tmp_path / "r.py", source)])
+        assert [v.line for _, v in findings] == [8, 10]

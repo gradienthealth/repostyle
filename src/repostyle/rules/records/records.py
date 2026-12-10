@@ -110,10 +110,13 @@ def _function_evidence(
 
 
 def _iter_functions(tree: ast.Module) -> Iterator[_FunctionNode]:
-    """Yields every `FunctionDef` and `AsyncFunctionDef` in `tree`."""
-    for node in walk_tree(tree):
-        if isinstance(node, _FUNCTION_NODES):
-            yield node
+    """Yields every `FunctionDef` and `AsyncFunctionDef` in `tree`.
+
+    They come in source order, an enclosing function before the ones it nests,
+    which is the order a depth-first walk of the tree visits them.
+    """
+    functions = [node for node in walk_tree(tree) if isinstance(node, _FUNCTION_NODES)]
+    yield from sorted(functions, key=lambda node: (node.lineno, node.col_offset))
 
 
 def _iter_own_body(statements: Sequence[ast.stmt]) -> Iterator[ast.AST]:
