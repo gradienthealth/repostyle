@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import ast
 from collections import Counter
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 
 from repostyle._ast_helpers import is_type_alias
+from repostyle._shared import walk_tree
 
 _SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 _COMP_NODES = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
@@ -17,11 +18,9 @@ _CompNode = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
 
 def has_wildcard_import(tree: ast.Module) -> bool:
     """Reports whether `tree` has any `from ... import *` in module scope."""
-    return any(
-        isinstance(node, ast.ImportFrom)
-        and any(alias.name == "*" for alias in node.names)
-        for node in module_scope_nodes(tree)
-    )
+    if not any(_is_wildcard_import(node) for node in walk_tree(tree)):
+        return False
+    return any(_is_wildcard_import(node) for node in module_scope_nodes(tree))
 
 
 def module_binding_counts(tree: ast.Module) -> Mapping[str, int]:
@@ -30,7 +29,7 @@ def module_binding_counts(tree: ast.Module) -> Mapping[str, int]:
     for node in module_scope_nodes(tree):
         for name in _direct_module_bindings(node):
             counts[name] += 1
-    counts.update(nested_global_write_counts(tree.body))
+    counts.update(nested_global_write_counts(tree))
     return counts
 
 
@@ -53,10 +52,12 @@ def module_scope_nodes(tree: ast.Module) -> Iterator[ast.AST]:
             pending.extend(ast.iter_child_nodes(node))
 
 
-def nested_global_write_counts(statements: Iterable[ast.stmt]) -> Mapping[str, int]:
-    """Counts writes to `global`-declared names inside nested scopes."""
+def nested_global_write_counts(tree: ast.Module) -> Mapping[str, int]:
+    """Counts writes to `global`-declared names inside the module's scopes."""
     counts: Counter[str] = Counter()
-    pending: list[ast.AST] = list(statements)
+    if not any(isinstance(node, ast.Global) for node in walk_tree(tree)):
+        return counts
+    pending: list[ast.AST] = list(tree.body)
     while pending:
         node = pending.pop()
         if isinstance(node, _SCOPE_NODES):
@@ -64,6 +65,13 @@ def nested_global_write_counts(statements: Iterable[ast.stmt]) -> Mapping[str, i
         else:
             pending.extend(ast.iter_child_nodes(node))
     return counts
+
+
+def _is_wildcard_import(node: ast.AST) -> bool:
+    """Reports whether `node` is a `from ... import *` statement."""
+    return isinstance(node, ast.ImportFrom) and any(
+        alias.name == "*" for alias in node.names
+    )
 
 
 def _scope_global_writes(scope: _ScopeNode) -> Counter[str]:

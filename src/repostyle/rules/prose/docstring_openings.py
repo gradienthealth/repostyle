@@ -56,7 +56,7 @@ def check_summary_comment_as_docstring(path: Path, source: str) -> Iterator[Viol
     tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
-    comments, _ = internal_comment_lines(source)
+    comments, _ = internal_comment_lines(path, source)
     source_lines = source.splitlines()
     yield from internal_module_summary_comment(tree, comments)
     for node in internal_summary_comment_owners(tree):
@@ -86,7 +86,7 @@ def check_field_comment_as_docstring(path: Path, source: str) -> Iterator[Violat
     tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
-    _, trailing = internal_comment_lines(source)
+    _, trailing = internal_comment_lines(path, source)
     for node in internal_dataclass_classes(tree):
         for index, stmt in enumerate(node.body):
             if not isinstance(stmt, ast.AnnAssign):

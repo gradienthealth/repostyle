@@ -111,6 +111,9 @@ def check_acronym_casing(path: Path, source: str) -> Iterator[Violation]:
         return
     acronyms = _effective_acronyms(find_config_file(path))
     for node in walk_tree(tree):
+        # Every checked target is a statement or a type parameter
+        if isinstance(node, ast.expr | ast.expr_context):
+            continue
         for name, lineno, col_offset in _acronym_named_targets(node):
             yield from _acronym_violations(name, lineno, col_offset, acronyms)
 

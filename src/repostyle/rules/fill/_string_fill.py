@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._shared import EMPTY_LINES, join_source_lines, parse_python
+from repostyle._shared import EMPTY_LINES, join_source_lines, parse_python, walk_tree
 from repostyle.rules._violation import RS_STRING_FILL, Violation
 from repostyle.rules.fill._display_width import internal_display_width
 from repostyle.rules.fill._reflow import DOC_FILL_COLUMNS
@@ -90,14 +90,17 @@ def _prose_runs(tree: ast.Module, source_lines: list[str]) -> Iterator[_Run]:
     """Yields each multi-line string run in `tree` that reads as prose."""
     docstrings = {
         id(node.value)
-        for node in ast.walk(tree)
+        for node in walk_tree(tree)
         if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
     }
     stack: list[ast.AST] = [tree]
     while stack:
         node = stack.pop()
         if not isinstance(node, ast.Constant | ast.JoinedStr):
-            stack.extend(ast.iter_child_nodes(node))
+            # An expression's children lie within its span, so a one-line
+            # expression holds no multi-line string.
+            if not isinstance(node, ast.expr) or node.end_lineno != node.lineno:
+                stack.extend(ast.iter_child_nodes(node))
             continue
         if id(node) in docstrings or node.end_lineno == node.lineno:
             continue

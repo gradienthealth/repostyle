@@ -44,6 +44,15 @@ from repostyle.rules.naming.naming_special import (
 
 CAPWORDS_WORD_PATTERN: Final = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+")
 
+# The node types `_abbreviation_named_targets` reads a name from
+_NAMING_NODES = (
+    ast.ClassDef,
+    ast.FunctionDef,
+    ast.AsyncFunctionDef,
+    ast.arg,
+    ast.alias,
+    ast.Name,
+)
 _PROSE_ACRONYM_TOKEN = re.compile(
     r"(?<![A-Za-z0-9_.-])[A-Za-z][A-Za-z0-9]*(?![A-Za-z0-9_-])(?!\.[A-Za-z0-9])"
 )
@@ -81,6 +90,8 @@ def check_banned_abbreviation(path: Path, source: str) -> Iterator[Violation]:
     if tree is None:
         return
     for node in walk_tree(tree):
+        if not isinstance(node, _NAMING_NODES):
+            continue
         for name, lineno, col_offset in _abbreviation_named_targets(node):
             yield from _abbreviation_violations(name, lineno, col_offset)
 

@@ -61,7 +61,7 @@ def collect_typing_bindings(tree: ast.Module) -> TypingBindings:
             acc.record_import_from(node)
         else:
             acc.non_typing.update(non_import_bindings(node))
-    acc.non_typing.update(nested_global_write_counts(tree.body))
+    acc.non_typing.update(nested_global_write_counts(tree))
     return acc.freeze()
 
 

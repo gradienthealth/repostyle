@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 from collections.abc import Iterator, Mapping
+from functools import lru_cache
 from typing import Final
 
 from repostyle._shared import (
@@ -53,8 +54,13 @@ def internal_reached_names(
     return frozenset(names)
 
 
+@lru_cache(maxsize=1024)
 def internal_referenced_names(node: ast.AST) -> frozenset[str]:
-    """Returns the names and attributes an expression or body references."""
+    """Returns the names and attributes an expression or body references.
+
+    Cached by node, since each test re-reads the fixtures and helpers it
+    reaches, and a `conftest.py` tree is shared by every test module below it.
+    """
     names: set[str] = set()
     for inner in ast.walk(node):
         if isinstance(inner, ast.Name):
