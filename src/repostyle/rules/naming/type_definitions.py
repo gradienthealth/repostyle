@@ -32,7 +32,7 @@ _ENUM_MODULE = "enum"
 _ENUM_PREFIX = "enum."
 _LISTED = 3
 _STANDARD_ENUMS = frozenset(_ENUM_PREFIX + base for base in _ENUM_BASES)
-_CONDITIONAL_STATEMENTS = (
+_UNREADABLE_STATEMENTS = (
     ast.If,
     ast.Try,
     ast.TryStar,
@@ -40,6 +40,7 @@ _CONDITIONAL_STATEMENTS = (
     ast.While,
     ast.With,
     ast.Match,
+    ast.AugAssign,
 )
 _IGNORE_NAME = "_ignore_"
 
@@ -52,23 +53,23 @@ def check_duplicate_type_definition(
     Two top-level enums match when they name the same base classes, in order,
     and declare the same member names in the same order, each bound to the same
     value expression; a standard enum base matches however the module imports
-    it. An enum is skipped when a class-body condition, `_ignore_`, or tuple
-    unpacking decides its members. Two top-level type aliases, a `type`
-    statement or a `TypeAlias` annotation, match when their type parameters and
-    right-hand sides parse to the same expressions, so spacing, line breaks,
-    and quoting do not matter. Names do not count, and private names are
-    included: copies of one definition drift apart as each module edits its
-    own, so keep one definition and import it. Each definition in a matching
-    group is reported. Two definitions that match but mean different things,
-    such as a clock and a jitter source that are both `Callable[[], float]`,
-    keep both with a suppression that says so. The scope is the one RS075 uses:
-    the top-level package, or a directory a `type-name-scopes` glob matches.
-    Test modules and modules outside any package are skipped, as are an enum
-    with no members, a definition too deep or large to compare, and an alias
-    that only renames another single name, such as `type SiteCode = str`, since
-    such an alias exists to give one type a second meaning. Bases other than
-    the standard enums compare by their source text, and `TypeAlias` is
-    recognized only under that name.
+    it. An enum is skipped when a class-body condition, `_ignore_`, tuple
+    unpacking, or an augmented assignment decides its members. Two top-level
+    type aliases, a `type` statement or a `TypeAlias` annotation, match when
+    their type parameters and right-hand sides parse to the same expressions,
+    so spacing, line breaks, and quoting do not matter. Names do not count, and
+    private names are included: copies of one definition drift apart as each
+    module edits its own, so keep one definition and import it. Each definition
+    in a matching group is reported. Two definitions that match but mean
+    different things, such as a clock and a jitter source that are both
+    `Callable[[], float]`, keep both with a suppression that says so. The scope
+    is the one RS075 uses: the top-level package, or a directory a
+    `type-name-scopes` glob matches. Test modules and modules outside any
+    package are skipped, as are an enum with no members, a definition too deep
+    or large to compare, and an alias that only renames another single name,
+    such as `type SiteCode = str`, since such an alias exists to give one type
+    a second meaning. Bases other than the standard enums compare by their
+    source text, and `TypeAlias` is recognized only under that name.
     """
     for definitions in _definitions_by_body(files).values():
         if len(definitions) < 2:
@@ -221,12 +222,12 @@ def _enum_members(node: ast.ClassDef) -> list[tuple[str, str]] | None:
     sunder, nor name-mangled, each target of a chained assignment included.
     Order matters, since `auto()` numbers members by position. Returns `None`
     when the members cannot be read off the body: a statement such as an `if`
-    decides which exist, `_ignore_` drops some, or a tuple unpacks into
-    several.
+    decides which exist, `_ignore_` drops some, a tuple unpacks into several,
+    or an augmented assignment changes a value.
     """
     members: list[tuple[str, str]] = []
     for statement in node.body:
-        if isinstance(statement, _CONDITIONAL_STATEMENTS):
+        if isinstance(statement, _UNREADABLE_STATEMENTS):
             return None
         if isinstance(statement, ast.Assign):
             targets, value = statement.targets, statement.value

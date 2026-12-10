@@ -175,6 +175,10 @@ class TestCheckDuplicateTypeDefinition:
                 + "        B = 2\n    except* ValueError:\n        pass\n",
             },
             {
+                "pkg/a.py": "class Keep(enum.Enum):\n    A = [1]\n    A[0] += 1\n",
+                "pkg/b.py": "class Keep(enum.Enum):\n    A = [1]\n    A[0] += 1\n",
+            },
+            {
                 "pkg/a.py": "class Mode(enum.Flag):\n    READ = 1\n",
                 "pkg/b.py": "class Mode(enum.Enum):\n    READ = 1\n",
             },
@@ -220,6 +224,7 @@ class TestCheckDuplicateTypeDefinition:
             "ignored-members",
             "tuple-unpacked-members",
             "except-star-members",
+            "augmented-member",
             "different-enum-bases",
             "plain-classes",
             "memberless-enums",
@@ -251,13 +256,12 @@ class TestCheckDuplicateTypeDefinition:
     ) -> None:
         files = write_tree(
             {
-                "pkg/a.py": unreadable,
-                "pkg/b.py": "from typing import TypeAlias\n\nRow: TypeAlias = dict[str, int]\n",
-                "pkg/c.py": "from typing import TypeAlias\n\nRow: TypeAlias = dict[str, int]\n",
+                "pkg/a.py": unreadable + "\n\nRow: TypeAlias = dict[str, int]\n",
+                "pkg/b.py": "Row: TypeAlias = dict[str, int]\n",
             }
         )
         found = sorted(p.name for p, _ in check_duplicate_type_definition(files))
-        assert found == ["b.py", "c.py"]
+        assert found == ["a.py", "b.py"]
 
     def test_ModuleReachedThroughSymlink_CountsOnce(
         self, write_tree: _TreeWriter
