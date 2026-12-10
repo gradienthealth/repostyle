@@ -84,12 +84,6 @@ from repostyle.rules.prose.comment_banners import (
     check_banner_comment as check_banner_comment,
 )
 from repostyle.rules.prose.comment_tags import (
-    DEFAULT_TAGS as DEFAULT_TAGS,
-)
-from repostyle.rules.prose.comment_tags import (
-    DEFAULT_TICKET_PATTERN as DEFAULT_TICKET_PATTERN,
-)
-from repostyle.rules.prose.comment_tags import (
     check_comment_tag_format as check_comment_tag_format,
 )
 from repostyle.rules.prose.comment_tags import (

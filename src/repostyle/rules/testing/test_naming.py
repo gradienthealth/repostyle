@@ -19,9 +19,9 @@ from repostyle._shared import (
 )
 from repostyle.rules._violation import RS_TEST_NAMING, Violation
 
-TEST_NAME_PATTERN: Final = re.compile("^test_[A-Z][A-Za-z0-9]*_[A-Z][A-Za-z0-9]*$")
-TEST_NAMING_GLOBS_KEY: Final = "test-naming-globs"
-UNIT_TEST_PATH_FRAGMENT: Final = "tests/unit/"
+_TEST_NAME_PATTERN: Final = re.compile("^test_[A-Z][A-Za-z0-9]*_[A-Z][A-Za-z0-9]*$")
+_TEST_NAMING_GLOBS_KEY: Final = "test-naming-globs"
+_UNIT_TEST_PATH_FRAGMENT: Final = "tests/unit/"
 
 
 def check_test_naming(path: Path, source: str) -> Iterator[Violation]:
@@ -36,7 +36,7 @@ def check_test_naming(path: Path, source: str) -> Iterator[Violation]:
     for node in walk_tree(tree):
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
-        if not node.name.startswith("test_") or TEST_NAME_PATTERN.match(node.name):
+        if not node.name.startswith("test_") or _TEST_NAME_PATTERN.match(node.name):
             continue
         yield Violation(
             node.lineno,
@@ -50,6 +50,6 @@ def _is_in_test_naming_scope(path: Path) -> bool:
     """Reports whether `path` falls in the test-naming scope."""
     pyproject = find_config_file(path)
     table = repostyle_table(pyproject)
-    if string_list(table, TEST_NAMING_GLOBS_KEY):
-        return matches_config_glob(path, pyproject, table, TEST_NAMING_GLOBS_KEY)
-    return UNIT_TEST_PATH_FRAGMENT in posix(path)
+    if string_list(table, _TEST_NAMING_GLOBS_KEY):
+        return matches_config_glob(path, pyproject, table, _TEST_NAMING_GLOBS_KEY)
+    return _UNIT_TEST_PATH_FRAGMENT in posix(path)

@@ -1,9 +1,6 @@
 """Docstring structure, prose, and code-span rules."""
 
 from repostyle.rules.prose._docstring_edits import (
-    DOUBLE_BACKTICK_PATTERN as DOUBLE_BACKTICK_PATTERN,
-)
-from repostyle.rules.prose._docstring_edits import (
     fix_docstring_terminal_punctuation as fix_docstring_terminal_punctuation,
 )
 from repostyle.rules.prose.code_spans import (
@@ -35,9 +32,6 @@ from repostyle.rules.prose.docstring_openings import (
 )
 from repostyle.rules.prose.docstring_openings import (
     check_summary_comment_as_docstring as check_summary_comment_as_docstring,
-)
-from repostyle.rules.prose.docstring_sections import (
-    ATTRIBUTES_SECTION_PATTERN as ATTRIBUTES_SECTION_PATTERN,
 )
 from repostyle.rules.prose.docstring_sections import (
     check_docstring_section_alias as check_docstring_section_alias,

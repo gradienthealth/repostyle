@@ -1,4 +1,4 @@
-"""Focused helpers extracted from a larger module."""
+"""The banner-comment rule."""
 
 from __future__ import annotations
 
@@ -10,18 +10,6 @@ from repostyle.languages import COMMENT_SUFFIXES, extract_comments
 from repostyle.rules._violation import (
     RS_BANNER_COMMENT,
     Violation,
-)
-from repostyle.rules.prose.comment_tags import (
-    DEFAULT_TAGS as DEFAULT_TAGS,
-)
-from repostyle.rules.prose.comment_tags import (
-    DEFAULT_TICKET_PATTERN as DEFAULT_TICKET_PATTERN,
-)
-from repostyle.rules.prose.comment_tags import (
-    check_comment_tag_format as check_comment_tag_format,
-)
-from repostyle.rules.prose.comment_tags import (
-    check_tag_comment_continuation_indent as check_tag_comment_continuation_indent,
 )
 
 _BANNER_CHARACTERS = frozenset("-=#*~_+")

@@ -71,13 +71,13 @@ def _is_literal(node: ast.AST) -> bool:
     if (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Name)
-        and (node.func.id in LITERAL_COLLECTION_BUILTINS)
+        and (node.func.id in _LITERAL_COLLECTION_BUILTINS)
     ):
         return all(_is_literal(argument) for argument in node.args)
     return False
 
 
-LITERAL_COLLECTION_BUILTINS: Final = frozenset(
+_LITERAL_COLLECTION_BUILTINS: Final = frozenset(
     {"frozenset", "list", "set", "sorted", "tuple"}
 )
 

@@ -158,13 +158,16 @@ def is_frozen_dataclass(node: ast.ClassDef, imports: StdlibImports) -> bool:
 
 
 def is_ignored_class_base(
-    base: ast.expr,
-    imports: StdlibImports,
-    shadowed: frozenset[str] | None = None,
+    base: ast.expr, imports: StdlibImports, shadowed: frozenset[str]
 ) -> bool:
-    """Reports whether `base` is `object` or verified `Generic`/`Protocol`."""
+    """Reports whether `base` is `object` or verified `Generic`/`Protocol`.
+
+    Args:
+        shadowed: Names bound by the class's own type parameters; module-level
+            bindings are added from `imports`.
+    """
     target = base.value if isinstance(base, ast.Subscript) else base
-    scope_shadowed = imports.module_bound_names | (shadowed or frozenset())
+    scope_shadowed = imports.module_bound_names | shadowed
     return (
         _resolve_stdlib_symbol(target, imports, scope_shadowed) in _IGNORED_BASE_SYMBOLS
     )
@@ -187,7 +190,7 @@ def is_override_method(
 def outer_mutable_container(
     annotation: ast.expr | None,
     imports: StdlibImports,
-    shadowed: frozenset[str] | None = None,
+    shadowed: frozenset[str],
 ) -> MutableContainer | None:
     """Returns the first outer mutable container in `annotation`, if any.
 
@@ -196,13 +199,16 @@ def outer_mutable_container(
     into other subscript arguments, so nested generics like `tuple[list[int],
     ...]` and dataclass markers like `ClassVar[list[int]]` or
     `InitVar[list[int]]` return `None`.
+
+    Args:
+        shadowed: Every name bound in the annotation's scope, module-level
+            bindings included.
     """
     if annotation is None:
         return None
-    scope_shadowed = imports.module_bound_names if shadowed is None else shadowed
     pending: list[ast.expr] = [annotation]
     while pending:
-        match, children = _annotation_step(pending.pop(), imports, scope_shadowed)
+        match, children = _annotation_step(pending.pop(), imports, shadowed)
         if match is not None:
             return match
         pending.extend(children)

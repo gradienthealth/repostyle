@@ -130,7 +130,7 @@ def _exercises_code(names: AbstractSet[str], scope: _ResolvedScope) -> bool:
     text does not state. Every module in scope is searched, since a fixture a
     `conftest.py` supplies is built from that module's imports.
     """
-    if names & FILE_METADATA_NAMES:
+    if names & _FILE_METADATA_NAMES:
         return True
     return any(
         (
@@ -138,12 +138,12 @@ def _exercises_code(names: AbstractSet[str], scope: _ResolvedScope) -> bool:
             for tree in scope.trees
             for node in walk_tree(tree)
             for root, bound in _import_bindings(node)
-            if root not in FILE_PARSER_MODULES
+            if root not in _FILE_PARSER_MODULES
         )
     )
 
 
-FILE_PARSER_MODULES: Final = frozenset(
+_FILE_PARSER_MODULES: Final = frozenset(
     {
         "collections",
         "configparser",
@@ -157,7 +157,7 @@ FILE_PARSER_MODULES: Final = frozenset(
     }
 )
 
-FILE_METADATA_NAMES: Final = frozenset({"access", "lstat", "st_mode", "stat"})
+_FILE_METADATA_NAMES: Final = frozenset({"access", "lstat", "st_mode", "stat"})
 
 
 @dataclass(frozen=True)

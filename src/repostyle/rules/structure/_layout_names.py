@@ -1,4 +1,4 @@
-"""Focused helpers extracted from a larger module."""
+"""Name and class predicates the layout rules share."""
 
 from __future__ import annotations
 

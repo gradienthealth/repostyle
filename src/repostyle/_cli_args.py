@@ -1,4 +1,4 @@
-"""Focused helpers extracted from a larger module."""
+"""Command-line parsing for the lint and `explain` commands."""
 
 from __future__ import annotations
 

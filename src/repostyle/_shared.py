@@ -37,9 +37,6 @@ from repostyle._config_values import (
     is_object_list as is_object_list,
 )
 from repostyle._config_values import (
-    is_object_sequence as is_object_sequence,
-)
-from repostyle._config_values import (
     is_str_list as is_str_list,
 )
 from repostyle._config_values import (

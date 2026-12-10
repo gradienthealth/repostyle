@@ -174,25 +174,25 @@ from repostyle.rules.structure.visibility import (
 from repostyle.rules.structure.visibility import (
     check_test_only_name as check_test_only_name,
 )
-from repostyle.rules.testing.testing import (
-    check_behavior_verification_only as check_behavior_verification_only,
-)
-from repostyle.rules.testing.testing import (
-    check_conditional_test_logic as check_conditional_test_logic,
-)
-from repostyle.rules.testing.testing import (
-    check_excessive_mocking as check_excessive_mocking,
-)
-from repostyle.rules.testing.testing import (
+from repostyle.rules.testing.file_assertions import (
     check_file_literal_restatement as check_file_literal_restatement,
 )
-from repostyle.rules.testing.testing import (
+from repostyle.rules.testing.mocks import (
+    check_behavior_verification_only as check_behavior_verification_only,
+)
+from repostyle.rules.testing.mocks import (
+    check_excessive_mocking as check_excessive_mocking,
+)
+from repostyle.rules.testing.mocks import (
     check_no_mock_patch as check_no_mock_patch,
 )
-from repostyle.rules.testing.testing import (
+from repostyle.rules.testing.test_control_flow import (
+    check_conditional_test_logic as check_conditional_test_logic,
+)
+from repostyle.rules.testing.test_control_flow import (
     check_sleepy_test as check_sleepy_test,
 )
-from repostyle.rules.testing.testing import (
+from repostyle.rules.testing.test_naming import (
     check_test_naming as check_test_naming,
 )
 from repostyle.rules.testing.testing_reuse import (
