@@ -44,19 +44,19 @@ def public_decorators(anchor: Path) -> frozenset[str]:
     pyproject = find_config_file(anchor)
     if pyproject is None:
         return frozenset()
-    return frozenset(_string_list(pyproject, "public-decorators"))
+    return frozenset(_string_list(pyproject, key="public-decorators"))
 
 
 @cache_by_file
 def public_modules(pyproject: Path) -> tuple[str, ...]:
     """Reads the `public-modules` glob list from a pyproject file."""
-    return _string_list(pyproject, "public-modules")
+    return _string_list(pyproject, key="public-modules")
 
 
 def public_names(anchor: Path | None) -> tuple[str, ...]:
     """Reads the `public-names` allowlist from the anchor's pyproject."""
     pyproject = find_config_file(anchor) if anchor is not None else None
-    return _string_list(pyproject, "public-names") if pyproject is not None else ()
+    return _string_list(pyproject, key="public-names") if pyproject is not None else ()
 
 
 @cache_by_file

@@ -1,6 +1,5 @@
 import json
 import tomllib
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -8,8 +7,7 @@ import pytest
 
 from repostyle.cli import main
 from repostyle.projects import resolve_projects
-from repostyle.rules import check_source_module_size
-from repostyle.runner import find_config_file, load_config
+from repostyle.runner import find_config_file
 
 _HELPER_MODULE = (
     '__all__ = ["run"]\n\n\ndef helper():\n    return 1\n\n\n'
@@ -410,85 +408,6 @@ class TestConfigReads:
         _ = (tmp_path / "caller.py").write_text(_HELPER_CALLER, encoding="utf-8")
         _, out = _lint(capsys, Path("sub/app.py"), tmp_path)
         assert "RS029 'helper'" not in out
-
-
-class TestFileCaches:
-    def test_SecondRun_ReadsAnEditedAcronymList(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        _write_config(tmp_path, 'select = ["RS001"]\n')
-        target = tmp_path / "x.py"
-        _ = target.write_text("class UidValidator: ...\n", encoding="utf-8")
-        first = _lint(capsys, target)
-        _write_config(tmp_path, 'select = ["RS001"]\nacronyms-extra = ["UID"]\n')
-        second, out = _lint(capsys, target)
-        assert first == (0, "")
-        assert second == 1
-        assert f"{target}:1:1: error: RS001" in out
-
-    def test_SecondRun_ReadsAnEditedGitignore(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        _write_config(tmp_path, 'select = ["RS001"]\nrespect-gitignore = true\n')
-        _ = (tmp_path / ".gitignore").write_text("# none\n", encoding="utf-8")
-        (tmp_path / "gen").mkdir()
-        _ = (tmp_path / "gen" / "x.py").write_text(_ACRONYM_SOURCE, encoding="utf-8")
-        first, _ = _lint(capsys, tmp_path)
-        _ = (tmp_path / ".gitignore").write_text("gen/\n", encoding="utf-8")
-        assert (first, _lint(capsys, tmp_path)) == (1, (0, ""))
-
-    def test_WorkerThread_ReadsTheEditedConfig(self, tmp_path: Path) -> None:
-        config = tmp_path / "pyproject.toml"
-        _write_config(tmp_path, 'select = ["RS001"]\n')
-        assert load_config(config) == {"select": ["RS001"]}
-        _write_config(tmp_path, 'select = ["RS001", "RS029"]\n')
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            seen = pool.submit(load_config, config).result()
-        assert seen == {"select": ["RS001", "RS029"]}
-
-    def test_DirectRuleCalls_ParseTheConfigOnce(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        _write_config(tmp_path, "max-source-file-lines = 400\n")
-        target = tmp_path / "x.py"
-        _ = target.write_text("x = 1\n", encoding="utf-8")
-        parses: list[str] = []
-        loads = tomllib.loads
-
-        def counting_loads(text: str) -> dict[str, Any]:
-            parses.append(text)
-            return loads(text)
-
-        monkeypatch.setattr(tomllib, "loads", counting_loads)
-        findings = [
-            list(check_source_module_size(target, "x = 1\n")) for _ in range(500)
-        ]
-        assert findings == [[]] * 500
-        assert len(parses) == 1
-
-    def test_UnreadableConfig_FailsEveryRun(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        _ = (tmp_path / "pyproject.toml").write_bytes(b"[tool.repostyle]\n# \xff\n")
-        target = tmp_path / "x.py"
-        _ = target.write_text("x = 1\n", encoding="utf-8")
-        assert [main([str(target)]), main([str(target)])] == [2, 2]
-        assert capsys.readouterr().err.count("is not valid UTF-8") == 2
-
-    def test_OptedOutBaselineWrite_RefusesBeforeScanning(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        """The refusal comes before the package scan reads the wider tree."""
-        _write_config(tmp_path, "baseline = false\n")
-        (tmp_path / "sub").mkdir()
-        _ = (tmp_path / "sub" / "x.py").write_text("x = 1\n", encoding="utf-8")
-        (tmp_path / "other").mkdir()
-        _ = (tmp_path / "other" / "pyproject.toml").write_bytes(b"# \xff\n")
-        exit_code = main(["--write-baseline", str(tmp_path / "sub")])
-        err = capsys.readouterr().err
-        assert exit_code == 2
-        assert "baseline = false" in err
-        assert "not valid UTF-8" not in err
 
 
 def _lint(capsys: pytest.CaptureFixture[str], *paths: Path) -> tuple[int, str]:

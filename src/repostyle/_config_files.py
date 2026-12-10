@@ -4,13 +4,14 @@ The settings live in a `repostyle.toml` at its top level, or under
 `[tool.repostyle]` in a `pyproject.toml`, so a repository with no Python
 packaging -- a Java service, say -- configures the linter the same way.
 
-Every lookup is cached on the file or directory it reads plus that entry's
-modification time and size, so an edit misses the cache from any caller.
+Each file read is cached on the file's path, keeping only the value for its
+current stat, so an edit misses the cache from any caller.
 """
 
 from __future__ import annotations
 
 import functools
+import inspect
 import os
 import tomllib
 from collections.abc import Callable, Iterator, Mapping
@@ -19,37 +20,61 @@ from typing import Final
 
 from repostyle._config_values import is_str_mapping
 
+type _Stamp = tuple[int, int, int, int, int]
+"""A file's device, inode, change time, modification time, and size."""
 
-def cache_by_file[F: Path | None, *Ts, R](
-    function: Callable[[F, *Ts], R],
-) -> Callable[[F, *Ts], R]:
-    """Caches `function` on its leading path plus that path's stamp.
 
-    A changed, created, or deleted file misses the cache, so a long-lived
-    process sees an edit without being told. A call that raises caches nothing
-    and raises again on the next lookup.
+def cache_by_file[**P, R](function: Callable[P, R]) -> Callable[P, R]:
+    """Caches `function` on its arguments, rechecking its leading path's stat.
+
+    The first argument names the file the result derives from. Each argument
+    tuple keeps one entry, replaced when that file's stat changes, so an edit,
+    a replacement, a permission change, or a creation or deletion misses the
+    cache while the cache holds one value per file. Arguments may be passed by
+    position or keyword. A call that raises stores nothing and raises again on
+    the next lookup.
     """
-
-    @functools.cache
-    def stamped(path: F, _stamp: tuple[int, int] | None, /, *args: *Ts) -> R:
-        return function(path, *args)
-
-    @functools.wraps(function)
-    def lookup(path: F, /, *args: *Ts) -> R:
-        return stamped(path, _file_stamp(path), *args)
-
-    return lookup
+    return _FileCache(function)
 
 
-def _file_stamp(path: Path | None) -> tuple[int, int] | None:
-    """Returns `(st_mtime_ns, st_size)` for `path`, or `None` when absent."""
-    if path is None:
+class _FileCache[**P, R]:
+    """Keeps the latest stamp and value per argument tuple of a function."""
+
+    def __init__(self, function: Callable[P, R]) -> None:
+        self._function = function
+        self._signature = inspect.signature(function)
+        self._entries: dict[tuple[object, ...], tuple[_Stamp | None, R]] = {}
+        _ = functools.update_wrapper(self, function)
+
+    def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
+        """Returns the cached value while the file is unchanged."""
+        bound = self._signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        key = tuple(bound.arguments.values())
+        stamp = _file_stamp(key[0])
+        entry = self._entries.get(key)
+        if entry is not None and entry[0] == stamp:
+            return entry[1]
+        value = self._function(*args, **kwargs)
+        self._entries[key] = (stamp, value)
+        return value
+
+
+def _file_stamp(path: object) -> _Stamp | None:
+    """Returns the stat fields that change with `path`, or `None` if absent."""
+    if not isinstance(path, Path):
         return None
     try:
         status = os.stat(path)
     except OSError:
         return None
-    return status.st_mtime_ns, status.st_size
+    return (
+        status.st_dev,
+        status.st_ino,
+        status.st_ctime_ns,
+        status.st_mtime_ns,
+        status.st_size,
+    )
 
 
 def find_config_file(start: Path) -> Path | None:
@@ -146,12 +171,11 @@ _CONFIG_FILE_NAMES = ("repostyle.toml", "pyproject.toml")
 _EMPTY_TABLE: Final[Mapping[str, object]] = {}
 
 
-@cache_by_file
 def _config_files_in(directory: Path) -> tuple[Path, ...]:
     """Returns the config files `directory` holds, `repostyle.toml` first.
 
-    Keyed on the directory's own stamp, which changes when an entry is added or
-    removed.
+    Each candidate is checked on every call, so a symlinked config whose target
+    appears is found without its directory changing.
     """
     return tuple(
         directory / name for name in _CONFIG_FILE_NAMES if (directory / name).is_file()

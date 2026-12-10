@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from pathlib import Path
@@ -135,8 +136,11 @@ def repo_root(paths: Iterable[Path]) -> Path:
 
 
 def load_config(pyproject: Path) -> Mapping[str, object] | None:
-    """Returns the repostyle settings in a config file, or `None` for none."""
-    return config_table(pyproject)
+    """Returns a copy of the repostyle settings in a config file, if any.
+
+    The copy is the caller's own, so changing it leaves later loads intact.
+    """
+    return copy.deepcopy(config_table(pyproject))
 
 
 def _check_assertion_library_setting(config: Mapping[str, object] | None) -> None:
