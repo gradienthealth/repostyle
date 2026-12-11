@@ -13,8 +13,6 @@ regenerated for churn alone. Removing a finding lowers the count on the next
 refresh, which is the ratchet: the backlog only shrinks.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import shutil

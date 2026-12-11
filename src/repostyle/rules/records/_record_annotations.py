@@ -6,8 +6,6 @@ record class decorators, bases, keywords, and field annotations without
 recursion.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator
 

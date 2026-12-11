@@ -16,8 +16,6 @@ where no block follows it, and in a file that has neither: a TOML or shell
 file, or a Python file that does not parse.
 """
 
-from __future__ import annotations
-
 import re
 from collections.abc import Iterable, Sequence
 from pathlib import Path

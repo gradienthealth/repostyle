@@ -7,8 +7,6 @@ scans above it need: a rule reasons over braces and declarations, never over
 expressions.
 """
 
-from __future__ import annotations
-
 import bisect
 import re
 from collections.abc import Iterator

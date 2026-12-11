@@ -7,8 +7,6 @@ typing/dataclasses imports, stdlib `dataclass`/`Generic`/`Protocol` imports,
 and assignment-bound names.
 """
 
-from __future__ import annotations
-
 import ast
 from collections import Counter
 from collections.abc import Iterator, Mapping

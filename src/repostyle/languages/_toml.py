@@ -1,7 +1,5 @@
 """TOML comment extraction."""
 
-from __future__ import annotations
-
 from collections.abc import Iterator
 
 from repostyle.languages._model import CommentToken, comment_at

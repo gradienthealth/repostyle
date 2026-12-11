@@ -1,7 +1,5 @@
 """The rule registry mapping ids to check functions, plus `run_rule`."""
 
-from __future__ import annotations
-
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Final

@@ -6,8 +6,6 @@ containers, and `MutableMapping`/`MutableSequence`/`MutableSet`) using explicit
 stacks so deep annotations never hit Python's recursion limit.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator
 

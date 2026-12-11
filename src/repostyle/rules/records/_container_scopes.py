@@ -7,8 +7,6 @@ unrelated sibling function. Also resolves module-level
 (`try/except`, `if sys.version_info`) forms.
 """
 
-from __future__ import annotations
-
 import ast
 from collections import Counter
 from collections.abc import Mapping

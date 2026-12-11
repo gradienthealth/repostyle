@@ -1,7 +1,5 @@
 """RS085: a package directory holding more direct modules than its limit."""
 
-from __future__ import annotations
-
 from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path

@@ -1,7 +1,5 @@
 """Top-level public constant candidate discovery for RS081."""
 
-from __future__ import annotations
-
 import ast
 import re
 from collections.abc import Mapping

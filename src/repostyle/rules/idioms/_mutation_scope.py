@@ -5,8 +5,6 @@ Collects each function's parameters, plain local rebindings, `global` and
 so deeply nested expressions never hit Python's recursion limit.
 """
 
-from __future__ import annotations
-
 import ast
 from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence

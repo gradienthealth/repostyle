@@ -1,7 +1,5 @@
 """Parses Google-style docstring entries and prose clauses."""
 
-from __future__ import annotations
-
 import re
 from collections.abc import Mapping, Sequence
 

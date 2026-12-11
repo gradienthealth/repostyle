@@ -1,7 +1,5 @@
 """Rule documentation catalog backed by validated package data."""
 
-from __future__ import annotations
-
 import tomllib
 from collections.abc import Mapping
 from importlib.resources import files

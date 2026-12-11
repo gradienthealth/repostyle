@@ -6,8 +6,6 @@ constants `Final` lets type checkers reject accidental reassignment and
 documents that callers may rely on the binding never changing.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator
 from pathlib import Path

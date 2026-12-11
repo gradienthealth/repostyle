@@ -1,7 +1,5 @@
 """Segments docstrings into summaries, entries, and bullet units."""
 
-from __future__ import annotations
-
 import ast
 from typing import Final, NamedTuple
 

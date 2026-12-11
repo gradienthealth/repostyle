@@ -4,8 +4,6 @@ Collects verified `typing` / `typing_extensions` imports and recognizes
 `Final`, `TypeAlias`, and aliased typing factory imports.
 """
 
-from __future__ import annotations
-
 import ast
 from dataclasses import dataclass, field
 

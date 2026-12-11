@@ -1,7 +1,5 @@
 """The `Violation` record, rule severities, and `RSnnn` id constants."""
 
-from __future__ import annotations
-
 import enum
 from typing import Final, NamedTuple
 

@@ -1,7 +1,5 @@
 """Runs a lint's package scans and per-file pass, in worker processes."""
 
-from __future__ import annotations
-
 import multiprocessing
 import pickle
 import sys

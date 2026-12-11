@@ -8,8 +8,6 @@ belongs either in the callee that should name that failure or in a `try`
 narrowed to the statement the handler was written for.
 """
 
-from __future__ import annotations
-
 import ast
 import builtins
 from collections.abc import Iterable, Iterator

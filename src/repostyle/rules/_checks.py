@@ -7,8 +7,6 @@ the single-input forms in a rule table so `run_rule` dispatches each with only
 the argument it declares.
 """
 
-from __future__ import annotations
-
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path

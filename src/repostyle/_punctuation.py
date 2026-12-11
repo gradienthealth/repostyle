@@ -1,7 +1,5 @@
 """Terminal-punctuation checks shared by the prose rules."""
 
-from __future__ import annotations
-
 _TRAILING_CLOSERS = ')"'
 
 

@@ -1,7 +1,5 @@
 """Code-span rules for docstrings, comments, and Markdown."""
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator
 from pathlib import Path

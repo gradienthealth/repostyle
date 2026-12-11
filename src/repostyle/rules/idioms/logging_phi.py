@@ -1,7 +1,5 @@
 """PHI-safe logging rule: no `phi_safe` on an `exc_info` record."""
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator
 from pathlib import Path

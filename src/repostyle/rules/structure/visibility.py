@@ -19,8 +19,6 @@ modules names them in `public-modules`. Cross-module reference detection errs
 toward counting a use, so the rules under- rather than over-report.
 """
 
-from __future__ import annotations
-
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 

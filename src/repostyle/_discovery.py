@@ -1,7 +1,5 @@
 """Discovers lintable files while pruning non-project trees."""
 
-from __future__ import annotations
-
 import os
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path

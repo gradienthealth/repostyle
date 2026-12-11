@@ -5,8 +5,6 @@ direction: an application module outside the ports declares no `Protocol`, so
 every contract the application depends on is found in one place.
 """
 
-from __future__ import annotations
-
 import ast
 import re
 from collections.abc import Iterator

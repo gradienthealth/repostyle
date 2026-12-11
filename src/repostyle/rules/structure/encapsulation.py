@@ -24,8 +24,6 @@ modules must not rely on indirect access to it except through a package's
 documented `__init__` surface.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Callable, Iterator
 from functools import lru_cache

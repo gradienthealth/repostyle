@@ -1,7 +1,5 @@
 """Path-to-text conversion with no repostyle dependencies."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 

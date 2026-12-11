@@ -1,7 +1,5 @@
 """Tokenization, offset mapping, and type-comment scanning for RS081."""
 
-from __future__ import annotations
-
 import ast
 import io
 import re

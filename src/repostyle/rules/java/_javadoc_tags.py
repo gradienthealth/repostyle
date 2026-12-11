@@ -7,8 +7,6 @@ description running to more than one sentence ends each with a period, and
 then every tag in the same comment does too, so the tags read alike.
 """
 
-from __future__ import annotations
-
 from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple

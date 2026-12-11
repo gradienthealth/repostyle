@@ -8,8 +8,6 @@ Each file read is cached on the file's path, keeping only the value for its
 current stat, so an edit misses the cache from any caller.
 """
 
-from __future__ import annotations
-
 import functools
 import inspect
 import os

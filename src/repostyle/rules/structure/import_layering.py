@@ -5,8 +5,6 @@ instead of the rule hardcoding one; with no configured table the rule reports
 nothing.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator, Set
 from fnmatch import fnmatch

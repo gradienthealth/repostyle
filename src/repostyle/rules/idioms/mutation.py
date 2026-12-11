@@ -6,8 +6,6 @@ enclosing function. Returning a new value or holding mutable state on a class
 makes state changes visible at the call site.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path

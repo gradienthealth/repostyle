@@ -1,7 +1,5 @@
 """Detects tests that merely restate repository file literals."""
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator, Mapping
 from collections.abc import Set as AbstractSet

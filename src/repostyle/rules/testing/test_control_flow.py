@@ -1,7 +1,5 @@
 """Rules that keep tests deterministic and straight-line."""
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator
 from pathlib import Path

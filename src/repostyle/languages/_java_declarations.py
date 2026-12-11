@@ -7,8 +7,6 @@ list -- and never expressions, so a local variable or an anonymous class inside
 a method body is not a declaration here.
 """
 
-from __future__ import annotations
-
 from collections.abc import Iterator
 from functools import lru_cache
 from typing import Final, NamedTuple

@@ -1,7 +1,5 @@
 """Finds documentation prose across Python and Markdown sources."""
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator, Sequence
 from functools import lru_cache

@@ -1,7 +1,5 @@
 """Parses `.gitignore` directory-pruning rules for file discovery."""
 
-from __future__ import annotations
-
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import NamedTuple

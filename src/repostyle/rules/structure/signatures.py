@@ -18,8 +18,6 @@ while excluding the implicit `self`/`cls` of a method and exempting an
 version, select it in `ruff-base.toml` and delete this rule (PROC-2319).
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator
 from pathlib import Path

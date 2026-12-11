@@ -1,7 +1,5 @@
 """Checks and reflows documentation paragraphs."""
 
-from __future__ import annotations
-
 import itertools
 import re
 from collections.abc import Iterator

@@ -1,7 +1,5 @@
 """Binding-aware syntax keys for test-reuse analysis."""
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Sequence
 from dataclasses import dataclass, field

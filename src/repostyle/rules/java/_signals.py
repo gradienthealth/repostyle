@@ -1,7 +1,5 @@
 """Java review signals: a complex method, and one left undocumented."""
 
-from __future__ import annotations
-
 from collections.abc import Iterator
 from pathlib import Path
 

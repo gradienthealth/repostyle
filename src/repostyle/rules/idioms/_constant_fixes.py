@@ -1,7 +1,5 @@
 """Rewrites public module-level constants for RS081 (`final-constant`)."""
 
-from __future__ import annotations
-
 import ast
 import tokenize
 from collections.abc import Sequence

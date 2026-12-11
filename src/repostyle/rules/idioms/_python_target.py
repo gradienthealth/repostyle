@@ -1,7 +1,5 @@
 """Reads the lowest Python version a `pyproject.toml` targets."""
 
-from __future__ import annotations
-
 import re
 import tomllib
 from pathlib import Path

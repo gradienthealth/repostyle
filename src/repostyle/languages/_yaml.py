@@ -1,7 +1,5 @@
 """YAML comment extraction and folded block scalar scanning."""
 
-from __future__ import annotations
-
 import re
 from collections.abc import Iterator
 

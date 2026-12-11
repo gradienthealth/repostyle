@@ -1,7 +1,5 @@
 """What RS075 and RS086 share: type alias names, scopes, and site lists."""
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Sequence
 from fnmatch import fnmatch

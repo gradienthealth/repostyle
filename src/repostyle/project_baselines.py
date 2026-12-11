@@ -5,8 +5,6 @@ to that file's directory. The anchor depends only on the file, so a file is
 checked against the same baseline whichever arguments or batch it arrives in.
 """
 
-from __future__ import annotations
-
 import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet

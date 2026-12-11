@@ -1,7 +1,5 @@
 """Finds bullet, entry, and symbol evidence in prose units."""
 
-from __future__ import annotations
-
 import ast
 import re
 from collections.abc import Iterator, Sequence
