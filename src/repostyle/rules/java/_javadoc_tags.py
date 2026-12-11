@@ -26,9 +26,9 @@ from repostyle.rules._violation import (
     Violation,
 )
 from repostyle.rules.prose import (
-    InternalProseUnit,
-    internal_javadoc_comments,
-    internal_tag_caption_end,
+    ProseUnit,
+    javadoc_comments,
+    tag_caption_end,
 )
 
 
@@ -163,7 +163,7 @@ class _Fault(NamedTuple):
 def _punctuation_faults(source: str) -> Iterator[_Fault]:
     """Yields each block-tag description punctuated against its comment."""
     source_lines = source.splitlines()
-    for doc in internal_javadoc_comments(source):
+    for doc in javadoc_comments(source):
         tags = list(_unit_descriptions(doc.units))
         is_prose = any(has_sentence_boundary(text) for _, text in tags)
         for unit, description in tags:
@@ -178,20 +178,20 @@ def _punctuation_faults(source: str) -> Iterator[_Fault]:
                 yield _Fault(kind, unit.lineno, end - 1)
 
 
-def _tag_descriptions(source: str) -> Iterator[tuple[InternalProseUnit, str]]:
+def _tag_descriptions(source: str) -> Iterator[tuple[ProseUnit, str]]:
     """Yields each prose-bearing block tag in `source` with its description."""
-    for doc in internal_javadoc_comments(source):
+    for doc in javadoc_comments(source):
         yield from _unit_descriptions(doc.units)
 
 
 def _unit_descriptions(
-    units: tuple[InternalProseUnit, ...],
-) -> Iterator[tuple[InternalProseUnit, str]]:
+    units: tuple[ProseUnit, ...],
+) -> Iterator[tuple[ProseUnit, str]]:
     """Yields each prose-bearing tag unit with its description."""
     for unit in units:
         if unit.kind != "tag" or unit.text.split(maxsplit=1)[0] not in _PROSE_TAGS:
             continue
-        description = unit.text[internal_tag_caption_end(unit.text) :].strip()
+        description = unit.text[tag_caption_end(unit.text) :].strip()
         if description:
             yield unit, description
 

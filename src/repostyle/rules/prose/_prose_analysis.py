@@ -6,6 +6,7 @@ import ast
 import re
 from collections.abc import Iterator, Sequence
 from functools import lru_cache
+from typing import Final
 
 from repostyle._ast_helpers import ScopeDefNode
 from repostyle._shared import (
@@ -22,32 +23,32 @@ from repostyle.rules._violation import (
     Violation,
 )
 from repostyle.rules.prose._docstring_source import (
-    InternalBulletItem,
-    internal_docstring_constant,
-    internal_first_bare_token,
-    internal_is_distinctive_code_token,
-    internal_reads_as_code_reference,
+    BulletItem,
+    docstring_constant,
+    first_bare_token,
+    is_distinctive_code_token,
+    reads_as_code_reference,
 )
 from repostyle.rules.prose._prose_sources import (
-    internal_walk_docstring_owners,
+    walk_docstring_owners,
 )
 from repostyle.rules.prose._prose_units import (
-    InternalProseUnit,
-    internal_has_dataclass_decorator,
+    ProseUnit,
+    has_dataclass_decorator,
 )
 
 
-def internal_comment_prose_unit(
+def comment_prose_unit(
     block: Sequence[tuple[int, int, str]],
-) -> InternalProseUnit:
+) -> ProseUnit:
     """Joins a comment block's lines into one prose unit to scan."""
     text = " ".join((comment_text(string) for _, _, string in block))
     lineno, column, _ = block[0]
     linenos = tuple((line for line, _, _ in block))
-    return InternalProseUnit("body", lineno, column + 1, text, linenos)
+    return ProseUnit("body", lineno, column + 1, text, linenos)
 
 
-def internal_comment_symbol_location(
+def comment_symbol_location(
     source_lines: list[str], block: Sequence[tuple[int, int, str]], name: str
 ) -> tuple[int, int]:
     """Finds the first bare `name` in a comment block.
@@ -56,21 +57,21 @@ def internal_comment_symbol_location(
         The 1-based line and column of the name or the block start.
     """
     linenos = [line for line, _, _ in block]
-    located = internal_first_bare_token(source_lines, linenos, name)
+    located = first_bare_token(source_lines, linenos, name)
     lineno, column, _ = block[0]
     return located or (lineno, column + 1)
 
 
-def internal_dataclass_classes(tree: ast.Module) -> Iterator[ast.ClassDef]:
+def dataclass_classes(tree: ast.Module) -> Iterator[ast.ClassDef]:
     """Yields every `@dataclass`-decorated class in `tree`."""
     for node in walk_tree(tree):
-        if isinstance(node, ast.ClassDef) and internal_has_dataclass_decorator(node):
+        if isinstance(node, ast.ClassDef) and has_dataclass_decorator(node):
             yield node
 
 
-def internal_docstring_bullet_lists(
-    units: Sequence[InternalProseUnit], source_lines: Sequence[str]
-) -> tuple[tuple[InternalBulletItem, ...], ...]:
+def docstring_bullet_lists(
+    units: Sequence[ProseUnit], source_lines: Sequence[str]
+) -> tuple[tuple[BulletItem, ...], ...]:
     """Groups a docstring's bullet units into the lists RS053 judges.
 
     A maximal run of consecutive bullet units whose first lines share one
@@ -78,8 +79,8 @@ def internal_docstring_bullet_lists(
     nested deeper-indented list stands on its own. A blank line yields no unit,
     so blank-separated items still group into one list.
     """
-    lists: list[list[InternalBulletItem]] = []
-    run: list[InternalBulletItem] = []
+    lists: list[list[BulletItem]] = []
+    run: list[BulletItem] = []
     run_indent = -1
     for unit in units:
         if unit.kind != "bullet":
@@ -95,13 +96,13 @@ def internal_docstring_bullet_lists(
             run = []
         if not run:
             run_indent = indent
-        run.append(InternalBulletItem(lineno, indent + 1, unit.text))
+        run.append(BulletItem(lineno, indent + 1, unit.text))
     if run:
         lists.append(run)
     return tuple(tuple(group) for group in lists)
 
 
-def internal_entry_description(text: str) -> str:
+def entry_description(text: str) -> str:
     """Returns an entry's description, the text after its `name:` caption.
 
     An `Args:`/`Raises:`/`Yields:` entry leads with a `name:` or `name
@@ -109,11 +110,11 @@ def internal_entry_description(text: str) -> str:
     is stripped. A `Returns:`/`Yields:` entry with no name carries no caption,
     so its whole line is the description and is returned unchanged.
     """
-    return InternalENTRY_CAPTION_PATTERN.sub("", text, count=1).strip()
+    return ENTRY_CAPTION_PATTERN.sub("", text, count=1).strip()
 
 
-def internal_miscased_bullet_items(
-    items: Sequence[InternalBulletItem],
+def miscased_bullet_items(
+    items: Sequence[BulletItem],
 ) -> Iterator[Violation]:
     """Yields RS053's violation for each lowercase item in a prose-cased list.
 
@@ -125,7 +126,7 @@ def internal_miscased_bullet_items(
     if not any(has_sentence_boundary(blank_prose_spans(text)) for text in texts):
         return
     for item, text in zip(items, texts, strict=True):
-        if internal_opens_with_lowercase_prose(text):
+        if opens_with_lowercase_prose(text):
             yield Violation(
                 item.lineno, item.col, RS_BULLET_ITEM_CASING, _BULLET_CASING_MESSAGE
             )
@@ -134,7 +135,7 @@ def internal_miscased_bullet_items(
 _BULLET_CASING_MESSAGE = "a bullet item in a multi-sentence list opens in lowercase; begin each item with a capital letter"
 
 
-def internal_opens_with_lowercase_prose(description: str) -> bool:
+def opens_with_lowercase_prose(description: str) -> bool:
     """Reports whether an entry description opens with a lowercase prose word.
 
     A description opening with a lowercase ASCII letter is a prose word unless
@@ -148,14 +149,14 @@ def internal_opens_with_lowercase_prose(description: str) -> bool:
         return False
     match = _LEADING_TOKEN_PATTERN.match(description)
     token = match.group() if match else ""
-    return "." not in token and (not internal_is_distinctive_code_token(token))
+    return "." not in token and (not is_distinctive_code_token(token))
 
 
 _LEADING_TOKEN_PATTERN = re.compile("[A-Za-z_]\\w*(?:\\.\\w+)*")
 
 
 @lru_cache(maxsize=128)
-def internal_sibling_symbol_evidence(tree: ast.AST) -> frozenset[str]:
+def sibling_symbol_evidence(tree: ast.AST) -> frozenset[str]:
     """Returns the string-literal tokens proving a bare prose word is code.
 
     A distinctive token carried verbatim inside a non-docstring string literal
@@ -166,16 +167,14 @@ def internal_sibling_symbol_evidence(tree: ast.AST) -> frozenset[str]:
     """
     docstring_ids = frozenset(
         id(constant)
-        for node in internal_walk_docstring_owners(tree)
-        if (constant := internal_docstring_constant(node)) is not None
+        for node in walk_docstring_owners(tree)
+        if (constant := docstring_constant(node)) is not None
     )
-    return _string_literal_symbols(tree, docstring_ids) - internal_module_identifiers(
-        tree
-    )
+    return _string_literal_symbols(tree, docstring_ids) - module_identifiers(tree)
 
 
 @lru_cache(maxsize=128)
-def internal_module_identifiers(tree: ast.Module) -> frozenset[str]:
+def module_identifiers(tree: ast.Module) -> frozenset[str]:
     """Returns every name the module binds, reads, or accesses as an attribute.
 
     Imports, function and class names, parameters, assignment targets, and
@@ -199,7 +198,7 @@ def internal_module_identifiers(tree: ast.Module) -> frozenset[str]:
     return frozenset(names)
 
 
-def internal_name_location(
+def name_location(
     source_lines: list[str], constant: ast.Constant, name: str
 ) -> tuple[int, int]:
     """Finds the source position of the first bare `name` in the docstring.
@@ -213,9 +212,7 @@ def internal_name_location(
         The 1-based line and column of the name or the docstring start.
     """
     end = constant.end_lineno or constant.lineno
-    located = internal_first_bare_token(
-        source_lines, range(constant.lineno, end + 1), name
-    )
+    located = first_bare_token(source_lines, range(constant.lineno, end + 1), name)
     return located or (constant.lineno, constant.col_offset + 1)
 
 
@@ -237,29 +234,27 @@ def _string_literal_symbols(
             and isinstance(node.value, str)
             and (id(node) not in docstring_ids)
         ):
-            for match in InternalIDENTIFIER_PATTERN.finditer(node.value):
-                if internal_is_distinctive_code_token(match.group()):
+            for match in IDENTIFIER_PATTERN.finditer(node.value):
+                if is_distinctive_code_token(match.group()):
                     symbols.add(match.group())
     return frozenset(symbols)
 
 
-def internal_unbackticked_references(
-    unit: InternalProseUnit, known: frozenset[str]
-) -> tuple[str, ...]:
+def unbackticked_references(unit: ProseUnit, known: frozenset[str]) -> tuple[str, ...]:
     """Returns the distinct known names a prose unit uses without backticks."""
     text = URI_PATTERN.sub(" ", BACKTICK_SPAN_PATTERN.sub(" ", unit.text))
     if unit.kind == "entry":
-        text = InternalENTRY_CAPTION_PATTERN.sub("", text)
+        text = ENTRY_CAPTION_PATTERN.sub("", text)
     found: list[str] = []
-    for match in InternalIDENTIFIER_PATTERN.finditer(text):
+    for match in IDENTIFIER_PATTERN.finditer(text):
         name = match.group()
         if name not in known or name in found:
             continue
-        if internal_reads_as_code_reference(name, text, match.start()):
+        if reads_as_code_reference(name, text, match.start()):
             found.append(name)
     return tuple(found)
 
 
-InternalIDENTIFIER_PATTERN = re.compile("[A-Za-z_][A-Za-z0-9_]*")
+IDENTIFIER_PATTERN: Final = re.compile("[A-Za-z_][A-Za-z0-9_]*")
 
-InternalENTRY_CAPTION_PATTERN = re.compile("^\\S+(?:\\s*\\([^)]*\\))?:\\s*")
+ENTRY_CAPTION_PATTERN: Final = re.compile("^\\S+(?:\\s*\\([^)]*\\))?:\\s*")

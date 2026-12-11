@@ -23,20 +23,20 @@ from repostyle.rules._violation import (
     RS_SUMMARY_COMMENT_AS_DOCSTRING,
     Violation,
 )
-from repostyle.rules.prose._doc_blocks import internal_doc_blocks
+from repostyle.rules.prose._doc_blocks import doc_blocks
 from repostyle.rules.prose._docstring_edits import (
-    internal_comment_lines,
+    comment_lines,
 )
 from repostyle.rules.prose._prose_analysis import (
-    internal_dataclass_classes,
+    dataclass_classes,
 )
 from repostyle.rules.prose._prose_sources import (
-    internal_leading_comment_line,
-    internal_module_summary_comment,
-    internal_summary_comment_owners,
+    leading_comment_line,
+    module_summary_comment,
+    summary_comment_owners,
 )
 from repostyle.rules.prose._prose_units import (
-    internal_field_has_docstring,
+    field_has_docstring,
 )
 from repostyle.rules.prose.imperative_verbs import (
     IMPERATIVE_OPENING_PATTERN,
@@ -56,13 +56,13 @@ def check_summary_comment_as_docstring(path: Path, source: str) -> Iterator[Viol
     tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
-    comments, _ = internal_comment_lines(path, source)
+    comments, _ = comment_lines(path, source)
     source_lines = source.splitlines()
-    yield from internal_module_summary_comment(tree, comments)
-    for node in internal_summary_comment_owners(tree):
+    yield from module_summary_comment(tree, comments)
+    for node in summary_comment_owners(tree):
         if ast.get_docstring(node, clean=False) is not None or not node.body:
             continue
-        line = internal_leading_comment_line(node, comments, source_lines)
+        line = leading_comment_line(node, comments, source_lines)
         if line is None:
             continue
         column, text = comments[line]
@@ -86,15 +86,15 @@ def check_field_comment_as_docstring(path: Path, source: str) -> Iterator[Violat
     tree = parse_python(path, source)
     if not isinstance(tree, ast.Module):
         return
-    _, trailing = internal_comment_lines(path, source)
-    for node in internal_dataclass_classes(tree):
+    _, trailing = comment_lines(path, source)
+    for node in dataclass_classes(tree):
         for index, stmt in enumerate(node.body):
             if not isinstance(stmt, ast.AnnAssign):
                 continue
             comment = trailing.get(stmt.end_lineno or stmt.lineno)
             if comment is None or not is_prose_comment(comment_text(comment)):
                 continue
-            if internal_field_has_docstring(node.body, index):
+            if field_has_docstring(node.body, index):
                 continue
             yield Violation(
                 stmt.lineno,
@@ -111,7 +111,7 @@ def check_filler_docstring_opening(path: Path, source: str) -> Iterator[Violatio
     function`, `Helper to`, `Used to`, `Simply`, or `Just` restates the
     identifier or hedges instead.
     """
-    for block in internal_doc_blocks(path, source):
+    for block in doc_blocks(path, source):
         if _FILLER_OPENING_PATTERN.match(block.summary):
             yield Violation(
                 block.lineno,
@@ -141,7 +141,7 @@ def check_imperative_docstring_opening(path: Path, source: str) -> Iterator[Viol
     pyproject = find_config_file(path)
     conjugations = _effective_conjugations(pyproject)
     pattern = _effective_pattern(pyproject)
-    for block in internal_doc_blocks(path, source):
+    for block in doc_blocks(path, source):
         match = pattern.match(block.summary)
         if match is None:
             continue

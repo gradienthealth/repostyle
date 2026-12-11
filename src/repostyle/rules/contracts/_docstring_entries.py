@@ -11,7 +11,7 @@ from repostyle.rules._violation import (
 )
 
 
-def internal_entries(
+def entry_names(
     sections: Mapping[str | None, Sequence[str]],
     captions: frozenset[str] | set[str],
     pattern: re.Pattern[str],
@@ -25,7 +25,7 @@ def internal_entries(
     )
 
 
-def internal_group_by_section(docstring: str) -> Mapping[str | None, Sequence[str]]:
+def group_by_section(docstring: str) -> Mapping[str | None, Sequence[str]]:
     """Groups a cleaned docstring's post-summary lines by their section.
 
     A line before the first Google-style header keys `None`; a later line keys
@@ -47,7 +47,7 @@ def internal_group_by_section(docstring: str) -> Mapping[str | None, Sequence[st
     return sections
 
 
-def internal_split_into_clauses(body: str) -> tuple[str, ...]:
+def split_into_clauses(body: str) -> tuple[str, ...]:
     """Splits docstring body prose into clauses on sentence punctuation.
 
     Newlines fold to spaces first, so a clause does not shift when the prose is
@@ -80,7 +80,7 @@ def internal_split_into_clauses(body: str) -> tuple[str, ...]:
 _SENTENCE_PUNCTUATION = re.compile("[.;]")
 
 
-def internal_unstructured_prose(docstring: str) -> str:
+def unstructured_prose(docstring: str) -> str:
     """Returns the summary and body prose before the first section header."""
     lines: list[str] = []
     for line in docstring.splitlines():
@@ -95,5 +95,5 @@ _SECTION_HEADER_PATTERN = re.compile(
 )
 
 
-def internal_violation(node: FunctionNode, rule: str, message: str) -> Violation:
+def function_violation(node: FunctionNode, rule: str, message: str) -> Violation:
     return Violation(node.lineno, node.col_offset + 1, rule, message)

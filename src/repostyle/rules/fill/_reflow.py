@@ -12,16 +12,16 @@ from repostyle.rules._violation import (
     Violation,
 )
 from repostyle.rules.fill._display_width import (
-    InternalFillLine,
-    internal_atomic_tokens,
-    internal_display_width,
-    internal_expand_tabs,
-    internal_hanging_indent,
-    internal_holds_triple_quote,
-    internal_span_crosses_line,
+    FillLine,
+    atomic_tokens,
+    display_width,
+    expand_tabs,
+    hanging_indent,
+    holds_triple_quote,
+    span_crosses_line,
 )
 
-InternalSECTION_HEADERS = frozenset(
+CANONICAL_SECTION_HEADERS: Final = frozenset(
     {
         "Args:",
         "Attributes:",
@@ -35,16 +35,14 @@ InternalSECTION_HEADERS = frozenset(
     }
 )
 
-InternalPREFORMATTED_LINE_PATTERN = re.compile("\\\\$|\\S {3,}\\S")
+PREFORMATTED_LINE_PATTERN: Final = re.compile("\\\\$|\\S {3,}\\S")
 
 
-def internal_unit_violations(
-    unit: list[InternalFillLine], columns: int
-) -> Iterator[Violation]:
+def unit_violations(unit: list[FillLine], columns: int) -> Iterator[Violation]:
     """Yields wrapping faults found in one prose unit filled to `columns`."""
     for line, following in itertools.pairwise(unit):
-        first_word = internal_atomic_tokens(following.text)[0]
-        if internal_display_width(f"{line.rendered} {first_word}") <= columns:
+        first_word = atomic_tokens(following.text)[0]
+        if display_width(f"{line.rendered} {first_word}") <= columns:
             yield Violation(
                 line.lineno,
                 line.indent + 1,
@@ -52,7 +50,7 @@ def internal_unit_violations(
                 f"under-wrapped line: '{first_word}' still fits within {columns} columns",
             )
     for line in unit:
-        if internal_display_width(line.rendered) <= columns or "://" in line.rendered:
+        if display_width(line.rendered) <= columns or "://" in line.rendered:
             continue
         if not _has_break_before_limit(line, columns):
             continue
@@ -64,7 +62,7 @@ def internal_unit_violations(
         )
 
 
-def _has_break_before_limit(line: InternalFillLine, columns: int) -> bool:
+def _has_break_before_limit(line: FillLine, columns: int) -> bool:
     """Reports whether a legal wrap break falls within the column limit.
 
     A space inside a backtick `...` span is not a legal break, as with a URL,
@@ -73,10 +71,8 @@ def _has_break_before_limit(line: InternalFillLine, columns: int) -> bool:
     its tabs expanded, so an index is a column and the break has to fall within
     the limit as a reader sees it.
     """
-    expanded = internal_expand_tabs(line.rendered)
-    prefix_width = internal_display_width(
-        line.rendered[: len(line.rendered) - len(line.text)]
-    )
+    expanded = expand_tabs(line.rendered)
+    prefix_width = display_width(line.rendered[: len(line.rendered) - len(line.text)])
     backticks_paired = line.rendered.count("`") % 2 == 0
     in_span = False
     for index, char in enumerate(expanded[: columns + 1]):
@@ -87,9 +83,7 @@ def _has_break_before_limit(line: InternalFillLine, columns: int) -> bool:
     return False
 
 
-def internal_reflow_unit(
-    unit: list[InternalFillLine], columns: int
-) -> tuple[str, ...] | None:
+def reflow_unit(unit: list[FillLine], columns: int) -> tuple[str, ...] | None:
     """Returns `unit` rewrapped to `columns`, or `None` to skip it.
 
     A unit whose text contains a triple quote is skipped, since rewrapping
@@ -102,17 +96,17 @@ def internal_reflow_unit(
     tabs included, but measured at their expanded width, so no returned line
     runs past the limit as a reader sees it.
     """
-    if internal_holds_triple_quote(unit) or internal_span_crosses_line(unit):
+    if holds_triple_quote(unit) or span_crosses_line(unit):
         return None
     first_indent = unit[0].indent
     lead = unit[0].rendered[:first_indent]
-    cont = lead + " " * (internal_hanging_indent(unit) - first_indent)
-    words = internal_atomic_tokens(" ".join(line.text for line in unit))
+    cont = lead + " " * (hanging_indent(unit) - first_indent)
+    words = atomic_tokens(" ".join(line.text for line in unit))
     lines: list[str] = []
     current = lead + words[0]
     for word in words[1:]:
         extended = f"{current} {word}"
-        if internal_display_width(extended) <= columns:
+        if display_width(extended) <= columns:
             current = extended
         else:
             lines.append(current)

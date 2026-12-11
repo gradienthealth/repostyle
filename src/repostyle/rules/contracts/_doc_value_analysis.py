@@ -14,20 +14,20 @@ from repostyle.rules._violation import (
     Violation,
 )
 from repostyle.rules.contracts._docstring_entries import (
-    internal_split_into_clauses,
-    internal_unstructured_prose,
-    internal_violation,
+    function_violation,
+    split_into_clauses,
+    unstructured_prose,
 )
 from repostyle.rules.contracts._function_contracts import (
-    internal_has_positive_raise_verb,
-    internal_raised_exception_types,
-    internal_returns_multi_element_tuple,
-    internal_split_docstring,
+    has_positive_raise_verb,
+    raised_exception_types,
+    returns_multi_element_tuple,
+    split_docstring,
 )
 from repostyle.rules.structure.complexity import score_block
 
 
-def internal_check_function(
+def check_function(
     node: FunctionNode,
 ) -> Iterator[Violation]:
     """Yields documentation faults for one function definition."""
@@ -35,16 +35,16 @@ def internal_check_function(
     if docstring is None:
         score = score_block(node.body, 0)
         if score >= DOC_VALUE_COMPLEXITY_FLOOR:
-            yield internal_violation(
+            yield function_violation(
                 node,
                 RS_DOC_VALUE_SIGNAL,
                 f"function '{node.name}' has cognitive complexity {score} but no docstring; document it",
             )
         return
-    if internal_returns_multi_element_tuple(node) and (
-        not InternalRETURNS_SECTION_PATTERN.search(docstring)
+    if returns_multi_element_tuple(node) and (
+        not RETURNS_SECTION_PATTERN.search(docstring)
     ):
-        yield internal_violation(
+        yield function_violation(
             node,
             RS_DOC_VALUE_SIGNAL,
             f"function '{node.name}' returns a multi-element tuple but its docstring has no `Returns:` section; name the elements",
@@ -53,12 +53,12 @@ def internal_check_function(
 
 DOC_VALUE_COMPLEXITY_FLOOR: Final = 5
 
-InternalRETURNS_SECTION_PATTERN = re.compile(
+RETURNS_SECTION_PATTERN: Final = re.compile(
     "^[ \\t]*(Returns|Yields):\\s*$", re.MULTILINE
 )
 
 
-def internal_describes_param_as_subject(body: str, name: str) -> bool:
+def describes_param_as_subject(body: str, name: str) -> bool:
     """Reports whether a body sentence documents the parameter as subject.
 
     A sentence describes the parameter when, after an optional leading article,
@@ -75,7 +75,7 @@ _SUBJECT_LEAD_PATTERN = re.compile(
 )
 
 
-def internal_describes_field_as_subject(body: str, name: str) -> bool:
+def describes_field_as_subject(body: str, name: str) -> bool:
     """Reports whether a class docstring clause documents the field as subject.
 
     The backtick-wrapped name is the subject in either of two positions:
@@ -129,12 +129,12 @@ _COORDINATED_LEAD = ",\\s*(?:and|or|but|while|whereas)\\s+(?:(?i:the|an?|each)\\
 _LONE_CODE_SPAN = re.compile("^\\s*`[^`]+`\\s*$")
 
 
-def internal_describes_return(body: str) -> bool:
+def describes_return(body: str) -> bool:
     """Reports whether a body clause narrates the function's return value."""
     return _any_clause_satisfies(body, _clause_narrates_return)
 
 
-def internal_exceptions_described_in_prose(
+def exceptions_described_in_prose(
     docstring: str, node: FunctionNode
 ) -> tuple[str, ...]:
     """Lists exception types that unstructured docstring prose describes.
@@ -143,14 +143,14 @@ def internal_exceptions_described_in_prose(
     condition gains a name only when this function explicitly raises one
     distinct, statically identifiable exception type.
     """
-    body, _, _ = internal_split_docstring(docstring)
+    body, _, _ = split_docstring(docstring)
     names = _exceptions_raised_in_prose(body)
-    raised = internal_raised_exception_types(node)
+    raised = raised_exception_types(node)
     if (
         len(raised) == 1
         and raised[0] not in names
         and _any_clause_satisfies(
-            internal_unstructured_prose(docstring),
+            unstructured_prose(docstring),
             lambda clause: _UNNAMED_RAISE_CONDITION_PATTERN.match(clause) is not None,
         )
     ):
@@ -169,7 +169,7 @@ def _any_clause_satisfies(body: str, holds: Callable[[str], bool]) -> bool:
     The clause is stripped of surrounding whitespace first, so a name or verb
     is tested as a clause's leading token regardless of the prose's wrapping.
     """
-    return any(holds(clause.strip()) for clause in internal_split_into_clauses(body))
+    return any(holds(clause.strip()) for clause in split_into_clauses(body))
 
 
 def _clause_narrates_return(clause: str) -> bool:
@@ -221,8 +221,8 @@ def _exceptions_raised_in_prose(body: str) -> list[str]:
     listed once, in first-mention order.
     """
     names: list[str] = []
-    for clause in internal_split_into_clauses(body):
-        if not internal_has_positive_raise_verb(clause):
+    for clause in split_into_clauses(body):
+        if not has_positive_raise_verb(clause):
             continue
         for match in _EXCEPTION_REFERENCE_PATTERN.finditer(clause):
             name = match.group(1)

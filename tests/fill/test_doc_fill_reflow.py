@@ -254,7 +254,7 @@ class TestReflowDocFill:
 
         monkeypatch.setitem(
             fix_doc_fill.__globals__,
-            "internal_reflow_unit",
+            "reflow_unit",
             identity_reflow,
         )
         assert fix_doc_fill(_PY, source) is source

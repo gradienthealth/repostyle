@@ -17,26 +17,26 @@ from repostyle.rules._violation import (
     Violation,
 )
 from repostyle.rules.contracts._doc_value_analysis import (
-    InternalRETURNS_SECTION_PATTERN,
-    internal_check_function,
-    internal_describes_field_as_subject,
-    internal_describes_param_as_subject,
-    internal_describes_return,
-    internal_exceptions_described_in_prose,
+    RETURNS_SECTION_PATTERN,
+    check_function,
+    describes_field_as_subject,
+    describes_param_as_subject,
+    describes_return,
+    exceptions_described_in_prose,
 )
 from repostyle.rules.contracts._docstring_entries import (
-    internal_violation,
+    function_violation,
 )
 from repostyle.rules.contracts._function_contracts import (
-    internal_has_return_annotation,
-    internal_param_names,
-    internal_public_functions,
-    internal_raised_exception_types,
-    internal_split_docstring,
+    has_return_annotation,
+    param_names,
+    public_functions,
+    raised_exception_types,
+    split_docstring,
 )
 from repostyle.rules.prose import (
-    internal_field_has_docstring,
-    internal_has_dataclass_decorator,
+    field_has_docstring,
+    has_dataclass_decorator,
 )
 
 
@@ -51,17 +51,15 @@ def check_arg_described_in_prose(path: Path, source: str) -> Iterator[Violation]
     inside the contract prose, not opening a sentence as its subject, does not
     fire, and neither does an undocumented parameter.
     """
-    for node in internal_public_functions(path, source):
+    for node in public_functions(path, source):
         docstring = ast.get_docstring(node, clean=True)
         if docstring is None:
             continue
-        body, documented, _ = internal_split_docstring(docstring)
-        for name in internal_param_names(node):
-            if name in documented or not internal_describes_param_as_subject(
-                body, name
-            ):
+        body, documented, _ = split_docstring(docstring)
+        for name in param_names(node):
+            if name in documented or not describes_param_as_subject(body, name):
                 continue
-            yield internal_violation(
+            yield function_violation(
                 node,
                 RS_ARG_DESCRIBED_IN_PROSE,
                 f"parameter '{name}' is described in the docstring body of '{node.name}'; move the description into an `Args:` entry",
@@ -96,16 +94,16 @@ def check_return_described_in_prose(path: Path, source: str) -> Iterator[Violati
     of returning a physical or borrowed thing can still trigger a rare false
     positive.
     """
-    for node in internal_public_functions(path, source):
-        if not internal_has_return_annotation(node):
+    for node in public_functions(path, source):
+        if not has_return_annotation(node):
             continue
         docstring = ast.get_docstring(node, clean=True)
-        if docstring is None or InternalRETURNS_SECTION_PATTERN.search(docstring):
+        if docstring is None or RETURNS_SECTION_PATTERN.search(docstring):
             continue
-        body, _, _ = internal_split_docstring(docstring)
-        if not internal_describes_return(body):
+        body, _, _ = split_docstring(docstring)
+        if not describes_return(body):
             continue
-        yield internal_violation(
+        yield function_violation(
             node,
             RS_RETURN_DESCRIBED_IN_PROSE,
             f"the return value of '{node.name}' is described in the docstring body; move the description into a `Returns:`/`Yields:` entry",
@@ -132,15 +130,15 @@ def check_raise_described_in_prose(path: Path, source: str) -> Iterator[Violatio
     never guesses which exception the prose describes. Negated raise prose and
     domain uses such as `raises the threshold` do not fire.
     """
-    for node in internal_public_functions(path, source):
+    for node in public_functions(path, source):
         docstring = ast.get_docstring(node, clean=True)
         if docstring is None:
             continue
-        _, _, documented = internal_split_docstring(docstring)
-        for name in internal_exceptions_described_in_prose(docstring, node):
+        _, _, documented = split_docstring(docstring)
+        for name in exceptions_described_in_prose(docstring, node):
             if name.rpartition(".")[2] in documented:
                 continue
-            yield internal_violation(
+            yield function_violation(
                 node,
                 RS_RAISE_DESCRIBED_IN_PROSE,
                 f"exception '{name}' is described in the docstring prose of '{node.name}'; move the description into a `Raises:` entry",
@@ -161,19 +159,19 @@ def check_raises_section_incomplete(path: Path, source: str) -> Iterator[Violati
     RS043 also skips an exception that RS041 already narrates in unstructured
     docstring prose, so the rules never report the same omission twice.
     """
-    for node in internal_public_functions(path, source):
+    for node in public_functions(path, source):
         docstring = ast.get_docstring(node, clean=True)
         if docstring is None or not _RAISES_SECTION_PATTERN.search(docstring):
             continue
-        _, _, documented = internal_split_docstring(docstring)
+        _, _, documented = split_docstring(docstring)
         narrated = {
             name.rpartition(".")[2]
-            for name in internal_exceptions_described_in_prose(docstring, node)
+            for name in exceptions_described_in_prose(docstring, node)
         }
-        for raised in internal_raised_exception_types(node):
+        for raised in raised_exception_types(node):
             if raised in documented or raised in narrated:
                 continue
-            yield internal_violation(
+            yield function_violation(
                 node,
                 RS_RAISES_SECTION_INCOMPLETE,
                 f"'{node.name}' raises '{raised}' but its `Raises:` section does not list it; add a `Raises:` entry for it",
@@ -193,8 +191,8 @@ def check_doc_value_signal(path: Path, source: str) -> Iterator[Violation]:
     `Returns:` section. Trivial, non-public, test, and `@overload` definitions
     never fire.
     """
-    for node in internal_public_functions(path, source):
-        yield from internal_check_function(node)
+    for node in public_functions(path, source):
+        yield from check_function(node)
 
 
 def check_field_described_in_class_docstring(
@@ -231,12 +229,12 @@ def _fields_described_in_class_docstring(node: ast.ClassDef) -> Iterator[Violati
     docstring = ast.get_docstring(node, clean=True)
     if docstring is None:
         return
-    body, documented, _ = internal_split_docstring(docstring)
+    body, documented, _ = split_docstring(docstring)
     for index, stmt in enumerate(node.body):
         name = _field_name(stmt)
-        if name is None or internal_field_has_docstring(node.body, index):
+        if name is None or field_has_docstring(node.body, index):
             continue
-        if name in documented or internal_describes_field_as_subject(body, name):
+        if name in documented or describes_field_as_subject(body, name):
             yield Violation(
                 stmt.lineno,
                 stmt.col_offset + 1,
@@ -266,7 +264,7 @@ _UNSTORED_ANNOTATIONS = frozenset({"ClassVar", "InitVar"})
 
 def _is_record_class(node: ast.ClassDef) -> bool:
     """Reports whether a class declares a record of annotated fields."""
-    if internal_has_dataclass_decorator(node):
+    if has_dataclass_decorator(node):
         return True
     for decorator in node.decorator_list:
         target = decorator.func if isinstance(decorator, ast.Call) else decorator

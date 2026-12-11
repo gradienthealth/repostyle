@@ -21,23 +21,23 @@ from repostyle.rules.naming.naming import (
     effective_prose_acronyms,
     miscased_acronyms_in_prose,
 )
-from repostyle.rules.prose._doc_blocks import internal_doc_blocks
+from repostyle.rules.prose._doc_blocks import doc_blocks
 from repostyle.rules.prose._docstring_edits import (
-    internal_backticks_a_code_symbol,
+    backticks_a_code_symbol,
 )
 from repostyle.rules.prose._docstring_source import (
-    internal_docstring_constant,
-    internal_docstring_prose_units,
+    docstring_constant,
+    docstring_prose_units,
 )
 from repostyle.rules.prose._prose_analysis import (
-    internal_comment_prose_unit,
-    internal_comment_symbol_location,
-    internal_name_location,
-    internal_sibling_symbol_evidence,
-    internal_unbackticked_references,
+    comment_prose_unit,
+    comment_symbol_location,
+    name_location,
+    sibling_symbol_evidence,
+    unbackticked_references,
 )
 from repostyle.rules.prose._prose_sources import (
-    internal_walk_docstring_owners,
+    walk_docstring_owners,
 )
 
 
@@ -61,24 +61,22 @@ def check_unbackticked_sibling_symbol(path: Path, source: str) -> Iterator[Viola
     tree = parse_python(path, source)
     if tree is None:
         return
-    symbols = internal_sibling_symbol_evidence(tree)
+    symbols = sibling_symbol_evidence(tree)
     if not symbols:
         return
     source_lines = source.splitlines()
-    for node in internal_walk_docstring_owners(tree):
-        constant = internal_docstring_constant(node)
+    for node in walk_docstring_owners(tree):
+        constant = docstring_constant(node)
         if constant is None:
             continue
-        units = internal_docstring_prose_units(constant)
-        if not internal_backticks_a_code_symbol(units):
+        units = docstring_prose_units(constant)
+        if not backticks_a_code_symbol(units):
             continue
         bare = dict.fromkeys(
-            name
-            for unit in units
-            for name in internal_unbackticked_references(unit, symbols)
+            name for unit in units for name in unbackticked_references(unit, symbols)
         )
         for name in bare:
-            lineno, col = internal_name_location(source_lines, constant, name)
+            lineno, col = name_location(source_lines, constant, name)
             yield Violation(
                 lineno,
                 col,
@@ -104,16 +102,16 @@ def check_unbackticked_sibling_symbol_in_comments(
     tree = parse_python(path, source)
     if tree is None:
         return
-    symbols = internal_sibling_symbol_evidence(tree)
+    symbols = sibling_symbol_evidence(tree)
     if not symbols:
         return
     source_lines = source.splitlines()
     for block in standalone_comment_blocks(path, source):
-        unit = internal_comment_prose_unit(block)
-        if not internal_backticks_a_code_symbol([unit]):
+        unit = comment_prose_unit(block)
+        if not backticks_a_code_symbol([unit]):
             continue
-        for name in dict.fromkeys(internal_unbackticked_references(unit, symbols)):
-            lineno, col = internal_comment_symbol_location(source_lines, block, name)
+        for name in dict.fromkeys(unbackticked_references(unit, symbols)):
+            lineno, col = comment_symbol_location(source_lines, block, name)
             yield Violation(
                 lineno,
                 col,
@@ -184,7 +182,7 @@ def _doc_acronym_faults(path: Path, source: str) -> Iterator[tuple[int, int, str
     canonical_casing = effective_prose_acronyms(find_config_file(path))
     if not canonical_casing:
         return
-    for block in internal_doc_blocks(path, source):
+    for block in doc_blocks(path, source):
         for lineno, line in block.scan_lines:
             for offset, found, canonical in miscased_acronyms_in_prose(
                 line, canonical_casing

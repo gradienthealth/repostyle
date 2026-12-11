@@ -13,7 +13,7 @@ from repostyle._shared import (
 )
 
 
-def internal_reached_names(
+def reached_names(
     function: FunctionNode,
     owner: str,
     scopes: Mapping[tuple[str, str], FunctionNode],
@@ -30,10 +30,10 @@ def internal_reached_names(
     arguments its callers pass, not fixtures pytest resolves.
     """
     seen = set() if seen is None else seen
-    names = set(internal_referenced_names(function))
+    names = set(referenced_names(function))
     for name in sorted(names & helpers.keys() - seen):
         seen.add(name)
-        reached = internal_reached_names(
+        reached = reached_names(
             helpers[name], owner, scopes, helpers, seen, should_resolve_fixtures=False
         )
         if reached is None:
@@ -48,7 +48,7 @@ def internal_reached_names(
         if fixture.name in seen:
             continue
         seen.add(fixture.name)
-        reached = internal_reached_names(fixture, owner, scopes, helpers, seen)
+        reached = reached_names(fixture, owner, scopes, helpers, seen)
         if reached is None:
             return None
         names |= reached
@@ -56,7 +56,7 @@ def internal_reached_names(
 
 
 @lru_cache(maxsize=1024)
-def internal_referenced_names(node: ast.AST) -> frozenset[str]:
+def referenced_names(node: ast.AST) -> frozenset[str]:
     """Returns the names and attributes an expression or body references.
 
     Cached by node, since each test re-reads the fixtures and helpers it
@@ -113,7 +113,7 @@ _INERT_PYTEST_FIXTURES: Final = frozenset(
 _SELF_ARGUMENTS = frozenset({"cls", "self"})
 
 
-def internal_restates_content(operand: ast.expr) -> bool:
+def restates_content(operand: ast.expr) -> bool:
     """Reports whether an operand carries a string the parsed file supplied.
 
     A string indexing into the structure names where to look, so it is
@@ -129,7 +129,7 @@ def internal_restates_content(operand: ast.expr) -> bool:
     )
 
 
-def internal_scoped_functions(
+def scoped_functions(
     tree: ast.AST,
 ) -> Iterator[tuple[str, FunctionNode]]:
     """Yields every function beside the name of the class that holds it.
@@ -159,7 +159,7 @@ def _subscript_key_ids(node: ast.AST) -> set[int]:
     }
 
 
-def internal_test_functions(tree: ast.AST) -> Iterator[FunctionNode]:
+def test_functions(tree: ast.AST) -> Iterator[FunctionNode]:
     """Yields the `test_`-prefixed functions and methods in the tree."""
     for node in walk_tree(tree):
         if isinstance(node, FunctionNode) and node.name.startswith("test_"):

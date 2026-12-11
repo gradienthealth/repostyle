@@ -18,30 +18,30 @@ from typing import NamedTuple
 
 from repostyle._shared import parse_python
 from repostyle.languages import JAVA, PYTHON, language_for
-from repostyle.rules.prose._docstring_edits import internal_blank_outside_docstring
+from repostyle.rules.prose._docstring_edits import blank_outside_docstring
 from repostyle.rules.prose._docstring_source import (
-    internal_docstring_constant,
-    internal_docstring_prose_units,
-    internal_docstring_summary_line,
+    docstring_constant,
+    docstring_prose_units,
+    docstring_summary_line,
 )
 from repostyle.rules.prose._javadoc import (
-    InternalJavadoc,
-    internal_javadoc_comments,
-    internal_tag_caption_end,
+    SegmentedJavadoc,
+    javadoc_comments,
+    tag_caption_end,
 )
-from repostyle.rules.prose._prose_analysis import InternalENTRY_CAPTION_PATTERN
-from repostyle.rules.prose._prose_sources import internal_walk_docstring_owners
-from repostyle.rules.prose._prose_units import InternalProseUnit
+from repostyle.rules.prose._prose_analysis import ENTRY_CAPTION_PATTERN
+from repostyle.rules.prose._prose_sources import walk_docstring_owners
+from repostyle.rules.prose._prose_units import ProseUnit
 
 
-class InternalDocBlock(NamedTuple):
+class DocBlock(NamedTuple):
     lineno: int
     """1-based line a finding about the whole block points at."""
     col: int
     """1-based column a finding about the whole block points at."""
     summary: str
     """The block's opening line of prose, markup resolved to plain text."""
-    units: tuple[InternalProseUnit, ...]
+    units: tuple[ProseUnit, ...]
     """The block's summary, body, entry, bullet, and `tag` units in order."""
     scan_lines: tuple[tuple[int, str], ...]
     """Each prose line, full width, with code and captions blanked."""
@@ -50,7 +50,7 @@ class InternalDocBlock(NamedTuple):
 
 
 @lru_cache(maxsize=128)
-def internal_doc_blocks(path: Path, source: str) -> tuple[InternalDocBlock, ...]:
+def doc_blocks(path: Path, source: str) -> tuple[DocBlock, ...]:
     """Returns every documentation block in `source`, by its file's language.
 
     A Python file contributes the docstring of each module, class, and
@@ -62,26 +62,26 @@ def internal_doc_blocks(path: Path, source: str) -> tuple[InternalDocBlock, ...]
     if language is PYTHON:
         return tuple(_python_blocks(path, source))
     if language is JAVA:
-        return tuple(_javadoc_block(doc) for doc in internal_javadoc_comments(source))
+        return tuple(_javadoc_block(doc) for doc in javadoc_comments(source))
     return ()
 
 
-def _python_blocks(path: Path, source: str) -> Iterator[InternalDocBlock]:
+def _python_blocks(path: Path, source: str) -> Iterator[DocBlock]:
     """Yields the docstring block of each owner in a Python `source`."""
     tree = parse_python(path, source)
     if tree is None:
         return
     source_lines = source.splitlines()
-    for node in internal_walk_docstring_owners(tree):
-        constant = internal_docstring_constant(node)
+    for node in walk_docstring_owners(tree):
+        constant = docstring_constant(node)
         docstring = ast.get_docstring(node, clean=True)
         if constant is None or docstring is None:
             continue
-        units = tuple(internal_docstring_prose_units(constant))
-        yield InternalDocBlock(
+        units = tuple(docstring_prose_units(constant))
+        yield DocBlock(
             getattr(node, "lineno", 1),
             getattr(node, "col_offset", 0) + 1,
-            internal_docstring_summary_line(docstring),
+            docstring_summary_line(docstring),
             units,
             tuple(_python_scan_lines(units, constant, source_lines)),
             is_javadoc=False,
@@ -89,7 +89,7 @@ def _python_blocks(path: Path, source: str) -> Iterator[InternalDocBlock]:
 
 
 def _python_scan_lines(
-    units: tuple[InternalProseUnit, ...],
+    units: tuple[ProseUnit, ...],
     constant: ast.Constant,
     source_lines: list[str],
 ) -> Iterator[tuple[int, str]]:
@@ -102,9 +102,7 @@ def _python_scan_lines(
     prose_lines = sorted({lineno for unit in units for lineno in unit.linenos})
     caption_lines = {unit.linenos[0] for unit in units if unit.kind == "entry"}
     for lineno in prose_lines:
-        line = internal_blank_outside_docstring(
-            source_lines[lineno - 1], lineno, constant
-        )
+        line = blank_outside_docstring(source_lines[lineno - 1], lineno, constant)
         yield lineno, _blank_entry_caption(line) if lineno in caption_lines else line
 
 
@@ -116,7 +114,7 @@ def _blank_entry_caption(line: str) -> str:
     caption is returned unchanged.
     """
     stripped = line.lstrip()
-    match = InternalENTRY_CAPTION_PATTERN.match(stripped)
+    match = ENTRY_CAPTION_PATTERN.match(stripped)
     if match is None:
         return line
     indent = len(line) - len(stripped)
@@ -124,10 +122,10 @@ def _blank_entry_caption(line: str) -> str:
     return line[:indent] + " " * (end - indent) + line[end:]
 
 
-def _javadoc_block(doc: InternalJavadoc) -> InternalDocBlock:
+def _javadoc_block(doc: SegmentedJavadoc) -> DocBlock:
     """Builds the doc block of one segmented Javadoc comment."""
     summary = next((unit.text for unit in doc.units if unit.kind == "summary"), "")
-    return InternalDocBlock(
+    return DocBlock(
         doc.lineno,
         doc.col,
         summary,
@@ -137,7 +135,7 @@ def _javadoc_block(doc: InternalJavadoc) -> InternalDocBlock:
     )
 
 
-def _javadoc_scan_lines(doc: InternalJavadoc) -> Iterator[tuple[int, str]]:
+def _javadoc_scan_lines(doc: SegmentedJavadoc) -> Iterator[tuple[int, str]]:
     """Yields each Javadoc prose line with its block-tag caption blanked."""
     caption_lines = {unit.linenos[0] for unit in doc.units if unit.kind == "tag"}
     prose_lines = sorted({lineno for unit in doc.units for lineno in unit.linenos})
@@ -145,6 +143,6 @@ def _javadoc_scan_lines(doc: InternalJavadoc) -> Iterator[tuple[int, str]]:
         line = doc.prose_lines[lineno]
         if lineno in caption_lines:
             start = len(line) - len(line.lstrip())
-            end = start + internal_tag_caption_end(line[start:])
+            end = start + tag_caption_end(line[start:])
             line = line[:start] + " " * (end - start) + line[end:]
         yield lineno, line

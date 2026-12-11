@@ -8,5 +8,5 @@ from repostyle.rules.contracts._doc_value_analysis import (
     DOC_VALUE_COMPLEXITY_FLOOR as DOC_VALUE_COMPLEXITY_FLOOR,
 )
 from repostyle.rules.contracts._doc_value_analysis import (
-    internal_describes_param_as_subject as internal_describes_param_as_subject,
+    describes_param_as_subject as describes_param_as_subject,
 )

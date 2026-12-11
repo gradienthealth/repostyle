@@ -15,16 +15,16 @@ from collections.abc import Iterator
 from typing import NamedTuple
 
 from repostyle.languages import JavaToken, lex_java
-from repostyle.rules.prose._prose_sources import InternalDocLine
-from repostyle.rules.prose._prose_units import InternalProseUnit
+from repostyle.rules.prose._prose_sources import DocLine
+from repostyle.rules.prose._prose_units import ProseUnit
 
 
-class InternalJavadoc(NamedTuple):
+class SegmentedJavadoc(NamedTuple):
     lineno: int
     """1-based line of the comment's opening `/**`."""
     col: int
     """1-based column of the comment's opening `/**`."""
-    units: tuple[InternalProseUnit, ...]
+    units: tuple[ProseUnit, ...]
     """The comment's summary, body, bullet, and `tag` units in order."""
     prose_lines: dict[int, str]
     """Each comment line, full width, with every non-prose column blanked."""
@@ -32,15 +32,15 @@ class InternalJavadoc(NamedTuple):
     """Each comment line's column just past its last non-blank character."""
 
 
-def internal_javadoc_comments(source: str) -> Iterator[InternalJavadoc]:
+def javadoc_comments(source: str) -> Iterator[SegmentedJavadoc]:
     """Yields each Javadoc comment in Java `source`, segmented into units."""
     source_lines = source.splitlines()
     for token in lex_java(source):
         if token.kind == "doc_comment":
-            yield internal_javadoc(token, source_lines)
+            yield segment_javadoc(token, source_lines)
 
 
-def internal_tag_caption_end(text: str) -> int:
+def tag_caption_end(text: str) -> int:
     """Returns the offset in a block-tag line where its description starts.
 
     The caption is the tag itself plus, for `@param`, `@throws`, and
@@ -53,14 +53,14 @@ def internal_tag_caption_end(text: str) -> int:
 _TAG_CAPTION_PATTERN = re.compile(r"@(?:param|throws|exception)\s+\S+|@\w+")
 
 
-def internal_javadoc(token: JavaToken, source_lines: list[str]) -> InternalJavadoc:
+def segment_javadoc(token: JavaToken, source_lines: list[str]) -> SegmentedJavadoc:
     """Builds the segmented record of one Javadoc `token`."""
     lines = _doc_lines(token, source_lines)
     segmenter = _JavadocSegmenter()
     for line in lines:
         segmenter.consume(line)
     segmenter.close()
-    return InternalJavadoc(
+    return SegmentedJavadoc(
         token.line,
         token.column + 1,
         tuple(segmenter.units),
@@ -81,8 +81,8 @@ class _JavadocSegmenter:
     """
 
     def __init__(self) -> None:
-        self.units: list[InternalProseUnit] = []
-        self._open: list[InternalDocLine] = []
+        self.units: list[ProseUnit] = []
+        self._open: list[DocLine] = []
         self._open_kind = "summary"
         self._summary_done = False
         self._closing_tag = ""
@@ -101,10 +101,10 @@ class _JavadocSegmenter:
         self._open = []
         if text:
             self.units.append(
-                InternalProseUnit(kind, last.lineno, last.column + 1, text, linenos)
+                ProseUnit(kind, last.lineno, last.column + 1, text, linenos)
             )
 
-    def consume(self, line: InternalDocLine) -> None:
+    def consume(self, line: DocLine) -> None:
         """Routes `line` to its unit, ending the open unit as needed."""
         text = line.text
         if self._consume_verbatim(text):
@@ -144,12 +144,12 @@ class _JavadocSegmenter:
             self._closing_tag = closing
         return True
 
-    def _extend(self, line: InternalDocLine) -> None:
+    def _extend(self, line: DocLine) -> None:
         """Adds a non-blank `line` to the open tag unit."""
         if line.text:
             self._open.append(line)
 
-    def _start(self, line: InternalDocLine, kind: str) -> None:
+    def _start(self, line: DocLine, kind: str) -> None:
         """Closes the open unit and opens a `kind` unit at `line`."""
         self.close()
         self._open = [line]
@@ -206,7 +206,7 @@ _HTML_TAG_PATTERN = re.compile(r"</?[A-Za-z][^>]*>")
 _ENTITIES = {"&lt;": "<", "&gt;": ">", "&amp;": "&", "&mdash;": "—", "&nbsp;": " "}
 
 
-def _doc_lines(token: JavaToken, source_lines: list[str]) -> list[InternalDocLine]:
+def _doc_lines(token: JavaToken, source_lines: list[str]) -> list[DocLine]:
     """Splits a Javadoc token into gutter-stripped, position-tagged lines.
 
     Each line's text starts after the `/**` opener or the `*` gutter and ends
@@ -214,7 +214,7 @@ def _doc_lines(token: JavaToken, source_lines: list[str]) -> list[InternalDocLin
     relative indent counts the spaces past the gutter's single separator, the
     indent google-java-format gives a wrapped block-tag continuation.
     """
-    lines: list[InternalDocLine] = []
+    lines: list[DocLine] = []
     for offset in range(token.end_line - token.line + 1):
         lineno = token.line + offset
         line = source_lines[lineno - 1]
@@ -226,7 +226,7 @@ def _doc_lines(token: JavaToken, source_lines: list[str]) -> list[InternalDocLin
         text = body.strip()
         column = start + len(body) - len(body.lstrip())
         relative = max(0, len(body) - len(body.lstrip()) - 1) if text else 0
-        lines.append(InternalDocLine(lineno, column, relative, text))
+        lines.append(DocLine(lineno, column, relative, text))
     return lines
 
 
@@ -239,9 +239,7 @@ def _gutter_end(line: str) -> int:
     return start
 
 
-def _prose_lines(
-    lines: list[InternalDocLine], source_lines: list[str]
-) -> dict[int, str]:
+def _prose_lines(lines: list[DocLine], source_lines: list[str]) -> dict[int, str]:
     """Returns each comment line with every non-prose column blanked.
 
     The gutter, the delimiters, a whole `{@code ...}` or `{@link ...}` tag, and
@@ -254,7 +252,7 @@ def _prose_lines(
     return dict(zip((line.lineno for line in lines), blanked.split("\n"), strict=True))
 
 
-def _blank_outside(line: str, doc_line: InternalDocLine) -> str:
+def _blank_outside(line: str, doc_line: DocLine) -> str:
     """Blanks every column of `line` outside the doc line's own text."""
     start = doc_line.column
     end = start + len(doc_line.text)

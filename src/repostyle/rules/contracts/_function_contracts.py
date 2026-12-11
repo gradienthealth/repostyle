@@ -10,12 +10,12 @@ from pathlib import Path
 from repostyle._ast_helpers import FunctionNode, ScopeDefNode
 from repostyle._shared import has_decorator, is_test_file, parse_python, walk_tree
 from repostyle.rules.contracts._docstring_entries import (
-    internal_entries,
-    internal_group_by_section,
+    entry_names,
+    group_by_section,
 )
 
 
-def internal_raised_exception_types(
+def raised_exception_types(
     node: FunctionNode,
 ) -> tuple[str, ...]:
     """Lists the specific exception types the function's own body raises.
@@ -59,7 +59,7 @@ def _exception_type_name(exc: ast.expr) -> str | None:
     return None
 
 
-def internal_has_positive_raise_verb(clause: str) -> bool:
+def has_positive_raise_verb(clause: str) -> bool:
     """Reports whether the clause holds a raise verb in a non-negated spot.
 
     Each raise-verb occurrence is checked against the text directly before it,
@@ -82,7 +82,7 @@ _RAISE_NEGATION_PATTERN = re.compile(
 )
 
 
-def internal_has_return_annotation(
+def has_return_annotation(
     node: FunctionNode,
 ) -> bool:
     """Reports whether the return annotation is present and not `None`."""
@@ -92,7 +92,7 @@ def internal_has_return_annotation(
     return not (isinstance(annotation, ast.Constant) and annotation.value is None)
 
 
-def internal_param_names(
+def param_names(
     node: FunctionNode,
 ) -> tuple[str, ...]:
     """Lists a function's parameter names, excluding a leading `self`/`cls`."""
@@ -108,7 +108,7 @@ def internal_param_names(
     return tuple(names)
 
 
-def internal_public_functions(path: Path, source: str) -> Iterator[FunctionNode]:
+def public_functions(path: Path, source: str) -> Iterator[FunctionNode]:
     """Yields each public, non-test function in a parseable source file.
 
     A definition is in scope when the file is not a test module and the
@@ -130,7 +130,7 @@ def internal_public_functions(path: Path, source: str) -> Iterator[FunctionNode]
         yield node
 
 
-def internal_returns_multi_element_tuple(
+def returns_multi_element_tuple(
     node: FunctionNode,
 ) -> bool:
     """Reports whether the return annotation is a multi-element `tuple`.
@@ -156,7 +156,7 @@ def internal_returns_multi_element_tuple(
     return len(elements) >= 2
 
 
-def internal_split_docstring(
+def split_docstring(
     docstring: str,
 ) -> tuple[str, frozenset[str], frozenset[str]]:
     """Splits a cleaned docstring into body prose and documented names.
@@ -167,12 +167,12 @@ def internal_split_docstring(
     Returns:
         The body prose, documented parameters, and documented exceptions.
     """
-    sections = internal_group_by_section(docstring)
+    sections = group_by_section(docstring)
     body = "\n".join(sections.get(None, ()))
-    documented_args = internal_entries(sections, _ARGS_CAPTIONS, _ARG_ENTRY_PATTERN)
+    documented_args = entry_names(sections, _ARGS_CAPTIONS, _ARG_ENTRY_PATTERN)
     documented_raises = frozenset(
         name.rpartition(".")[2]
-        for name in internal_entries(sections, {"Raises"}, _RAISES_ENTRY_PATTERN)
+        for name in entry_names(sections, {"Raises"}, _RAISES_ENTRY_PATTERN)
     )
     return (body, documented_args, documented_raises)
 

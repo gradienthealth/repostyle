@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import ast
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
 from repostyle._ast_helpers import has_decorator, is_string_statement
 from repostyle._shared import (
@@ -12,11 +12,11 @@ from repostyle._shared import (
     VERBATIM_LINE_PATTERN,
 )
 from repostyle.rules.prose._prose_sources import (
-    InternalDocLine,
+    DocLine,
 )
 
 
-class InternalDocstringSegmenter:
+class DocstringSegmenter:
     """Groups docstring lines into the prose units the rule grades.
 
     Feed lines in order with `consume`, call `close` after the last, then read
@@ -28,8 +28,8 @@ class InternalDocstringSegmenter:
     """
 
     def __init__(self) -> None:
-        self.units: list[InternalProseUnit] = []
-        self._open: list[InternalDocLine] = []
+        self.units: list[ProseUnit] = []
+        self._open: list[DocLine] = []
         self._open_kind = "summary"
         self._in_fence = False
         self._section: str | None = None
@@ -47,13 +47,11 @@ class InternalDocstringSegmenter:
         text = " ".join(line.text for line in self._open)
         linenos = tuple(line.lineno for line in self._open)
         self.units.append(
-            InternalProseUnit(
-                self._open_kind, last.lineno, last.column + 1, text, linenos
-            )
+            ProseUnit(self._open_kind, last.lineno, last.column + 1, text, linenos)
         )
         self._open = []
 
-    def consume(self, line: InternalDocLine) -> None:
+    def consume(self, line: DocLine) -> None:
         """Routes `line` to its unit, ending the open unit as needed."""
         if self._consume_structural(line):
             return
@@ -78,7 +76,7 @@ class InternalDocstringSegmenter:
         else:
             self._consume_paragraph(line)
 
-    def _consume_entry(self, line: InternalDocLine) -> None:
+    def _consume_entry(self, line: DocLine) -> None:
         """Starts a new entry on a caption line, or extends the open one.
 
         An entry opens on a `name:`-style caption at the entry margin; a line
@@ -104,7 +102,7 @@ class InternalDocstringSegmenter:
         else:
             self._open.append(line)
 
-    def _consume_paragraph(self, line: InternalDocLine) -> None:
+    def _consume_paragraph(self, line: DocLine) -> None:
         """Extends the open summary or body paragraph, or starts a new one."""
         if self._open and self._open_kind in ("summary", "body"):
             self._open.append(line)
@@ -113,7 +111,7 @@ class InternalDocstringSegmenter:
         self._open = [line]
         self._open_kind = "summary" if not self._summary_done else "body"
 
-    def _consume_structural(self, line: InternalDocLine) -> bool:
+    def _consume_structural(self, line: DocLine) -> bool:
         """Handles a blank, fence, doctest, header, or section-exit line.
 
         Return whether `line` was structural and yields no prose unit.
@@ -131,7 +129,7 @@ class InternalDocstringSegmenter:
         if text.startswith((">>>", "... ")) or VERBATIM_LINE_PATTERN.match(text):
             self.close()
             return True
-        if line.relative_indent == 0 and text in InternalSECTION_HEADERS:
+        if line.relative_indent == 0 and text in ACCEPTED_SECTION_HEADERS:
             self._enter_section(text)
             return True
         if self._section is not None and line.relative_indent == 0:
@@ -172,12 +170,12 @@ _CODE_SECTION_HEADERS = frozenset({"Example:", "Examples:"})
 
 _DATACLASS_DECORATOR = frozenset({"dataclass"})
 
-InternalSECTION_HEADERS = (
+ACCEPTED_SECTION_HEADERS: Final = (
     _ENTRY_SECTION_HEADERS | _PROSE_SECTION_HEADERS | _CODE_SECTION_HEADERS
 )
 
 
-class InternalProseUnit(NamedTuple):
+class ProseUnit(NamedTuple):
     kind: str
     "`summary`, `body`, `entry`, or `bullet`."
     lineno: int
@@ -190,12 +188,12 @@ class InternalProseUnit(NamedTuple):
     "The source lines the unit's prose occupies."
 
 
-def internal_field_has_docstring(body: list[ast.stmt], index: int) -> bool:
+def field_has_docstring(body: list[ast.stmt], index: int) -> bool:
     """Reports whether the statement after a field is a string docstring."""
     following = body[index + 1] if index + 1 < len(body) else None
     return is_string_statement(following)
 
 
-def internal_has_dataclass_decorator(node: ast.ClassDef) -> bool:
+def has_dataclass_decorator(node: ast.ClassDef) -> bool:
     """Reports whether a class carries a dataclass decorator."""
     return has_decorator(node, _DATACLASS_DECORATOR)

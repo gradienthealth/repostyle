@@ -20,15 +20,15 @@ from repostyle.rules._violation import (
 )
 from repostyle.rules.prose._docstring_edits import (
     DOUBLE_BACKTICK_PATTERN,
-    internal_check_double_backticks_in_lines,
+    check_double_backticks_in_lines,
 )
 from repostyle.rules.prose._docstring_source import (
-    internal_docstring_constant,
-    internal_docstring_prose_units,
+    docstring_constant,
+    docstring_prose_units,
 )
 from repostyle.rules.prose._prose_sources import (
-    internal_unfenced_md_lines,
-    internal_walk_docstring_owners,
+    unfenced_md_lines,
+    walk_docstring_owners,
 )
 
 
@@ -36,7 +36,7 @@ def check_no_double_backticks_in_md(path: Path, source: str) -> Iterator[Violati
     """Markdown prose may not use double backticks."""
     if path.suffix != ".md":
         return
-    yield from internal_check_double_backticks_in_lines(source)
+    yield from check_double_backticks_in_lines(source)
 
 
 def check_no_double_backticks_in_docstrings(
@@ -46,7 +46,7 @@ def check_no_double_backticks_in_docstrings(
     tree = parse_python(path, source)
     if tree is None:
         return
-    for node in internal_walk_docstring_owners(tree):
+    for node in walk_docstring_owners(tree):
         docstring = ast.get_docstring(node, clean=False)
         if docstring is None:
             continue
@@ -79,8 +79,8 @@ def fix_double_backticks(
         return source
     source_lines = source.splitlines()
     changed = False
-    for node in internal_walk_docstring_owners(tree):
-        constant = internal_docstring_constant(node)
+    for node in walk_docstring_owners(tree):
+        constant = docstring_constant(node)
         if constant is None or getattr(node, "lineno", 1) in skip_lines:
             continue
         end = constant.end_lineno or constant.lineno
@@ -96,7 +96,7 @@ def _fix_double_backticks_md(source: str) -> str:
     """Rewrites double backticks to single in a markdown file's prose."""
     source_lines = source.splitlines()
     changed = False
-    for index, line in internal_unfenced_md_lines(source):
+    for index, line in unfenced_md_lines(source):
         rewritten = DOUBLE_BACKTICK_PATTERN.sub("`", line)
         if rewritten != line:
             source_lines[index] = rewritten
@@ -120,8 +120,8 @@ def check_glued_code_span_in_docstrings(path: Path, source: str) -> Iterator[Vio
     if tree is None:
         return
     source_lines = source.splitlines()
-    for node in internal_walk_docstring_owners(tree):
-        constant = internal_docstring_constant(node)
+    for node in walk_docstring_owners(tree):
+        constant = docstring_constant(node)
         if constant is None:
             continue
         if not isinstance(constant.value, str):
@@ -171,7 +171,7 @@ def check_glued_code_span_in_md(path: Path, source: str) -> Iterator[Violation]:
     """Markdown prose may not glue an inflection to a code span."""
     if path.suffix != ".md":
         return
-    for index, line in internal_unfenced_md_lines(source):
+    for index, line in unfenced_md_lines(source):
         for offset in _glued_code_span_columns(line):
             yield Violation(
                 index + 1, offset + 1, RS_GLUED_CODE_SPAN, _GLUED_SPAN_MESSAGE
@@ -192,9 +192,7 @@ def _docstring_prose_line_numbers(constant: ast.Constant) -> frozenset[int]:
     the glued-span check should scan.
     """
     return frozenset(
-        lineno
-        for unit in internal_docstring_prose_units(constant)
-        for lineno in unit.linenos
+        lineno for unit in docstring_prose_units(constant) for lineno in unit.linenos
     )
 
 

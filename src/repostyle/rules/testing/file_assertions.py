@@ -20,10 +20,10 @@ from repostyle._shared import (
 )
 from repostyle.rules._violation import RS_FILE_LITERAL_RESTATEMENT, Violation
 from repostyle.rules.testing._fixture_resolution import (
-    internal_reached_names,
-    internal_referenced_names,
-    internal_restates_content,
-    internal_scoped_functions,
+    reached_names,
+    referenced_names,
+    restates_content,
+    scoped_functions,
 )
 
 
@@ -45,7 +45,7 @@ def check_file_literal_restatement(path: Path, source: str) -> Iterator[Violatio
         return
     scope = _resolved_scope(path, tree)
     for owner, function in _classified_test_functions(tree):
-        names = internal_reached_names(function, owner, scope.fixtures, scope.helpers)
+        names = reached_names(function, owner, scope.fixtures, scope.helpers)
         if names is None or _exercises_code(names, scope) or _quantifies(function):
             continue
         restated = sorted(names & scope.constants)
@@ -67,7 +67,7 @@ def _classified_test_functions(
     A function defined outside a class takes the empty string, which is the key
     its module-level fixtures are stored under.
     """
-    for owner, function in internal_scoped_functions(tree):
+    for owner, function in scoped_functions(tree):
         if function.name.startswith("test_"):
             yield (owner, function)
 
@@ -193,7 +193,7 @@ def _binds_repo_file(node: ast.Assign, known: set[str]) -> bool:
     resolved repository root reads. The reference has to be to the name `Path`
     itself, so a constant whose value is the string `Path` binds nothing.
     """
-    referenced = internal_referenced_names(node.value)
+    referenced = referenced_names(node.value)
     return "Path" in referenced or bool(referenced & known)
 
 
@@ -205,7 +205,7 @@ def _fixture_scopes(tree: ast.AST) -> dict[tuple[str, str], FunctionNode]:
     """
     return {
         (owner, function.name): function
-        for owner, function in internal_scoped_functions(tree)
+        for owner, function in scoped_functions(tree)
         if has_decorator(function, _FIXTURE_DECORATORS)
     }
 
@@ -253,9 +253,7 @@ def _pins_literals(function: FunctionNode) -> bool:
     ]
     return bool(comparisons) and all(
         any(_is_literal(side) for side in (test.left, *test.comparators))
-        or all(
-            internal_restates_content(side) for side in (test.left, *test.comparators)
-        )
+        or all(restates_content(side) for side in (test.left, *test.comparators))
         for test in comparisons
     )
 

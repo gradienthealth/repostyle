@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
 from repostyle._shared import (
     LIST_ITEM_PATTERN,
@@ -11,7 +11,7 @@ from repostyle._shared import (
 )
 
 
-def internal_atomic_tokens(text: str) -> tuple[str, ...]:
+def atomic_tokens(text: str) -> tuple[str, ...]:
     """Splits `text` into fill tokens, keeping each backtick span whole.
 
     Whitespace splits `text` into tokens, except inside a backtick `...` span,
@@ -39,7 +39,7 @@ def internal_atomic_tokens(text: str) -> tuple[str, ...]:
     return tuple(tokens)
 
 
-def internal_display_width(text: str) -> int:
+def display_width(text: str) -> int:
     """Returns the columns `text` occupies, counting a tab to its next stop.
 
     Args:
@@ -48,10 +48,10 @@ def internal_display_width(text: str) -> int:
     Returns:
         The number of rendered columns.
     """
-    return len(internal_expand_tabs(text))
+    return len(expand_tabs(text))
 
 
-def internal_expand_tabs(text: str) -> str:
+def expand_tabs(text: str) -> str:
     """Replaces each tab in `text` with spaces up to its next tab stop."""
     return text.expandtabs(_TAB_STOP)
 
@@ -59,7 +59,7 @@ def internal_expand_tabs(text: str) -> str:
 _TAB_STOP = 8
 
 
-def internal_hanging_indent(unit: list[InternalFillLine]) -> int:
+def hanging_indent(unit: list[FillLine]) -> int:
     """Returns the indent continuation lines of `unit` wrap to.
 
     An established continuation indent (a unit already spanning lines) is
@@ -75,20 +75,20 @@ def internal_hanging_indent(unit: list[InternalFillLine]) -> int:
     text = unit[0].text
     if match := LIST_ITEM_PATTERN.match(text):
         return first_indent + match.end()
-    if SECTION_ENTRY_PATTERN.match(text) or InternalLABEL_LINE_PATTERN.match(text):
+    if SECTION_ENTRY_PATTERN.match(text) or LABEL_LINE_PATTERN.match(text):
         return first_indent + 4
     return first_indent
 
 
-InternalLABEL_LINE_PATTERN = re.compile("^[A-Z][A-Za-z]*([ -][A-Z][A-Za-z]*)*:(\\s|$)")
+LABEL_LINE_PATTERN: Final = re.compile("^[A-Z][A-Za-z]*([ -][A-Z][A-Za-z]*)*:(\\s|$)")
 
 
-def internal_holds_triple_quote(unit: list[InternalFillLine]) -> bool:
+def holds_triple_quote(unit: list[FillLine]) -> bool:
     """Reports whether any line of `unit` carries a triple quote."""
     return any('"""' in line.text or "'''" in line.text for line in unit)
 
 
-def internal_span_crosses_line(unit: list[InternalFillLine]) -> bool:
+def span_crosses_line(unit: list[FillLine]) -> bool:
     """Reports whether a backtick span in `unit` crosses a line."""
     open_span = False
     for line in unit[:-1]:
@@ -98,7 +98,7 @@ def internal_span_crosses_line(unit: list[InternalFillLine]) -> bool:
     return False
 
 
-class InternalFillLine(NamedTuple):
+class FillLine(NamedTuple):
     lineno: int
     rendered: str
     indent: int

@@ -10,7 +10,7 @@ from typing import NamedTuple
 
 from repostyle._shared import EMPTY_LINES, join_source_lines, parse_python, walk_tree
 from repostyle.rules._violation import RS_STRING_FILL, Violation
-from repostyle.rules.fill._display_width import internal_display_width
+from repostyle.rules.fill._display_width import display_width
 from repostyle.rules.fill._reflow import DOC_FILL_COLUMNS
 
 
@@ -302,7 +302,7 @@ def _greedy_layout(run: _Run) -> list[int]:
         while start + count < len(words):
             candidate = words[start : start + count + 1]
             is_last = start + count + 1 == len(words)
-            width = internal_display_width(_render(run, candidate, is_last=is_last))
+            width = display_width(_render(run, candidate, is_last=is_last))
             if width > DOC_FILL_COLUMNS:
                 break
             count += 1
