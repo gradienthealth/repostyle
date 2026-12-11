@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
+from repostyle._ast_helpers import walk_tree
 from repostyle._paths import posix
 from repostyle._scan import scan_cached
 from repostyle.languages._model import CommentToken
@@ -47,7 +48,7 @@ def python_block_spans(source: str) -> Iterator[tuple[int, int]]:
     tree = parse_python(source)
     if tree is None:
         return
-    for node in ast.walk(tree):
+    for node in walk_tree(tree):
         if not isinstance(node, ast.stmt):
             continue
         decorators = getattr(node, "decorator_list", [])
