@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.54.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.53.0...repostyle-v0.54.0) (2026-12-11)
+
+
+### Features
+
+* **NO-ISSUE:** flag the future annotations import on Python 3.14 targets ([#262](https://github.com/gradienthealth/repostyle/issues/262)) ([5a2fdf1](https://github.com/gradienthealth/repostyle/commit/5a2fdf1baca4aee5e55fedfb79887350a4a56b63))
+
 ## [0.53.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.52.0...repostyle-v0.53.0) (2026-12-11)
 
 
