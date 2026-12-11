@@ -5,18 +5,14 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
+from repostyle._comment_prose import standalone_comment_blocks
+from repostyle._config_files import cache_by_file, find_config_file, repostyle_table
 from repostyle._config_values import comment_tags, comment_ticket_pattern
-from repostyle._shared import (
-    cache_by_file,
-    comment_text,
-    find_config_file,
-    repostyle_table,
-    standalone_comment_blocks,
-)
 from repostyle.languages import (
     COMMENT_SUFFIXES,
     MARKER_PATTERN,
     comment_marker,
+    comment_text,
     extract_comments,
 )
 from repostyle.rules._violation import (

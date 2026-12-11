@@ -19,12 +19,9 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Final
 
-from repostyle._shared import (
-    find_config_file,
-    is_str_mapping,
-    matches_config_glob,
-    repostyle_table,
-)
+from repostyle._config_files import find_config_file, repostyle_table
+from repostyle._config_globs import matches_config_glob
+from repostyle._config_values import is_str_mapping
 from repostyle.languages import language_for
 from repostyle.rules._violation import RS_FILENAME_CONVENTION, Violation
 

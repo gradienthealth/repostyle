@@ -6,7 +6,13 @@ from collections.abc import Set as AbstractSet
 from pathlib import Path
 from typing import Final, NamedTuple
 
-from repostyle._config_values import validate_rule_settings
+from repostyle._config_files import config_table, repostyle_table
+from repostyle._config_files import find_config_file as find_config_file
+from repostyle._config_values import (
+    is_str_list,
+    is_str_sequence,
+    validate_rule_settings,
+)
 from repostyle._discovery import (
     LINTABLE_SUFFIXES,
     package_files,
@@ -15,15 +21,6 @@ from repostyle._discovery import (
     expand_paths as _expand_paths,
 )
 from repostyle._scan import scan
-from repostyle._shared import (
-    config_table,
-    is_str_list,
-    is_str_sequence,
-    repostyle_table,
-)
-from repostyle._shared import (
-    find_config_file as find_config_file,
-)
 from repostyle.baseline import DEFAULT_BASELINE_NAME
 from repostyle.languages import LANGUAGES, python_parse_failure
 from repostyle.rules import (

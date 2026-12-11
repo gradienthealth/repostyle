@@ -11,9 +11,8 @@ from collections import Counter
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from repostyle._ast_helpers import FUNCTION_NODES, FunctionNode
+from repostyle._ast_helpers import FUNCTION_NODES, FunctionNode, walk_tree
 from repostyle._bindings import binding_counts
-from repostyle._shared import walk_tree
 from repostyle.rules._violation import RS_RECORD_UNPACKED_TO_TUPLE, Violation
 from repostyle.rules.records._class_index import build_index
 from repostyle.rules.records._record_index import (

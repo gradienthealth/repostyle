@@ -4,12 +4,9 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import (
-    BACKTICK_SPAN_PATTERN,
-    EMPTY_LINES,
-    join_source_lines,
-    parse_python,
-)
+from repostyle._prose_text import BACKTICK_SPAN_PATTERN
+from repostyle._python_source import parse_python
+from repostyle._source_edits import EMPTY_LINES, join_source_lines
 from repostyle.languages import COMMENT_SUFFIXES, extract_comments
 from repostyle.rules._violation import (
     RS_GLUED_CODE_SPAN,

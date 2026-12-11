@@ -5,15 +5,11 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import (
-    cache_by_file,
-    comment_text,
-    find_config_file,
-    is_prose_comment,
-    parse_python,
-    repostyle_table,
-    string_list,
-)
+from repostyle._comment_prose import is_prose_comment
+from repostyle._config_files import cache_by_file, find_config_file, repostyle_table
+from repostyle._config_values import string_list
+from repostyle._python_source import parse_python
+from repostyle.languages import comment_text
 from repostyle.rules._violation import (
     RS_FIELD_COMMENT_AS_DOCSTRING,
     RS_FILLER_DOCSTRING_OPENING,

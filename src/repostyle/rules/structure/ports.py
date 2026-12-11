@@ -10,15 +10,11 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import (
-    find_config_file,
-    is_test_file,
-    matches_config_glob,
-    parse_python,
-    relative_to_pyproject,
-    repostyle_table,
-    walk_tree,
-)
+from repostyle._ast_helpers import walk_tree
+from repostyle._config_files import find_config_file, repostyle_table
+from repostyle._config_globs import matches_config_glob
+from repostyle._paths import relative_to_pyproject
+from repostyle._python_source import is_test_file, parse_python
 from repostyle.rules._violation import (
     RS_PORT_NO_IMPLEMENTATION,
     RS_PROTOCOL_OUTSIDE_PORTS,

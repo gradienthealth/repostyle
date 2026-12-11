@@ -5,8 +5,8 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._ast_helpers import FunctionNode, ScopeDefNode
-from repostyle._shared import has_decorator, is_test_file, parse_python, walk_tree
+from repostyle._ast_helpers import FunctionNode, ScopeDefNode, has_decorator, walk_tree
+from repostyle._python_source import is_test_file, parse_python
 from repostyle.rules.contracts._docstring_entries import (
     entry_names,
     group_by_section,

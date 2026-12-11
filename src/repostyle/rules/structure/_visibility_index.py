@@ -18,19 +18,17 @@ from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path
 
-from repostyle._ast_helpers import ScopeDefNode
-from repostyle._scan import scan_cached
-from repostyle._shared import (
+from repostyle._ast_helpers import ScopeDefNode, walk_tree
+from repostyle._config_files import (
     cache_by_file,
     find_config_file,
-    is_object_list,
-    is_str_mapping,
-    parse_python,
     read_toml_text,
-    relative_to_pyproject,
     repostyle_table,
-    walk_tree,
 )
+from repostyle._config_values import is_object_list, is_str_mapping
+from repostyle._paths import relative_to_pyproject
+from repostyle._python_source import parse_python
+from repostyle._scan import scan_cached
 from repostyle.rules.structure._signature_facts import SignatureFacts, signature_facts
 
 

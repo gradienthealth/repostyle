@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-from repostyle._shared import is_test_file, parse_python
+from repostyle._python_source import is_test_file, parse_python
 from repostyle.rules._violation import (
     RS_CONDITIONAL_TEST_LOGIC,
     RS_SLEEPY_TEST,

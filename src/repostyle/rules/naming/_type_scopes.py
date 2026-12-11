@@ -6,7 +6,9 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 from repostyle._ast_helpers import is_type_alias
-from repostyle._shared import relative_to_pyproject, repostyle_table, string_list
+from repostyle._config_files import repostyle_table
+from repostyle._config_values import string_list
+from repostyle._paths import relative_to_pyproject
 
 _TYPE_NAME_SCOPES_KEY = "type-name-scopes"
 _LISTED_SITES = 3

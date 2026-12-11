@@ -4,14 +4,10 @@ from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
 
-from repostyle._shared import (
-    find_config_file,
-    matches_config_glob,
-    positive_int,
-    relative_to_pyproject,
-    repostyle_table,
-    string_list,
-)
+from repostyle._config_files import find_config_file, repostyle_table
+from repostyle._config_globs import matches_config_glob
+from repostyle._config_values import positive_int, string_list
+from repostyle._paths import relative_to_pyproject
 from repostyle.rules._violation import RS_PACKAGE_MODULE_COUNT, Violation
 
 _PACKAGE_MODULE_LIMIT_KEY = "package-module-limit"

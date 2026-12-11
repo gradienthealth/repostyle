@@ -1,6 +1,7 @@
 """Shared helpers for Python syntax trees and identifiers."""
 
 import ast
+import re
 from collections.abc import Iterator
 from typing import Final, TypeGuard, cast
 
@@ -37,6 +38,8 @@ SCOPE_DEF_NODES: Final = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 # The nodes whose fields hold statement lists
 STATEMENT_HOLDERS: Final = (ast.stmt, ast.excepthandler, ast.match_case)
+
+_TEST_CLASS_PATTERN: Final = re.compile(r"^Test([A-Z_]|$)")
 
 
 def bare_target_names(target: ast.expr) -> Iterator[str]:
@@ -183,3 +186,8 @@ def walk_tree(tree: ast.AST) -> tuple[ast.AST, ...]:
                 items = cast("list[object]", value)
                 nodes.extend([item for item in items if isinstance(item, ast.AST)])
     return tuple(nodes)
+
+
+def is_test_class(node: ast.ClassDef) -> bool:
+    """Reports whether a class is a pytest test class, collected by name."""
+    return _TEST_CLASS_PATTERN.match(node.name) is not None

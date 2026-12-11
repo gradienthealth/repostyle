@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from repostyle._shared import parse_python
+from repostyle._python_source import parse_python
 from repostyle.rules.idioms._constant_imports import TextEdit, plan_final_import
 from repostyle.rules.idioms._constant_tokens import (
     SourceTokens,

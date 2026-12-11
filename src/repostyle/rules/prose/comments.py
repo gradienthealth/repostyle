@@ -49,23 +49,22 @@ import re
 from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 
-from repostyle._shared import (
-    EMPTY_LINES,
-    STANDARD_SENTENCE_DASH,
-    comment_text,
-    find_config_file,
-    has_sentence_boundary,
+from repostyle._comment_prose import (
     is_code_fragment,
     is_directive_comment,
     is_prose_comment,
-    join_source_lines,
-    nonstandard_dashes_in_prose,
     standalone_comment_blocks,
-    strip_trailing_closers,
-    temporal_markers,
-    terminal_punctuation_fault,
 )
-from repostyle.languages import COMMENT_SUFFIXES, extract_comments
+from repostyle._config_files import find_config_file
+from repostyle._prose_text import (
+    STANDARD_SENTENCE_DASH,
+    has_sentence_boundary,
+    nonstandard_dashes_in_prose,
+    temporal_markers,
+)
+from repostyle._punctuation import strip_trailing_closers, terminal_punctuation_fault
+from repostyle._source_edits import EMPTY_LINES, join_source_lines
+from repostyle.languages import COMMENT_SUFFIXES, comment_text, extract_comments
 from repostyle.rules._violation import (
     RS_ACRONYM_CASING_IN_PROSE,
     RS_BANNER_COMMENT,

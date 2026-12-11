@@ -4,7 +4,7 @@ import ast
 from typing import Final, NamedTuple
 
 from repostyle._ast_helpers import has_decorator, is_string_statement
-from repostyle._shared import (
+from repostyle._prose_text import (
     LIST_ITEM_PATTERN,
     SECTION_ENTRY_PATTERN,
     VERBATIM_LINE_PATTERN,

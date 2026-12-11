@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterator
 from typing import Final
 
 from repostyle._ast_helpers import FunctionNode
-from repostyle._shared import BACKTICK_SPAN_PATTERN
+from repostyle._prose_text import BACKTICK_SPAN_PATTERN
 from repostyle.rules._violation import (
     RS_DOC_VALUE_SIGNAL,
     Violation,

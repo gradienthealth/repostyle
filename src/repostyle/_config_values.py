@@ -61,6 +61,16 @@ def banned_imports(table: Mapping[str, object]) -> tuple[BannedImportRule, ...]:
     return tuple(rules)
 
 
+def bool_config(table: Mapping[str, object], key: str) -> bool:
+    """Reads a boolean flag from a repostyle config table under `key`.
+
+    Returns:
+        The configured boolean, or `False` when `key` is absent or non-boolean.
+    """
+    value = table.get(key)
+    return value if isinstance(value, bool) else False
+
+
 def comment_tags(
     table: Mapping[str, object], default: tuple[str, ...]
 ) -> tuple[str, ...]:

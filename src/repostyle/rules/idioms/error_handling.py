@@ -13,7 +13,8 @@ import builtins
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from repostyle._shared import parse_python, walk_tree
+from repostyle._ast_helpers import walk_tree
+from repostyle._python_source import parse_python
 from repostyle.rules._violation import RS_OVER_BROAD_EXCEPT, Violation
 
 _STRUCTURAL_BUILTINS = frozenset(

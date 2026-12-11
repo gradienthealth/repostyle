@@ -22,8 +22,8 @@ import symtable
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._ast_helpers import SCOPE_DEF_NODES, is_dunder
-from repostyle._shared import is_test_class, parse_python, walk_tree
+from repostyle._ast_helpers import SCOPE_DEF_NODES, is_dunder, is_test_class, walk_tree
+from repostyle._python_source import parse_python
 from repostyle.rules._violation import RS_ELEMENT_ORDER, Violation
 
 _ENUM_BASES = frozenset({"Enum", "IntEnum", "StrEnum", "Flag", "IntFlag", "ReprEnum"})

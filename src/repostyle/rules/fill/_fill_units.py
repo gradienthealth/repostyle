@@ -5,11 +5,11 @@ import re
 from collections.abc import Iterator, Sequence
 from typing import Final, TypeGuard
 
-from repostyle._shared import (
+from repostyle._ast_helpers import walk_tree
+from repostyle._prose_text import (
     LIST_ITEM_PATTERN,
     SECTION_ENTRY_PATTERN,
     VERBATIM_LINE_PATTERN,
-    walk_tree,
 )
 from repostyle.rules._violation import RS_DOUBLE_SPACE_AFTER_PERIOD, Violation
 from repostyle.rules.fill._display_width import (

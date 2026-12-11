@@ -14,9 +14,9 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._ast_helpers import FunctionNode, is_type_alias
+from repostyle._ast_helpers import FunctionNode, is_type_alias, walk_tree
 from repostyle._bindings import binding_counts
-from repostyle._shared import parse_python, walk_tree
+from repostyle._python_source import parse_python
 from repostyle.rules._violation import RS_DEEPLY_NESTED_TYPE, Violation
 from repostyle.rules.records._record_imports import (
     module_level_statements,

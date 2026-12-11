@@ -17,9 +17,9 @@ from repostyle._ast_helpers import (
     bare_target_names,
     is_star_import,
     is_type_alias,
+    walk_tree,
 )
 from repostyle._bindings import node_bindings
-from repostyle._shared import walk_tree
 
 _ALIASED_TYPING_MODULES = frozenset({"dataclasses", "typing", "typing_extensions"})
 _TYPING_IGNORED_BASES = frozenset({"Generic", "Protocol"})

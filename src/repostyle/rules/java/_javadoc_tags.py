@@ -11,12 +11,9 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._shared import (
-    EMPTY_LINES,
-    has_sentence_boundary,
-    join_source_lines,
-    terminal_punctuation_fault,
-)
+from repostyle._prose_text import has_sentence_boundary
+from repostyle._punctuation import terminal_punctuation_fault
+from repostyle._source_edits import EMPTY_LINES, join_source_lines
 from repostyle.languages import JAVA, language_for
 from repostyle.rules._violation import (
     RS_LOWERCASE_ENTRY_DESCRIPTION,

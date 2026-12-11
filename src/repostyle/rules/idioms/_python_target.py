@@ -5,8 +5,8 @@ import tomllib
 from pathlib import Path
 from typing import Final
 
+from repostyle._config_files import cache_by_file, read_toml_text
 from repostyle._config_values import is_str_mapping
-from repostyle._shared import cache_by_file, read_toml_text
 
 _DEFERRED_ANNOTATIONS_MINOR: Final = 14
 _RUFF_TARGET: Final = re.compile(r"py3(\d+)")

@@ -26,7 +26,7 @@ The unbaselined repostyle run must report no warnings or errors. The repository 
 - `_parallel.py` runs the package scans and lints files in worker processes.
 - `baseline.py` and `suppressions.py` filter known findings.
 - `languages/` owns each language's syntax behind a `Language` record: comment scanning, the spans a block directive covers, test-file layout, and YAML folded prose.
-- `_shared.py` owns shared parsing, configuration, and path behavior.
+- Top-level private modules own the helpers several packages share, one concern each: `_config_files.py`, `_config_values.py`, and `_config_globs.py` for configuration; `_python_source.py`, `_comment_prose.py`, `_prose_text.py`, and `_source_edits.py` for parsing, comments, prose, and fixes.
 - `tests/` mirrors the rule theme packages in subdirectories, with runner, CLI, and cross-theme tests at its top level.
 - `docs/` holds user reference and contributor guidance.
 

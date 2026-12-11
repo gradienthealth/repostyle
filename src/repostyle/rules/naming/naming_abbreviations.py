@@ -6,12 +6,9 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Final
 
-from repostyle._ast_helpers import ScopeDefNode
-from repostyle._shared import (
-    blank_prose_spans,
-    parse_python,
-    walk_tree,
-)
+from repostyle._ast_helpers import ScopeDefNode, walk_tree
+from repostyle._prose_text import blank_prose_spans
+from repostyle._python_source import parse_python
 from repostyle.rules._violation import (
     RS_BANNED_ABBREVIATION,
     Violation,

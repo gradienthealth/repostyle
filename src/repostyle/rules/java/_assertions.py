@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-from repostyle._shared import find_config_file, repostyle_table
+from repostyle._config_files import find_config_file, repostyle_table
 from repostyle.languages import JAVA, JavaImport, java_code_tokens, java_imports
 from repostyle.rules._violation import RS_ASSERTION_LIBRARY, Violation
 

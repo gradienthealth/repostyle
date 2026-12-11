@@ -10,15 +10,11 @@ from collections.abc import Iterator, Set
 from fnmatch import fnmatch
 from pathlib import Path
 
+from repostyle._ast_helpers import walk_tree
+from repostyle._config_files import cache_by_file, find_config_file, repostyle_table
 from repostyle._config_values import BannedImportRule, banned_imports
-from repostyle._shared import (
-    cache_by_file,
-    find_config_file,
-    parse_python,
-    relative_to_pyproject,
-    repostyle_table,
-    walk_tree,
-)
+from repostyle._paths import relative_to_pyproject
+from repostyle._python_source import parse_python
 from repostyle.rules._violation import RS_BANNED_IMPORT_BY_PATH, Violation
 
 

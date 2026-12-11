@@ -3,13 +3,10 @@
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import (
-    EMPTY_LINES,
-    find_config_file,
-    join_source_lines,
-    parse_python,
-    standalone_comment_blocks,
-)
+from repostyle._comment_prose import standalone_comment_blocks
+from repostyle._config_files import find_config_file
+from repostyle._python_source import parse_python
+from repostyle._source_edits import EMPTY_LINES, join_source_lines
 from repostyle.rules._violation import (
     RS_ACRONYM_CASING_IN_PROSE,
     RS_UNBACKTICKED_SIBLING_SYMBOL,
