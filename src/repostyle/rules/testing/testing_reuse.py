@@ -9,6 +9,7 @@ from collections import defaultdict
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
 from repostyle._ast_helpers import FunctionNode
 from repostyle._shared import find_config_file, is_excluded, is_test_file, parse_python
@@ -136,7 +137,7 @@ def _contract_groups(
     qualifying = {
         frozenset(group)
         for group in by_term_pair.values()
-        if len(group) >= InternalTEST_REUSE_MINIMUM
+        if len(group) >= _TEST_REUSE_MINIMUM
     }
     maximal = [
         group for group in qualifying if not any(group < other for other in qualifying)
@@ -153,7 +154,7 @@ def _contract_groups(
         unclaimed = sorted(
             group - claimed, key=lambda index: members[index].function.node.lineno
         )
-        if len(unclaimed) < InternalTEST_REUSE_MINIMUM:
+        if len(unclaimed) < _TEST_REUSE_MINIMUM:
             continue
         claimed.update(unclaimed)
         selected.append([members[index] for index in unclaimed])
@@ -232,7 +233,7 @@ def _maximal_setup_groups(
             {member.qualified_name: member for member in members}.values(),
             key=lambda item: item.node.lineno,
         )
-        if len(unique) < InternalTEST_REUSE_MINIMUM:
+        if len(unique) < _TEST_REUSE_MINIMUM:
             continue
         member_key = tuple(member.qualified_name for member in unique)
         group = _SetupGroup(len(prefix), tuple(unique))
@@ -258,7 +259,7 @@ def _maximal_setup_groups(
     return tuple(selected)
 
 
-InternalTEST_REUSE_MINIMUM = 3
+_TEST_REUSE_MINIMUM: Final = 3
 
 
 @dataclass(frozen=True)

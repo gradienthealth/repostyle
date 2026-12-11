@@ -13,7 +13,7 @@ from repostyle.rules._violation import (
     RS_SLEEPY_TEST,
     Violation,
 )
-from repostyle.rules.testing._fixture_resolution import internal_test_functions
+from repostyle.rules.testing._fixture_resolution import test_functions
 
 _SLEEP_MODULES: Final = frozenset({"time", "asyncio"})
 _BRANCH_STATEMENTS = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try)
@@ -27,7 +27,7 @@ def check_conditional_test_logic(path: Path, source: str) -> Iterator[Violation]
     tree = parse_python(path, source)
     if tree is None:
         return
-    for function in internal_test_functions(tree):
+    for function in test_functions(tree):
         for node in ast.walk(function):
             if isinstance(node, _BRANCH_STATEMENTS) and _branch_asserts_directly(node):
                 yield Violation(
@@ -45,7 +45,7 @@ def check_sleepy_test(path: Path, source: str) -> Iterator[Violation]:
     tree = parse_python(path, source)
     if tree is None:
         return
-    for function in internal_test_functions(tree):
+    for function in test_functions(tree):
         for node in ast.walk(function):
             if (
                 isinstance(node, ast.Call)

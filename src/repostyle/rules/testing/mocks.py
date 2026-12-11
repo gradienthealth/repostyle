@@ -14,7 +14,7 @@ from repostyle.rules._violation import (
     RS_NO_MOCK_PATCH,
     Violation,
 )
-from repostyle.rules.testing._fixture_resolution import internal_test_functions
+from repostyle.rules.testing._fixture_resolution import test_functions
 
 _EXCESSIVE_MOCK_LIMIT: Final = 3
 _FAKES_PATH_FRAGMENT: Final = "tests/fakes/"
@@ -52,7 +52,7 @@ def check_excessive_mocking(path: Path, source: str) -> Iterator[Violation]:
     tree = parse_python(path, source)
     if tree is None:
         return
-    for function in internal_test_functions(tree):
+    for function in test_functions(tree):
         count = sum(1 for item in function.decorator_list if _is_mock_decorator(item))
         count += sum(
             1
@@ -76,7 +76,7 @@ def check_behavior_verification_only(path: Path, source: str) -> Iterator[Violat
     tree = parse_python(path, source)
     if tree is None:
         return
-    for function in internal_test_functions(tree):
+    for function in test_functions(tree):
         nodes = [node for statement in function.body for node in ast.walk(statement)]
         if any(_is_choreography_call(node) for node in nodes) and not any(
             isinstance(node, ast.Assert) for node in nodes
