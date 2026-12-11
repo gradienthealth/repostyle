@@ -88,7 +88,7 @@ class _Scope(NamedTuple):
     """The files a run covers and the rules it runs over them."""
 
     roots: list[Path]
-    """The path arguments as given; the first locates the diff base."""
+    """The path arguments as given."""
     paths: Sequence[Path]
     """The path arguments with each directory expanded to its files."""
     projects: tuple[Project, ...]
@@ -101,8 +101,7 @@ def _run_lint(argv: list[str], default_jobs: int) -> int:
     A directory argument is expanded to the lintable files beneath it before
     reporting, so a directory recurses instead of silently linting nothing.
     Each file is linted, promoted, and package-scanned with its own project's
-    settings and baseline, and reported in expansion order. The diff base comes
-    from the first argument's repository.
+    settings and baseline, and reported in expansion order.
     """
     options = _parse_args(argv, default_jobs=default_jobs)
     scope = _resolve_scope(options)
@@ -118,8 +117,6 @@ def _run_lint(argv: list[str], default_jobs: int) -> int:
         return _lint_scope(options, scope, lambda found: _write_baselines(plan, found))
     prepared = prepare_reporting(options, scope.projects, scope.roots)
     reporting = prepared.reporting
-    if reporting is None:
-        return _refuse(scope, prepared.notices)
 
     def report(found: ScopeFindings) -> int:
         for notice in prepared.notices:
@@ -159,23 +156,6 @@ def _lint_scope(
 def _parse_args(argv: list[str], *, default_jobs: int) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="repostyle")
     _ = parser.add_argument("paths", nargs="*", type=Path)
-    _ = parser.add_argument(
-        "--diff",
-        action="store_true",
-        help=(
-            "deprecated: report only findings on lines changed versus "
-            + "--diff-base; use --write-baseline instead"
-        ),
-    )
-    _ = parser.add_argument(
-        "--diff-base",
-        default=None,
-        metavar="REF",
-        help=(
-            "the ref --diff compares against (default: the merge-base with "
-            + "the repo's default branch)"
-        ),
-    )
     _ = parser.add_argument(
         "--fix",
         action="store_true",

@@ -1,10 +1,8 @@
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from repostyle import baseline
-from repostyle.cli import main
 from repostyle.rules import (
     RS_ACRONYM_CASING,
     RS_SOURCE_MODULE_SIZE,
@@ -278,31 +276,6 @@ class TestTestModuleSizeIntegration:
         )
         grown = list(check_test_module_size(target, _assignment_lines(3)))
         assert baseline.filter_baselined(target, grown, grandfathered, tmp_path) == []
-
-    def test_DiffMode_UsesFirstCodeLineAsFindingLocation(
-        self,
-        git_repo: Path,
-        git: Callable[..., None],
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        _ = (git_repo / "pyproject.toml").write_text(
-            '[tool.repostyle]\nselect = ["RS062"]\nmax-test-file-lines = 2\n',
-            encoding="utf-8",
-        )
-        tests = git_repo / "tests"
-        tests.mkdir()
-        target = tests / "test_x.py"
-        _ = target.write_text("a = 1\nb = 2\nc = 3\n", encoding="utf-8")
-        git("add", "pyproject.toml", "tests/test_x.py")
-        git("commit", "-m", "base")
-        _ = target.write_text("a = 1\nb = 2\nc = 4\n", encoding="utf-8")
-
-        exit_code = main(["--diff", "--diff-base", "HEAD", str(target)])
-
-        captured = capsys.readouterr()
-        assert exit_code == 0
-        assert "RS062" not in captured.out
-        assert "--diff is deprecated" in captured.err
 
 
 class TestSourceModuleSizeIntegration:

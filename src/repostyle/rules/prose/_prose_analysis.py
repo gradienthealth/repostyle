@@ -207,7 +207,7 @@ def internal_name_location(
     The scan walks the docstring's own physical lines, dropping backtick spans
     so a backticked mention is skipped, and points the violation at the token
     itself rather than the prose unit that contains it, so the finding lands on
-    the right line under `--diff`.
+    the line that holds the name.
 
     Returns:
         The 1-based line and column of the name or the docstring start.

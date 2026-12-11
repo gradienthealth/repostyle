@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -126,34 +126,6 @@ class TestPackageModuleCountScope:
         out = capsys.readouterr().out
         assert out.count("RS085") == 1
         assert f"{modules[0]}:1:1: warning: RS085" in out
-
-    @pytest.mark.parametrize(
-        ("target_name", "expected_count"),
-        [("module_new.py", 1), ("module_0.py", 0)],
-        ids=["added-module", "unchanged-module"],
-    )
-    def test_DiffRun_ReportsOnlyTheAddedEmptyModule(
-        self,
-        git_repo: Path,
-        git: Callable[..., None],
-        capsys: pytest.CaptureFixture[str],
-        target_name: str,
-        expected_count: int,
-    ) -> None:
-        pyproject = (
-            '[tool.repostyle]\nselect = ["RS085"]\npackage-module-limit = 3\n'
-            + "warnings-as-errors = true\n"
-        )
-        _ = _write_modules(git_repo, "src/wren", 3, pyproject)
-        git("add", ".")
-        git("commit", "-m", "base")
-        package = git_repo / "src" / "wren"
-        _ = (package / "module_new.py").write_text("", encoding="utf-8")
-        git("add", ".")
-        _ = main(["--diff", "--diff-base", "HEAD", str(package / target_name)])
-        out = capsys.readouterr().out
-        assert out.count(f"{target_name}:1:1: error: RS085") == expected_count
-        assert out.count("RS085") == expected_count
 
 
 def _write_modules(

@@ -1,4 +1,4 @@
-"""Prints a lint run's findings, after the diff and baseline filters."""
+"""Prints a lint run's findings, after the baseline filter."""
 
 from __future__ import annotations
 
@@ -11,29 +11,17 @@ from typing import NamedTuple
 from repostyle import baseline as baseline_file
 from repostyle._parallel import ScopeFindings
 from repostyle.baseline import Baseline
-from repostyle.changed_lines import DiffScope, resolve_diff_base
 from repostyle.explain import discovery_hint
 from repostyle.project_baselines import baseline_anchor, projects_by_anchor
 from repostyle.projects import Project
 from repostyle.rules import Severity, Violation, has_guidance, severity_of
 from repostyle.runner import resolve_baseline_path
 
-_DIFF_DEPRECATED = (
-    "repostyle: --diff is deprecated and will be removed in a later release; "
-    + "record the backlog with --write-baseline instead"
-)
-
-_UNRESOLVED_BASE = (
-    "repostyle: --diff cannot resolve {ref}; fetch the default branch "
-    + "(actions/checkout with fetch-depth: 0), name a ref with --diff-base, or "
-    + "drop --diff to lint whole files"
-)
-
 
 class PreparedReporting(NamedTuple):
-    """A reporting pass's settings, or `None` to refuse, and its notices."""
+    """A reporting pass's settings and its notices."""
 
-    reporting: Reporting | None
+    reporting: Reporting
     notices: tuple[str, ...]
     """Messages for stderr, printed once the package scans finish."""
 
@@ -50,29 +38,14 @@ class _PathReport(NamedTuple):
 def prepare_reporting(
     options: argparse.Namespace, projects: Sequence[Project], roots: list[Path]
 ) -> PreparedReporting:
-    """Resolves the diff base and baselines a reporting pass needs.
-
-    The reporting is `None` when `--diff` was asked for and no base commit
-    resolves, so the caller can exit rather than report against a scope it
-    could not establish, and the notices then end with the reason.
-    """
+    """Loads the baselines a reporting pass needs."""
     notices: list[str] = []
-    diff_base = None
-    if options.diff:
-        notices.append(_DIFF_DEPRECATED)
-        start = roots[0] if roots else Path.cwd()
-        diff_base = resolve_diff_base(start, options.diff_base)
-        if diff_base is None:
-            named = options.diff_base or "the default branch"
-            notices.append(_UNRESOLVED_BASE.format(ref=named))
-            return PreparedReporting(None, tuple(notices))
     baselines: dict[Path | None, Baseline | None] = {}
     for anchor in projects_by_anchor(projects, roots):
         baselines[anchor], notice = _load_baseline(options, anchor)
         if notice is not None:
             notices.append(notice)
-    diff_scope = None if diff_base is None else DiffScope(diff_base)
-    return PreparedReporting(Reporting(diff_scope, baselines), tuple(notices))
+    return PreparedReporting(Reporting(baselines), tuple(notices))
 
 
 def report_scope(
@@ -162,15 +135,11 @@ def _report_path(
     """Prints a path's findings and reports what they came to.
 
     `own` carries the path's per-file findings and `extra` its whole-package
-    findings, merged before the diff and baseline filters run. A rule in
+    findings, merged before the baseline filter runs. A rule in
     `project.promoted` prints and fails as an error whatever its default
     severity.
     """
     violations = sorted(set(own) | set(extra))
-    if reporting.diff_scope is not None and violations:
-        touched = reporting.diff_scope.changed_lines(path)
-        if touched is not None:
-            violations = [v for v in violations if v.line in touched]
     anchor = baseline_anchor(project, path)
     base = reporting.baselines.get(anchor)
     if base is not None and anchor is not None:
@@ -191,7 +160,5 @@ def _report_path(
 class Reporting(NamedTuple):
     """Everything reporting a path needs beyond the path and its findings."""
 
-    diff_scope: DiffScope | None
-    """The diff `--diff` compares against, or `None` outside a diff run."""
     baselines: Mapping[Path | None, Baseline | None]
     """Each anchor config's loaded baseline, or `None` where there is none."""
