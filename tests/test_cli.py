@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -19,44 +18,6 @@ class TestMain:
         out = capsys.readouterr().out
         assert exit_code == 1
         assert f"{target}:2:5: error: RS001" in out
-
-    def test_DiffMode_ReportsOnlyChangedLineFindings(
-        self,
-        git_repo: Path,
-        git: Callable[..., None],
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        _ = (git_repo / "pyproject.toml").write_text(
-            '[tool.repostyle]\nselect = ["RS001"]\n', encoding="utf-8"
-        )
-        target = git_repo / "x.py"
-        _ = target.write_text("class FhirClient: ...\n", encoding="utf-8")
-        git("add", "x.py", "pyproject.toml")
-        git("commit", "-m", "base")
-        _ = target.write_text(
-            "class FhirClient: ...\nclass JsonThing: ...\n", encoding="utf-8"
-        )
-        exit_code = main(["--diff", str(target)])
-        out = capsys.readouterr().out
-        assert exit_code == 1
-        assert f"{target}:2:1: error: RS001" in out
-        assert f"{target}:1:1:" not in out
-
-    def test_DiffModeWithUnknownBase_RefusesTheRun(
-        self,
-        git_repo: Path,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        _ = (git_repo / "pyproject.toml").write_text(
-            '[tool.repostyle]\nselect = ["RS001"]\n', encoding="utf-8"
-        )
-        target = git_repo / "x.py"
-        _ = target.write_text("class FhirClient: ...\n", encoding="utf-8")
-        exit_code = main(["--diff", "--diff-base", "no-such-ref", str(target)])
-        captured = capsys.readouterr()
-        assert exit_code == 2
-        assert "cannot resolve no-such-ref" in captured.err
-        assert captured.out == ""
 
     def test_CleanPath_ReturnsZeroAndPrintsNothing(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -484,31 +445,6 @@ class TestDefaultSeverity:
         out = capsys.readouterr().out
         assert exit_code == 0
         assert f"{target}:1:1: warning: RS034" in out
-
-
-class TestDiffDeprecation:
-    def test_DiffFlag_SaysItIsDeprecated(
-        self,
-        git_repo: Path,
-        git: Callable[..., None],
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        _ = (git_repo / "pyproject.toml").write_text(
-            '[tool.repostyle]\nselect = ["RS001"]\n', encoding="utf-8"
-        )
-        target = git_repo / "x.py"
-        _ = target.write_text("class FhirClient: ...\n", encoding="utf-8")
-        git("add", "x.py", "pyproject.toml")
-        git("commit", "-m", "base")
-        _ = main(["--diff", "--diff-base", "HEAD", str(target)])
-        assert "--diff is deprecated" in capsys.readouterr().err
-
-    def test_WithoutDiffFlag_SaysNothing(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        target = _write_project(tmp_path, _ACRONYM_SOURCE, '["RS001"]')
-        _ = main([str(target)])
-        assert "deprecated" not in capsys.readouterr().err
 
 
 def _write_baselined_project(tmp_path: Path) -> Path:

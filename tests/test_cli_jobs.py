@@ -359,17 +359,6 @@ class TestJobs:
         )
         assert not (tmp_path / "shared.json").exists()
 
-    def test_UnresolvedDiffBase_RefusesBeforeLintingAFile(self, tmp_path: Path) -> None:
-        _write_project(tmp_path, 'select = ["RS001"]\n', 'value = "\\q"\n')
-        result = _run_cli(
-            tmp_path, "--diff", "--diff-base", "no-such-ref", "--jobs", "2", "."
-        )
-        assert result.returncode == 2
-        assert [line.split(";")[0] for line in result.stderr.splitlines()] == [
-            "repostyle: --diff is deprecated and will be removed in a later release",
-            "repostyle: --diff cannot resolve no-such-ref",
-        ]
-
     @pytest.mark.parametrize("jobs", ["1", "2"])
     def test_FirstProjectDoesNotParse_RefusesTheBaselineWrite(
         self, tmp_path: Path, jobs: str
