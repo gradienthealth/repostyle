@@ -310,6 +310,30 @@ class TestCheckFileLiteralRestatement:
         assert len(violations) == 1
         assert violations[0].rule == RS_FILE_LITERAL_RESTATEMENT
 
+    def test_UndecodableOuterConftest_ResolvesNearerFixture(
+        self, tmp_path: Path
+    ) -> None:
+        _ = (tmp_path / "conftest.py").write_bytes(b"# caf\xe9\n")
+        package = tmp_path / "drain"
+        package.mkdir()
+        _ = (package / "conftest.py").write_text(
+            "import pytest\nimport yaml\nfrom pathlib import Path\n\n"
+            + '_COMPOSE = Path(__file__).parent / "compose.yaml"\n\n\n'
+            + "@pytest.fixture\ndef drain():\n"
+            + '    return yaml.safe_load(_COMPOSE.read_text())["drain"]\n'
+        )
+        test_file = package / "test_drain.py"
+        source = (
+            "def test_Drain_RunsAsUser(drain):\n"
+            + '    assert drain["user"] == "1000:1000"\n'
+        )
+        _ = test_file.write_text(source)
+
+        violations = list(check_file_literal_restatement(test_file, source))
+
+        assert len(violations) == 1
+        assert violations[0].rule == RS_FILE_LITERAL_RESTATEMENT
+
     def test_ConftestFixtureBuildingAProductObject_NoViolation(
         self, tmp_path: Path
     ) -> None:

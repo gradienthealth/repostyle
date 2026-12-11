@@ -227,14 +227,14 @@ def _import_bindings(node: ast.AST) -> Iterator[tuple[str, str]]:
 
 @cache_by_file
 def _parse_conftest(conftest: Path) -> ast.AST | None:
-    """Parses a `conftest.py`, or returns `None` when it cannot be read.
+    """Parses a `conftest.py`, or returns `None` when it is not readable UTF-8.
 
     Cached because every test module under a directory resolves through the
     same file, and a lint run reads one snapshot of the tree.
     """
     try:
         source = conftest.read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return None
     return parse_python(conftest, source)
 
