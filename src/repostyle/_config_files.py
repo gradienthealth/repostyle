@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Final
 
 from repostyle._config_values import is_str_mapping
+from repostyle._scan import scan_cached
 
 type _Stamp = tuple[int, int, int, int, int]
 """A file's device, inode, change time, modification time, and size."""
@@ -83,16 +84,11 @@ def find_config_file(start: Path) -> Path | None:
     The file is a `repostyle.toml` or a `pyproject.toml`, and its directory is
     the repository root that baselines and package-wide scans are relative to.
     A directory holding both files answers with `repostyle.toml`, the file that
-    exists only to configure this linter.
+    exists only to configure this linter. Within a scan the answer for a start
+    directory is reused, since the files on disk do not change during one; each
+    new scan looks again, so a config file that appears between scans is found.
     """
-    return next(
-        (
-            present[0]
-            for directory in _directories_up(start)
-            if (present := _config_files_in(directory))
-        ),
-        None,
-    )
+    return _nearest_config_file(_start_directory(start))
 
 
 def find_project_config(start: Path) -> Path | None:
@@ -171,11 +167,23 @@ _CONFIG_FILE_NAMES = ("repostyle.toml", "pyproject.toml")
 _EMPTY_TABLE: Final[Mapping[str, object]] = {}
 
 
+@scan_cached
+def _nearest_config_file(directory: Path) -> Path | None:
+    """Returns the first config file in `directory` or a parent of it."""
+    return next(
+        (
+            present[0]
+            for candidate in (directory, *directory.parents)
+            if (present := _config_files_in(candidate))
+        ),
+        None,
+    )
+
+
 def _config_files_in(directory: Path) -> tuple[Path, ...]:
     """Returns the config files `directory` holds, `repostyle.toml` first.
 
-    Each candidate is checked on every call, so a symlinked config whose target
-    appears is found without its directory changing.
+    A symlinked config counts only while its target exists.
     """
     return tuple(
         directory / name for name in _CONFIG_FILE_NAMES if (directory / name).is_file()
@@ -184,8 +192,7 @@ def _config_files_in(directory: Path) -> tuple[Path, ...]:
 
 def _directories_up(start: Path) -> Iterator[Path]:
     """Yields the directory of `start` and each of its parents."""
-    start = start.resolve()
-    directory = start if start.is_dir() else start.parent
+    directory = _start_directory(start)
     yield directory
     yield from directory.parents
 
@@ -256,3 +263,19 @@ def _read_toml(path: Path) -> Mapping[str, object]:
     """
     with path.open("rb") as file:
         return tomllib.load(file)
+
+
+def _start_directory(start: Path) -> Path:
+    """Returns `start` resolved, or its directory when it is not one.
+
+    Within a scan the answer is cached by the absolute path, so a relative
+    `start` given from two working directories resolves against each.
+    """
+    return _resolved_directory(start.absolute())
+
+
+@scan_cached
+def _resolved_directory(start: Path) -> Path:
+    """Returns absolute `start` resolved, or its directory for a file."""
+    resolved = start.resolve()
+    return resolved if resolved.is_dir() else resolved.parent
