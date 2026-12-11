@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.53.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.52.0...repostyle-v0.53.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* **NO-ISSUE:** remove the deprecated --diff mode ([#257](https://github.com/gradienthealth/repostyle/issues/257))
+
+### Features
+
+* **NO-ISSUE:** remove the deprecated --diff mode ([#257](https://github.com/gradienthealth/repostyle/issues/257)) ([c758512](https://github.com/gradienthealth/repostyle/commit/c758512ec03b3a7925b0d2f440ff7e644c25300a))
+
+
+### Bug Fixes
+
+* **NO-ISSUE:** skip a conftest.py that is not UTF-8 instead of crashing RS060 ([#253](https://github.com/gradienthealth/repostyle/issues/253)) ([8282857](https://github.com/gradienthealth/repostyle/commit/8282857f864c5cd73911f64c516aeae91483b5cf))
+* **NO-ISSUE:** stop RS019 reading deferred class annotations as body uses ([#254](https://github.com/gradienthealth/repostyle/issues/254)) ([151303f](https://github.com/gradienthealth/repostyle/commit/151303fc0207d534dae8f2abe3c77635fe0bdac9))
+
+
+### Performance Improvements
+
+* **NO-ISSUE:** cache config lookups and share the tree walk within a scan ([#256](https://github.com/gradienthealth/repostyle/issues/256)) ([8880612](https://github.com/gradienthealth/repostyle/commit/888061213cc97e53ac4774e453b36dd20fac8602))
+* **NO-ISSUE:** run the package rules as worker tasks ([#255](https://github.com/gradienthealth/repostyle/issues/255)) ([5bb5793](https://github.com/gradienthealth/repostyle/commit/5bb5793378751a6ab881c8c197639d1799bd62bf))
+
 ## [0.52.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.51.0...repostyle-v0.52.0) (2026-12-10)
 
 
