@@ -13,29 +13,29 @@ from repostyle.rules._violation import (
     Violation,
 )
 from repostyle.rules.fill._comment_paragraphs import (
-    fix_double_space_in_comments as fix_double_space_in_comments,
+    comment_double_space_faults,
+    fill_columns,
+    fillable_units,
 )
 from repostyle.rules.fill._comment_paragraphs import (
-    internal_comment_double_space_faults,
-    internal_fill_columns,
-    internal_fillable_units,
+    fix_double_space_in_comments as fix_double_space_in_comments,
 )
 from repostyle.rules.fill._display_width import (
-    internal_display_width,
-    internal_holds_triple_quote,
-    internal_span_crosses_line,
+    display_width,
+    holds_triple_quote,
+    span_crosses_line,
 )
 from repostyle.rules.fill._fill_units import (
-    InternalDOUBLE_SPACE_RE,
-    internal_docstring_double_space_faults,
-    internal_is_bare_string_literal_statement,
+    DOUBLE_SPACE_RE,
+    docstring_double_space_faults,
+    is_bare_string_literal_statement,
 )
 from repostyle.rules.fill._reflow import (
     DOC_FILL_COLUMNS as DOC_FILL_COLUMNS,
 )
 from repostyle.rules.fill._reflow import (
-    internal_reflow_unit,
-    internal_unit_violations,
+    reflow_unit,
+    unit_violations,
 )
 from repostyle.rules.fill._string_fill import (
     check_string_fill as check_string_fill,
@@ -73,11 +73,11 @@ def check_doc_fill(path: Path, source: str) -> Iterator[Violation]:
         return
     if path.suffix == ".py" and parse_python(path, source) is None:
         return
-    columns = internal_fill_columns(path)
-    for unit in internal_fillable_units(path, source):
-        if internal_holds_triple_quote(unit) or internal_span_crosses_line(unit):
+    columns = fill_columns(path)
+    for unit in fillable_units(path, source):
+        if holds_triple_quote(unit) or span_crosses_line(unit):
             continue
-        yield from internal_unit_violations(unit, columns)
+        yield from unit_violations(unit, columns)
 
 
 def check_doc_summary_overflow(path: Path, source: str) -> Iterator[Violation]:
@@ -97,11 +97,11 @@ def check_doc_summary_overflow(path: Path, source: str) -> Iterator[Violation]:
         return
     source_lines = source.splitlines()
     for node in walk_tree(tree):
-        if not internal_is_bare_string_literal_statement(node):
+        if not is_bare_string_literal_statement(node):
             continue
         lineno = node.value.lineno
         rendered = source_lines[lineno - 1].rstrip()
-        if internal_display_width(rendered) <= DOC_FILL_COLUMNS:
+        if display_width(rendered) <= DOC_FILL_COLUMNS:
             continue
         indent = len(rendered) - len(rendered.lstrip())
         yield Violation(
@@ -137,13 +137,13 @@ def fix_doc_fill(
         return source
     source_lines = source.splitlines()
     replacements: list[_Replacement] = []
-    columns = internal_fill_columns(path)
-    for unit in internal_fillable_units(path, source):
+    columns = fill_columns(path)
+    for unit in fillable_units(path, source):
         if any(line.lineno in skip_lines for line in unit):
             continue
-        if not any(internal_unit_violations(unit, columns)):
+        if not any(unit_violations(unit, columns)):
             continue
-        rewrapped = internal_reflow_unit(unit, columns)
+        rewrapped = reflow_unit(unit, columns)
         if rewrapped is None:
             continue
         start, stop = (unit[0].lineno, unit[-1].lineno)
@@ -173,7 +173,7 @@ def check_double_space_after_period(path: Path, source: str) -> Iterator[Violati
     if path.suffix == ".py" and tree is None:
         return
     source_lines = source.splitlines()
-    yield from internal_docstring_double_space_faults(tree, source_lines)
+    yield from docstring_double_space_faults(tree, source_lines)
     for lineno, start in _javadoc_double_spaces(path, source):
         yield Violation(
             lineno,
@@ -181,7 +181,7 @@ def check_double_space_after_period(path: Path, source: str) -> Iterator[Violati
             RS_DOUBLE_SPACE_AFTER_PERIOD,
             "double space after sentence-ending punctuation; use a single space",
         )
-    yield from internal_comment_double_space_faults(path, source)
+    yield from comment_double_space_faults(path, source)
 
 
 def fix_double_space_in_docstrings(
@@ -205,7 +205,7 @@ def fix_double_space_in_docstrings(
     changed = False
     for lineno in linenos:
         line = source_lines[lineno - 1]
-        fixed = InternalDOUBLE_SPACE_RE.sub("\\1 ", line)
+        fixed = DOUBLE_SPACE_RE.sub("\\1 ", line)
         if fixed != line:
             source_lines[lineno - 1] = fixed
             changed = True
@@ -213,7 +213,7 @@ def fix_double_space_in_docstrings(
         if lineno in skip_lines:
             continue
         line = source_lines[lineno - 1]
-        tail = InternalDOUBLE_SPACE_RE.sub("\\1 ", line[start:], count=1)
+        tail = DOUBLE_SPACE_RE.sub("\\1 ", line[start:], count=1)
         source_lines[lineno - 1] = line[:start] + tail
         changed = True
     if not changed:
@@ -227,7 +227,7 @@ def _docstring_linenos(path: Path, source: str) -> Iterator[int]:
     if tree is None:
         return
     for node in walk_tree(tree):
-        if not internal_is_bare_string_literal_statement(node):
+        if not is_bare_string_literal_statement(node):
             continue
         start = node.value.lineno
         yield from range(start, (node.value.end_lineno or start) + 1)
@@ -243,7 +243,7 @@ def _javadoc_double_spaces(path: Path, source: str) -> Iterator[tuple[int, int]]
     source_lines = source.splitlines()
     for lineno, prose in _javadoc_scan_lines(path, source):
         line = source_lines[lineno - 1]
-        for match in InternalDOUBLE_SPACE_RE.finditer(line):
+        for match in DOUBLE_SPACE_RE.finditer(line):
             if prose[match.start() : match.end()] == match.group():
                 yield lineno, match.start()
 
