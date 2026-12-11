@@ -6,6 +6,8 @@ import ast
 from collections.abc import Iterator
 from typing import Final, TypeGuard
 
+from repostyle._scan import scan_cached
+
 _ANNOTATION_PARSE_ERRORS = (
     SyntaxError,
     ValueError,
@@ -160,3 +162,15 @@ def unpack_target(target: ast.expr) -> Iterator[ast.expr]:
             pending.append(current.value)
         else:
             yield current
+
+
+@scan_cached
+def walk_tree(tree: ast.AST) -> tuple[ast.AST, ...]:
+    """Returns every node under `tree`, in `ast.walk` order.
+
+    Callers share one tuple, so they read the nodes and never rewrite a tree.
+    Pass a whole module tree rather than a subtree: caching subtree walks too
+    measured no faster, since a subtree holds a small share of a file's nodes.
+    Within a scan each whole-package rule reuses the walk of every module.
+    """
+    return tuple(ast.walk(tree))

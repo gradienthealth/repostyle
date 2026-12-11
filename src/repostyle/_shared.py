@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Final
 
 from repostyle._ast_helpers import has_decorator as has_decorator
+from repostyle._ast_helpers import walk_tree as walk_tree
 from repostyle._config_files import (
     cache_by_file as cache_by_file,
 )
@@ -61,7 +62,6 @@ from repostyle._punctuation import (
 from repostyle._punctuation import (
     terminal_punctuation_fault as terminal_punctuation_fault,
 )
-from repostyle._scan import scan_cached
 from repostyle.languages import (
     PYTHON,
     extract_comments,
@@ -381,15 +381,3 @@ def temporal_markers(text: str) -> tuple[str, ...]:
         if marker not in seen:
             seen.append(marker)
     return tuple(seen)
-
-
-@scan_cached
-def walk_tree(tree: ast.AST) -> tuple[ast.AST, ...]:
-    """Returns every node under `tree`, in `ast.walk` order.
-
-    Callers share one tuple, so they read the nodes and never rewrite a tree.
-    Pass a whole module tree rather than a subtree: caching subtree walks too
-    measured no faster, since a subtree holds a small share of a file's nodes.
-    Within a scan each whole-package rule reuses the walk of every module.
-    """
-    return tuple(ast.walk(tree))
