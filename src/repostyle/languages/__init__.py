@@ -6,6 +6,7 @@ a block directive covers, where its tests live -- sits in this package behind a
 record rather than as edits across the rules.
 """
 
+from repostyle._ast_helpers import walk_tree
 from repostyle.languages._java import (
     JAVA_COMMENT_KINDS,
     JavaImport,
@@ -84,4 +85,5 @@ __all__ = [
     "lex_java",
     "parse_python",
     "python_parse_failure",
+    "walk_tree",
 ]
