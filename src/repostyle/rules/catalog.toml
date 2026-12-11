@@ -687,3 +687,11 @@ rationale = "Copies of one definition drift apart as each module edits its own, 
 examples = [{ bad = "# rows_source.py\ntype _Row = Mapping[str, Any]\n\n# runs_source.py\ntype _Row = Mapping[str, Any]", good = "# rows.py\ntype Row = Mapping[str, Any]\n\n# rows_source.py and runs_source.py\nfrom pkg.rows import Row", note = "Two enums with equal members but different meanings, such as a review answer and a stored outcome, keep both with `# style: ignore[RS086]` and the reason." }]
 signals = []
 reference = []
+
+[RS087]
+name = "future-annotations-import"
+summary = "Drop `from __future__ import annotations` on Python 3.14 or later."
+rationale = "Python 3.14 evaluates annotations lazily (PEP 649), so a forward reference in an annotation works without the future import, and PEP 749 plans to deprecate it. The import still stores every annotation as a string, so reading a function's `__annotations__` directly gives strings under the import and evaluated objects without it. The rule reports the `annotations` name of each module-level absolute `__future__` import, aliased or beside other features, when the nearest `pyproject.toml` targets 3.14 or later through ruff's `target-version` or `requires-python`; a project with no known target is skipped. There is no automatic fix: code that reads `__annotations__` at runtime, or a library that resolves annotations itself, sees evaluated objects instead of strings once the import is gone, so remove it by hand and run the tests."
+examples = [{ bad = "from __future__ import annotations\n\n\ndef parse(node: Node) -> Tree: ...", good = "def parse(node: Node) -> Tree: ...", note = "Keep the other features of a combined import, as in `from __future__ import division`." }]
+signals = []
+reference = ["https://peps.python.org/pep-0649/", "https://peps.python.org/pep-0749/"]

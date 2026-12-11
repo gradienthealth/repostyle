@@ -48,6 +48,9 @@ from repostyle.rules.idioms.equality import (
 from repostyle.rules.idioms.error_handling import (
     check_over_broad_except as check_over_broad_except,
 )
+from repostyle.rules.idioms.future_annotations import (
+    check_future_annotations_import as check_future_annotations_import,
+)
 from repostyle.rules.idioms.idioms import (
     check_deleted_parameter as check_deleted_parameter,
 )

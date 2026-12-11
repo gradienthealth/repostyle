@@ -16,9 +16,8 @@ from repostyle._ast_helpers import is_star_import
 from repostyle._bindings import binding_counts
 from repostyle._shared import parse_python, walk_tree
 from repostyle.rules._violation import RS_STDLIB_TYPE_CHECKING_IMPORT, Violation
-from repostyle.rules.idioms._python_target import target_minor
+from repostyle.rules.idioms._python_target import has_deferred_annotations
 
-_DEFERRED_ANNOTATIONS_MINOR: Final = 14
 _TYPING_MODULES: Final = frozenset({"typing", "typing_extensions"})
 # Standard modules present on every supported Python and platform, whose
 # members import everywhere and which act on nothing when imported. Hoisting an
@@ -80,10 +79,7 @@ def check_stdlib_type_checking_import(path: Path, source: str) -> Iterator[Viola
 
 def _stdlib_blocks(path: Path, source: str) -> tuple[ast.If, ...]:
     """Returns the module-level guards that import only portable modules."""
-    if path.suffix != ".py":
-        return ()
-    minor = target_minor(path)
-    if minor is None or minor < _DEFERRED_ANNOTATIONS_MINOR:
+    if path.suffix != ".py" or not has_deferred_annotations(path):
         return ()
     tree = parse_python(path, source)
     if tree is None:

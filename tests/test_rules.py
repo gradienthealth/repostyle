@@ -443,7 +443,7 @@ class TestCheckTestNaming:
 class TestRulesPublicExports:
     def test_PublicAll_ResolvesEveryExportedSymbol(self) -> None:
         exported = rules_pkg.__all__
-        assert len(exported) == 234
+        assert len(exported) == 236
         assert len(exported) == len(set(exported))
         public_attrs = {name for name in vars(rules_pkg) if not name.startswith("_")}
         assert set(exported) <= public_attrs

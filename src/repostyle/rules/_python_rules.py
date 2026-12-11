@@ -20,6 +20,7 @@ from repostyle.rules._violation import (
     RS_FIELD_NAME_DIGEST,
     RS_FILENAME_CONVENTION,
     RS_FINAL_CONSTANT,
+    RS_FUTURE_ANNOTATIONS_IMPORT,
     RS_GCP_BARE_IDENTIFIER,
     RS_IMPERATIVE_DOCSTRING_OPENING,
     RS_NO_MAKE_IN_PRODUCTION,
@@ -51,6 +52,7 @@ from repostyle.rules.idioms.equality import (
 from repostyle.rules.idioms.error_handling import (
     check_over_broad_except,
 )
+from repostyle.rules.idioms.future_annotations import check_future_annotations_import
 from repostyle.rules.idioms.idioms import (
     check_deleted_parameter,
     check_range_len_reindex,
@@ -143,4 +145,5 @@ RULES: Final[RuleTable] = {
     RS_FINAL_CONSTANT: (check_final_constant,),
     RS_DELETED_PARAMETER: (check_deleted_parameter,),
     RS_STDLIB_TYPE_CHECKING_IMPORT: (check_stdlib_type_checking_import,),
+    RS_FUTURE_ANNOTATIONS_IMPORT: (check_future_annotations_import,),
 }

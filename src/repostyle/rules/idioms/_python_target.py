@@ -8,19 +8,23 @@ from typing import Final
 from repostyle._config_values import is_str_mapping
 from repostyle._shared import cache_by_file, read_toml_text
 
+_DEFERRED_ANNOTATIONS_MINOR: Final = 14
 _RUFF_TARGET: Final = re.compile(r"py3(\d+)")
 _LOWER_BOUND: Final = re.compile(r"(?:>=|~=|==|>)\s*3\.(\d+)")
 
 
-def target_minor(path: Path) -> int | None:
-    """Returns the lowest Python 3 minor version the project at `path` targets.
+def has_deferred_annotations(path: Path) -> bool:
+    """Reports whether the project at `path` targets Python 3.14 or later.
 
-    Reads the nearest `pyproject.toml` above `path`. Ruff's `target-version`
-    wins when set; otherwise the highest lower bound in `requires-python`
-    (`>=`, `>`, `~=`, or `==`) counts. Answers `None` when neither says.
+    Python 3.14 evaluates annotations lazily (PEP 649). The target is the
+    lowest Python 3 minor version the nearest `pyproject.toml` above `path`
+    declares: ruff's `target-version` wins when set; otherwise the highest
+    lower bound in `requires-python` (`>=`, `>`, `~=`, or `==`) counts. A
+    project that declares neither has no known target and answers `False`.
     """
     start = path.resolve()
-    return _target_minor_from(start if start.is_dir() else start.parent)
+    minor = _target_minor_from(start if start.is_dir() else start.parent)
+    return minor is not None and minor >= _DEFERRED_ANNOTATIONS_MINOR
 
 
 def _target_minor_from(directory: Path) -> int | None:
