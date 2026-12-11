@@ -1,7 +1,5 @@
 """Cross-test reuse rules and the grouping of test functions they read."""
 
-from __future__ import annotations
-
 import ast
 import itertools
 import re

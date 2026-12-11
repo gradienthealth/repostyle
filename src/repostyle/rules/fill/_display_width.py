@@ -1,7 +1,5 @@
 """Measures and tokenizes documentation lines for wrapping."""
 
-from __future__ import annotations
-
 import re
 from typing import Final, NamedTuple
 

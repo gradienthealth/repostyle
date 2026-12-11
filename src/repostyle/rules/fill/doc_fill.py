@@ -1,7 +1,5 @@
 """Docstring, comment, and prose-string wrapping and spacing rules."""
 
-from __future__ import annotations
-
 from collections.abc import Iterator
 from pathlib import Path
 

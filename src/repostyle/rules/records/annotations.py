@@ -10,8 +10,6 @@ two-level `Iterator[tuple[...]]` or `Callable[..., Iterator[...]]` is idiomatic
 and left alone.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator
 from pathlib import Path

@@ -10,8 +10,6 @@ annotation inspection uses explicit stacks so deeply nested types never hit
 Python's recursion limit.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass

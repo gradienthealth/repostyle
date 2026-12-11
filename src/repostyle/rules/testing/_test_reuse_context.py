@@ -1,7 +1,5 @@
 """Conservative name and import resolution for test-reuse analysis."""
 
-from __future__ import annotations
-
 import ast
 import builtins
 from collections.abc import Iterator, Mapping

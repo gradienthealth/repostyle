@@ -3,8 +3,6 @@
 The vocabulary loads from the bundled `imperative-verbs.toml` at import time.
 """
 
-from __future__ import annotations
-
 import re
 import tomllib
 from collections.abc import Mapping

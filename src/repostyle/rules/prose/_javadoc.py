@@ -8,8 +8,6 @@ element -- reads as a backtick code span in a unit's text, so the prose helpers
 that already skip backtick spans skip it too, and `<pre>` blocks hold no prose.
 """
 
-from __future__ import annotations
-
 import re
 from collections.abc import Iterator
 from typing import NamedTuple

@@ -5,8 +5,6 @@ banned abbreviations, the vague class suffixes -- and applies it under Java's
 own naming convention, where Google Java style writes an acronym as a word.
 """
 
-from __future__ import annotations
-
 import re
 from collections.abc import Iterator
 

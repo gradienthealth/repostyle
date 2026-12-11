@@ -4,8 +4,6 @@ RS029 reads these facts to treat a name as public when callers meet it without
 naming it: a type a public signature mentions, or an exception class.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field

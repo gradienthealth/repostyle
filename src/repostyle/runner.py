@@ -1,7 +1,5 @@
 """Resolves the enabled-rule set from config and lints paths with it."""
 
-from __future__ import annotations
-
 import copy
 from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet

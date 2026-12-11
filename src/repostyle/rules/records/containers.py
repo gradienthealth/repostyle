@@ -13,8 +13,6 @@ Typing the boundary with `tuple`/`Sequence`, `Mapping`,
 of shared or immutable state.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator, Sequence
 from pathlib import Path

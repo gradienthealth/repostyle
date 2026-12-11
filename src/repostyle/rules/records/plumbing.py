@@ -12,8 +12,6 @@ Both are whole-package rules that resolve a constructor call through the index
 in `_class_index`.
 """
 
-from __future__ import annotations
-
 import ast
 import itertools
 from collections.abc import Iterator, Sequence

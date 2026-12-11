@@ -1,7 +1,5 @@
 """Tag-comment rules: the `TODO`-style tag format and continuation indent."""
 
-from __future__ import annotations
-
 import re
 from collections.abc import Iterator
 from pathlib import Path

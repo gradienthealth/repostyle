@@ -11,8 +11,6 @@ stable, select it in `ruff-base.toml` and drop the eq-without-hash half of this
 rule.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator
 from pathlib import Path

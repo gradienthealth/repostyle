@@ -6,8 +6,6 @@ digest changes whenever a field is renamed, so every ID or fingerprint stored
 from it silently stops matching.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator
 from pathlib import Path

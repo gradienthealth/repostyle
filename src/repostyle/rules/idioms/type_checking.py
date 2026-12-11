@@ -6,8 +6,6 @@ evaluated lazily there (PEP 649), so a name used only in annotations needs no
 guard, and the block only adds indentation for readers to skip.
 """
 
-from __future__ import annotations
-
 import ast
 import builtins
 from collections.abc import Iterator, Mapping

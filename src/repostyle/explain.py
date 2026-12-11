@@ -6,8 +6,6 @@ wrapped to the `DOC_FILL_COLUMNS` width the house style fills prose to, with
 example code left unwrapped so it can be copied verbatim.
 """
 
-from __future__ import annotations
-
 import textwrap
 
 from repostyle.rules import (

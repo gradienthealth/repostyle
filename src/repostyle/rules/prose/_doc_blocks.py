@@ -8,8 +8,6 @@ them. A rule that needs the documented code itself, such as the parameters an
 `Args:` section must name, still reads that language's syntax.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator
 from functools import lru_cache

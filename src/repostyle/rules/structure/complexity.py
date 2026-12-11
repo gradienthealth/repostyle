@@ -7,8 +7,6 @@ Campbell's original paper, so the warning marks a function worth a second look
 rather than asserting a defect.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator
 from pathlib import Path

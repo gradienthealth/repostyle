@@ -7,8 +7,6 @@ annotations, unverified decorators or bases, metaclasses, nested or non-simple
 `AnnAssign` statements, star imports, or aliased typing/dataclasses imports.
 """
 
-from __future__ import annotations
-
 import ast
 from dataclasses import dataclass, field
 from pathlib import Path

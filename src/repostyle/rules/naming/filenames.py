@@ -14,8 +14,6 @@ key. A file whose name a tool or ecosystem convention fixes (`README.md`,
 for any further fixed-name file rather than renaming it.
 """
 
-from __future__ import annotations
-
 import re
 from collections.abc import Iterator, Mapping
 from pathlib import Path

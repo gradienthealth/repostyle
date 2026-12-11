@@ -7,8 +7,6 @@ constants. Bare imported names, attributes, generic-looking subscripts, and
 `A | B` unions without a non-type operand are left alone as possible aliases.
 """
 
-from __future__ import annotations
-
 import ast
 
 _NON_CALL_VALUE_NODES = (

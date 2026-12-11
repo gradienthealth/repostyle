@@ -1,7 +1,5 @@
 """Module size warnings for source and test code."""
 
-from __future__ import annotations
-
 import ast
 import io
 import tokenize

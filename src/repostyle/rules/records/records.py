@@ -6,8 +6,6 @@ when unambiguous local evidence shows that variable holds that record class.
 Passing or comparing the record directly keeps its type and invariants intact.
 """
 
-from __future__ import annotations
-
 import ast
 from collections import Counter
 from collections.abc import Iterator, Sequence

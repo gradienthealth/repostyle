@@ -1,7 +1,5 @@
 """Resolves names reached through test helpers and pytest fixtures."""
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator, Mapping
 from functools import lru_cache

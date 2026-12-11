@@ -1,7 +1,5 @@
 """The `--fix` rewriters, in the order the runner applies them."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from pathlib import Path
 from typing import Final

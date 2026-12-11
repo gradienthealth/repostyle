@@ -6,8 +6,6 @@ of one resolvable first-party class. RS073 reads this analysis to find a class
 that builds a collaborator from settings it should not hold.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator
 from dataclasses import dataclass, field

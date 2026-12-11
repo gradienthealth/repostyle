@@ -5,8 +5,6 @@ already dropped -- and a `[start, stop)` range of indexes into them, so the
 declaration scan composes them without re-lexing.
 """
 
-from __future__ import annotations
-
 from collections.abc import Iterator
 
 from repostyle.languages._java import JavaToken

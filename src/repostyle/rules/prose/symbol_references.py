@@ -1,7 +1,5 @@
 """Rules for acronyms and symbol references in prose."""
 
-from __future__ import annotations
-
 from collections.abc import Iterator
 from pathlib import Path
 

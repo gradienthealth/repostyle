@@ -10,8 +10,6 @@ or `nonlocal` is bound in the scope the declaration names, not in the declaring
 scope.
 """
 
-from __future__ import annotations
-
 import ast
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping

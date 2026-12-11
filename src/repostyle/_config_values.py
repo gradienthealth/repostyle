@@ -1,7 +1,5 @@
 """Typed readers and runtime guards for configuration and JSON values."""
 
-from __future__ import annotations
-
 import re
 from collections.abc import Mapping, Sequence
 from typing import Final, TypeGuard

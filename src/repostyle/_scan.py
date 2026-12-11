@@ -14,8 +14,6 @@ caller's context, opens its own. Closing the outermost scan empties the store,
 so a context copied out of it finds nothing cached.
 """
 
-from __future__ import annotations
-
 import functools
 import sys
 import threading

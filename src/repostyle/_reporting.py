@@ -1,7 +1,5 @@
 """Prints a lint run's findings, after the baseline filter."""
 
-from __future__ import annotations
-
 import argparse
 import sys
 from collections.abc import Mapping, Sequence

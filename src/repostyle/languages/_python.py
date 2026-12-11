@@ -1,7 +1,5 @@
 """Python parsing, comment extraction, block spans, and test-file layout."""
 
-from __future__ import annotations
-
 import ast
 import io
 import re

@@ -1,7 +1,5 @@
 """Class-suffix, exception-alias, `make_`, and Google Cloud naming rules."""
 
-from __future__ import annotations
-
 import ast
 import re
 from collections.abc import Iterator

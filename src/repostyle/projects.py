@@ -1,7 +1,5 @@
 """Groups a run's files into projects, each linted with its own settings."""
 
-from __future__ import annotations
-
 import os
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path

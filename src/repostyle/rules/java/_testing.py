@@ -5,8 +5,6 @@ layout places among the tests. Each rule holds such a test to the contract the
 Python rule of the same id holds a pytest test to.
 """
 
-from __future__ import annotations
-
 import re
 from collections.abc import Iterator
 from pathlib import Path

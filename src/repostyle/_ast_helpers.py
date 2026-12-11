@@ -1,7 +1,5 @@
 """Shared helpers for Python syntax trees and identifiers."""
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator
 from typing import Final, TypeGuard, cast

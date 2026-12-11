@@ -1,7 +1,5 @@
 """Banned abbreviations, acronym casing in prose, and identifier words."""
 
-from __future__ import annotations
-
 import ast
 import re
 from collections.abc import Iterator, Mapping

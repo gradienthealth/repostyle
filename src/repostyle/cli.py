@@ -3,8 +3,6 @@
 Parses the lint and `explain` commands and runs them.
 """
 
-from __future__ import annotations
-
 import argparse
 import os
 import sys

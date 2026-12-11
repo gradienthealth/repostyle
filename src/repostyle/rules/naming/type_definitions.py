@@ -5,8 +5,6 @@ type aliases, public or private, and reports two whose bodies match within one
 scope, whatever their names.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass

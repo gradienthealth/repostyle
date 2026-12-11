@@ -1,7 +1,5 @@
 """Typography and terminology rules for prose."""
 
-from __future__ import annotations
-
 import re
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path

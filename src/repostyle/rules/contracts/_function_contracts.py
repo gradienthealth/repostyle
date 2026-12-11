@@ -1,7 +1,5 @@
 """Extracts function signatures, returns, and raised exceptions."""
 
-from __future__ import annotations
-
 import ast
 import re
 from collections.abc import Iterator

@@ -16,8 +16,6 @@ constants carry implicit orders (a numeric id sequence, say) that a name sort
 would destroy.
 """
 
-from __future__ import annotations
-
 import ast
 import itertools
 import symtable

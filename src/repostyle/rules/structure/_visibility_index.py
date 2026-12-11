@@ -10,8 +10,6 @@ The entry points, public decorators, public modules, and public names a project
 configures are read from its `pyproject.toml`.
 """
 
-from __future__ import annotations
-
 import ast
 import re
 import tomllib

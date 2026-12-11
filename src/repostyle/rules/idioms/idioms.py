@@ -12,8 +12,6 @@ unused-argument linters instead of removing the dead parameter or marking an
 interface-required one with a leading underscore.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator, Sequence
 from pathlib import Path

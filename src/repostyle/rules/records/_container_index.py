@@ -5,8 +5,6 @@ depth 32 so RS080 skips methods of classes inheriting from any library or
 unresolvable base (other than `object` and verified `Generic`/`Protocol`).
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Sequence
 from dataclasses import dataclass, field

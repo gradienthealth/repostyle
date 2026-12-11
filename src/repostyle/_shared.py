@@ -5,8 +5,6 @@ A helper used by a single module lives in that module; one used by two or more
 independent of each other.
 """
 
-from __future__ import annotations
-
 import ast
 import re
 from collections.abc import Iterator, Mapping, Sequence

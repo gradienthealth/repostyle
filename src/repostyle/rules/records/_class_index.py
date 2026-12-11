@@ -8,8 +8,6 @@ both rules under- rather than over-report. Test modules are left out of the
 index, since a fake often shares the name of the class it stands in for.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field

@@ -7,8 +7,6 @@ costs one, plus one per level of nesting it sits at, though an `else` or
 lambda body nests what it holds without costing anything itself.
 """
 
-from __future__ import annotations
-
 from repostyle.languages import JavaToken
 
 

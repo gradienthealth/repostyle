@@ -5,8 +5,6 @@ classes and type aliases and reports a name that more than one of them defines
 within one scope, by default the top-level package.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass

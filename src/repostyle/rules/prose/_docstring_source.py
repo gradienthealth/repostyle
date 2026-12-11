@@ -1,7 +1,5 @@
 """Maps docstring text to source lines and prose units."""
 
-from __future__ import annotations
-
 import ast
 import re
 from collections.abc import Iterable, Sequence

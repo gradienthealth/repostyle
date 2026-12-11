@@ -1,7 +1,5 @@
 """The records a language contributes: its comments, block spans, and hooks."""
 
-from __future__ import annotations
-
 import re
 from collections.abc import Callable, Iterator
 from pathlib import Path

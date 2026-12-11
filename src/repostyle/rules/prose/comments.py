@@ -45,8 +45,6 @@ section into a class, or open the run with a sentence comment. It spans the
 same four languages.
 """
 
-from __future__ import annotations
-
 import re
 from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path

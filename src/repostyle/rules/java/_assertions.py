@@ -1,7 +1,5 @@
 """Java assertion library rule: every test asserts with one library."""
 
-from __future__ import annotations
-
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Final

@@ -4,8 +4,6 @@ Acronym casing, banned abbreviations, vague class suffixes, boolean naming, the
 `make_`-in-production ban, and exception-alias naming.
 """
 
-from __future__ import annotations
-
 import ast
 from collections.abc import Iterator, Mapping
 from pathlib import Path
