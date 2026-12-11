@@ -13,7 +13,7 @@ from repostyle.rules._violation import (
     RS_TOO_MANY_POSITIONAL_ARGS,
     Violation,
 )
-from repostyle.rules.contracts import internal_describes_param_as_subject
+from repostyle.rules.contracts import describes_param_as_subject
 from repostyle.rules.prose import SegmentedJavadoc, segment_javadoc
 from repostyle.rules.structure.signatures import MAX_POSITIONAL_ARGS
 
@@ -119,7 +119,7 @@ def check_java_param_described_in_prose(source: str) -> Iterator[Violation]:
         for parameter in declaration.parameters:
             if parameter.name in documented:
                 continue
-            if not internal_describes_param_as_subject(prose, parameter.name):
+            if not describes_param_as_subject(prose, parameter.name):
                 continue
             yield Violation(
                 declaration.line,
