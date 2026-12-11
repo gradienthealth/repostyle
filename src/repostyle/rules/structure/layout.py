@@ -224,11 +224,15 @@ def _collect_global_refs(table: symtable.SymbolTable) -> set[str]:
 
     `symtable` resolves each name against its scope, so a parameter or local
     that shadows a module name is not reported -- only true global references
-    are, which keeps the dependency graph free of phantom edges.
+    are, which keeps the dependency graph free of phantom edges. An annotation
+    scope is skipped: it holds the annotations Python 3.14 defers, which run on
+    introspection rather than when the body does, and which a module importing
+    `from __future__ import annotations` never compiles at all.
     """
     names = {symbol.get_name() for symbol in table.get_symbols() if symbol.is_global()}
     for child in table.get_children():
-        names |= _collect_global_refs(child)
+        if child.get_type() is not symtable.SymbolTableType.ANNOTATION:
+            names |= _collect_global_refs(child)
     return names
 
 
