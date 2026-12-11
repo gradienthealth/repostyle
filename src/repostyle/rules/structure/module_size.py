@@ -8,14 +8,10 @@ from collections.abc import Iterator
 from itertools import pairwise
 from pathlib import Path
 
-from repostyle._shared import (
-    find_config_file,
-    is_test_file,
-    parse_python,
-    positive_int,
-    repostyle_table,
-    walk_tree,
-)
+from repostyle._ast_helpers import walk_tree
+from repostyle._config_files import find_config_file, repostyle_table
+from repostyle._config_values import positive_int
+from repostyle._python_source import is_test_file, parse_python
 from repostyle.rules._violation import (
     RS_SOURCE_MODULE_SIZE,
     RS_TEST_MODULE_SIZE,

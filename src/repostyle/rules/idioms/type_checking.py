@@ -12,9 +12,9 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Final
 
-from repostyle._ast_helpers import is_star_import
+from repostyle._ast_helpers import is_star_import, walk_tree
 from repostyle._bindings import binding_counts
-from repostyle._shared import parse_python, walk_tree
+from repostyle._python_source import parse_python
 from repostyle.rules._violation import RS_STDLIB_TYPE_CHECKING_IMPORT, Violation
 from repostyle.rules.idioms._python_target import has_deferred_annotations
 

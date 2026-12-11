@@ -5,7 +5,8 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import parse_python, walk_tree
+from repostyle._ast_helpers import walk_tree
+from repostyle._python_source import parse_python
 from repostyle.rules._violation import (
     RS_ARG_DESCRIBED_IN_PROSE,
     RS_FIELD_DESCRIBED_IN_CLASS_DOCSTRING,

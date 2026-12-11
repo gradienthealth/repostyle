@@ -6,11 +6,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-from repostyle._shared import (
-    EMPTY_LINES,
-    join_source_lines,
-    parse_python,
-)
+from repostyle._python_source import parse_python
+from repostyle._source_edits import EMPTY_LINES, join_source_lines
 from repostyle.rules._violation import (
     RS_DOCSTRING_SECTION_ALIAS,
     RS_DOCSTRING_SECTION_ORDER,

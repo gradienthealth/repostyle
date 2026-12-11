@@ -3,10 +3,7 @@
 import re
 from typing import Final, NamedTuple
 
-from repostyle._shared import (
-    LIST_ITEM_PATTERN,
-    SECTION_ENTRY_PATTERN,
-)
+from repostyle._prose_text import LIST_ITEM_PATTERN, SECTION_ENTRY_PATTERN
 
 
 def atomic_tokens(text: str) -> tuple[str, ...]:

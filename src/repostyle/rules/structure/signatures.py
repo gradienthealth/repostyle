@@ -23,8 +23,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-from repostyle._ast_helpers import STATEMENT_HOLDERS, FunctionNode
-from repostyle._shared import has_decorator, parse_python
+from repostyle._ast_helpers import STATEMENT_HOLDERS, FunctionNode, has_decorator
+from repostyle._python_source import parse_python
 from repostyle.rules._violation import RS_TOO_MANY_POSITIONAL_ARGS, Violation
 
 # Matches ruff PLR0917's default `max-positional-args`

@@ -4,7 +4,8 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._shared import cache_by_file, relative_to_pyproject
+from repostyle._config_files import cache_by_file
+from repostyle._paths import relative_to_pyproject
 
 
 class GitignoreRules(NamedTuple):

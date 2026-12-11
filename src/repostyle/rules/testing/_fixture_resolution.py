@@ -5,10 +5,7 @@ from collections.abc import Iterator, Mapping
 from functools import lru_cache
 from typing import Final
 
-from repostyle._ast_helpers import FunctionNode
-from repostyle._shared import (
-    walk_tree,
-)
+from repostyle._ast_helpers import FunctionNode, walk_tree
 
 
 def reached_names(

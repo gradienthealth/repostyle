@@ -18,8 +18,7 @@ from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._ast_helpers import FUNCTION_NODES, FunctionNode
-from repostyle._shared import walk_tree
+from repostyle._ast_helpers import FUNCTION_NODES, FunctionNode, walk_tree
 from repostyle.rules._violation import RS_MUTABLE_CONTAINER_EXPOSURE, Violation
 from repostyle.rules.records._class_index import build_index
 from repostyle.rules.records._container_annotations import (

@@ -6,7 +6,9 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._shared import EMPTY_LINES, join_source_lines, parse_python, walk_tree
+from repostyle._ast_helpers import walk_tree
+from repostyle._python_source import parse_python
+from repostyle._source_edits import EMPTY_LINES, join_source_lines
 from repostyle.rules._violation import RS_STRING_FILL, Violation
 from repostyle.rules.fill._display_width import display_width
 from repostyle.rules.fill._reflow import DOC_FILL_COLUMNS

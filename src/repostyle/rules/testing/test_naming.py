@@ -5,16 +5,12 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-from repostyle._ast_helpers import FunctionNode
-from repostyle._shared import (
-    find_config_file,
-    matches_config_glob,
-    parse_python,
-    posix,
-    repostyle_table,
-    string_list,
-    walk_tree,
-)
+from repostyle._ast_helpers import FunctionNode, walk_tree
+from repostyle._config_files import find_config_file, repostyle_table
+from repostyle._config_globs import matches_config_glob
+from repostyle._config_values import string_list
+from repostyle._paths import posix
+from repostyle._python_source import parse_python
 from repostyle.rules._violation import RS_TEST_NAMING, Violation
 
 _TEST_NAME_PATTERN: Final = re.compile("^test_[A-Z][A-Za-z0-9]*_[A-Z][A-Za-z0-9]*$")

@@ -49,7 +49,7 @@ Supporting surfaces have separate owners:
 | Baselines | `baseline.py` |
 | Suppressions | `suppressions.py` |
 
-`languages/` owns what repostyle knows about each language's syntax: how its comments are written, which spans a block directive covers, and where its tests live. Shared configuration and path logic lives in `_shared.py`.
+`languages/` owns what repostyle knows about each language's syntax: how its comments are written, which spans a block directive covers, and where its tests live. Helpers that several packages share live in top-level private modules named for their concern, such as `_config_globs.py` for `exclude` globs and `_prose_text.py` for code spans and dashes in prose.
 
 ## Support another language
 

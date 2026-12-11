@@ -6,16 +6,15 @@ from collections.abc import Iterator, Sequence
 from functools import lru_cache
 from typing import Final
 
-from repostyle._ast_helpers import ScopeDefNode
-from repostyle._shared import (
+from repostyle._ast_helpers import ScopeDefNode, walk_tree
+from repostyle._prose_text import (
     BACKTICK_SPAN_PATTERN,
     LIST_ITEM_PATTERN,
     URI_PATTERN,
     blank_prose_spans,
-    comment_text,
     has_sentence_boundary,
-    walk_tree,
 )
+from repostyle.languages import comment_text
 from repostyle.rules._violation import (
     RS_BULLET_ITEM_CASING,
     Violation,

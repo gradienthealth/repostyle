@@ -6,14 +6,10 @@ from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Final
 
-from repostyle._shared import (
-    BACKTICK_SPAN_PATTERN,
-    EMPTY_LINES,
-    LIST_ITEM_PATTERN,
-    join_source_lines,
-    parse_python,
-    terminal_punctuation_fault,
-)
+from repostyle._prose_text import BACKTICK_SPAN_PATTERN, LIST_ITEM_PATTERN
+from repostyle._punctuation import terminal_punctuation_fault
+from repostyle._python_source import parse_python
+from repostyle._source_edits import EMPTY_LINES, join_source_lines
 from repostyle.languages import comment_marker, extract_comments
 from repostyle.rules._violation import (
     RS_NO_DOUBLE_BACKTICKS,

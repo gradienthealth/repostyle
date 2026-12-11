@@ -15,8 +15,8 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._ast_helpers import FunctionNode, has_decorator
-from repostyle._shared import parse_python, walk_tree
+from repostyle._ast_helpers import FunctionNode, has_decorator, walk_tree
+from repostyle._python_source import parse_python
 from repostyle.rules._violation import RS_EQ_HASH_PAIRING, Violation
 
 # A class decorated with one of these synthesizes both `__eq__` and `__hash__`

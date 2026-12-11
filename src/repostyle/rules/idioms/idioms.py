@@ -16,8 +16,8 @@ import ast
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from repostyle._ast_helpers import FunctionNode, is_string_statement
-from repostyle._shared import parse_python, walk_tree
+from repostyle._ast_helpers import FunctionNode, is_string_statement, walk_tree
+from repostyle._python_source import parse_python
 from repostyle.rules._violation import (
     RS_DELETED_PARAMETER,
     RS_RANGE_LEN_REINDEX,

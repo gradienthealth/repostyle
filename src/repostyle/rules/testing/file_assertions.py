@@ -7,15 +7,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-from repostyle._ast_helpers import FunctionNode
-from repostyle._shared import (
-    cache_by_file,
-    find_config_file,
-    has_decorator,
-    is_test_file,
-    parse_python,
-    walk_tree,
-)
+from repostyle._ast_helpers import FunctionNode, has_decorator, walk_tree
+from repostyle._config_files import cache_by_file, find_config_file
+from repostyle._python_source import is_test_file, parse_python
 from repostyle.rules._violation import RS_FILE_LITERAL_RESTATEMENT, Violation
 from repostyle.rules.testing._fixture_resolution import (
     reached_names,

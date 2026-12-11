@@ -12,8 +12,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-from repostyle._ast_helpers import FunctionNode
-from repostyle._shared import parse_python, walk_tree
+from repostyle._ast_helpers import FunctionNode, walk_tree
+from repostyle._python_source import parse_python
 from repostyle.rules._violation import RS_COGNITIVE_COMPLEXITY, Violation
 
 COGNITIVE_COMPLEXITY_LIMIT: Final = 15

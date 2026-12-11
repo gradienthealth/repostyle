@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._shared import parse_python
+from repostyle._python_source import parse_python
 from repostyle.languages import JAVA, PYTHON, language_for
 from repostyle.rules.prose._docstring_edits import blank_outside_docstring
 from repostyle.rules.prose._docstring_source import (

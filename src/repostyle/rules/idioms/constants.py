@@ -10,7 +10,8 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import EMPTY_LINES, parse_python
+from repostyle._python_source import parse_python
+from repostyle._source_edits import EMPTY_LINES
 from repostyle.rules._violation import RS_FINAL_CONSTANT, Violation
 from repostyle.rules.idioms._constant_fixes import apply_final_constant_fix
 from repostyle.rules.idioms._final_candidates import find_constant_candidates

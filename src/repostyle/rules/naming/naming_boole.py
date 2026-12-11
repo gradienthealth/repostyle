@@ -4,12 +4,8 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._ast_helpers import FunctionNode, is_dunder
-from repostyle._shared import (
-    has_decorator,
-    parse_python,
-    walk_tree,
-)
+from repostyle._ast_helpers import FunctionNode, has_decorator, is_dunder, walk_tree
+from repostyle._python_source import parse_python
 from repostyle.rules._violation import (
     RS_BOOLEAN_PREFIX_REQUIRED,
     RS_NO_NEGATED_BOOLEAN,

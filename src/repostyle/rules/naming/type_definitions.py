@@ -11,12 +11,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from repostyle._ast_helpers import is_type_alias, parse_annotation_string
-from repostyle._shared import (
-    find_config_file,
-    is_test_file,
-    parse_python,
-    relative_to_pyproject,
-)
+from repostyle._config_files import find_config_file
+from repostyle._paths import relative_to_pyproject
+from repostyle._python_source import is_test_file, parse_python
 from repostyle.rules._violation import RS_DUPLICATE_TYPE_DEFINITION, Violation
 from repostyle.rules.naming._type_scopes import (
     is_type_alias_annotation,

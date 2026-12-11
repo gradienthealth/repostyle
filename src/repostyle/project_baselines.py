@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from repostyle import baseline as baseline_file
-from repostyle._shared import find_config_file, find_project_config
+from repostyle._config_files import find_config_file, find_project_config
 from repostyle.baseline import DEFAULT_BASELINE_NAME, Baseline
 from repostyle.projects import PackageFindings, Project
 from repostyle.rules import Violation

@@ -8,15 +8,10 @@ import ast
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 
-from repostyle._ast_helpers import is_type_alias, is_type_param
-from repostyle._shared import (
-    cache_by_file,
-    find_config_file,
-    parse_python,
-    repostyle_table,
-    string_list,
-    walk_tree,
-)
+from repostyle._ast_helpers import is_type_alias, is_type_param, walk_tree
+from repostyle._config_files import cache_by_file, find_config_file, repostyle_table
+from repostyle._config_values import string_list
+from repostyle._python_source import parse_python
 from repostyle.rules._violation import (
     RS_ACRONYM_CASING,
     Violation,

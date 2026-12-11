@@ -14,15 +14,16 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 
-from repostyle._ast_helpers import FunctionNode, has_decorator, parse_annotation_string
-from repostyle._scan import scan_cached
-from repostyle._shared import (
-    find_config_file,
-    is_test_file,
-    parse_python,
-    relative_to_pyproject,
+from repostyle._ast_helpers import (
+    FunctionNode,
+    has_decorator,
+    parse_annotation_string,
     walk_tree,
 )
+from repostyle._config_files import find_config_file
+from repostyle._paths import relative_to_pyproject
+from repostyle._python_source import is_test_file, parse_python
+from repostyle._scan import scan_cached
 from repostyle.rules.records._record_imports import ModuleImports, collect_imports
 
 _DATACLASS_DECORATOR = frozenset({"dataclass"})

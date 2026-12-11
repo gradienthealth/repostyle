@@ -5,20 +5,18 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
+from repostyle._config_files import (
+    find_config_file,
+    find_project_config,
+    is_project_root,
+    repostyle_table,
+)
+from repostyle._config_globs import dir_matches_config_glob, is_excluded
+from repostyle._config_values import bool_config, is_object_list
 from repostyle._gitignore import (
     GitignoreRules,
     gitignore_prunes_dir,
     parse_gitignore,
-)
-from repostyle._shared import (
-    bool_config,
-    dir_matches_config_glob,
-    find_config_file,
-    find_project_config,
-    is_excluded,
-    is_object_list,
-    is_project_root,
-    repostyle_table,
 )
 from repostyle.languages import DEFAULT_LANGUAGES, language_for
 from repostyle.languages import LINTABLE_SUFFIXES as LINTABLE_SUFFIXES

@@ -6,14 +6,9 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-from repostyle._ast_helpers import FunctionNode
-from repostyle._shared import (
-    blank_prose_spans,
-    is_test_class,
-    is_test_file,
-    parse_python,
-    walk_tree,
-)
+from repostyle._ast_helpers import FunctionNode, is_test_class, walk_tree
+from repostyle._prose_text import blank_prose_spans
+from repostyle._python_source import is_test_file, parse_python
 from repostyle.rules._violation import (
     RS_DISCOURAGED_CLASS_SUFFIX,
     RS_EXCEPTION_ALIAS,

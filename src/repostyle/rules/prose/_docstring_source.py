@@ -5,7 +5,7 @@ import re
 from collections.abc import Iterable, Sequence
 from typing import Final, NamedTuple
 
-from repostyle._shared import BACKTICK_SPAN_PATTERN
+from repostyle._prose_text import BACKTICK_SPAN_PATTERN
 from repostyle.rules.prose._prose_sources import (
     DocLine,
 )

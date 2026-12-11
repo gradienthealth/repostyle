@@ -4,13 +4,12 @@ import re
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
-from repostyle._shared import (
-    EMPTY_LINES,
+from repostyle._prose_text import (
     STANDARD_SENTENCE_DASH,
     blank_prose_spans,
-    join_source_lines,
     nonstandard_dashes_in_prose,
 )
+from repostyle._source_edits import EMPTY_LINES, join_source_lines
 from repostyle.rules._violation import (
     RS_DISFAVORED_GCP_TERM,
     RS_NONSTANDARD_DASH,

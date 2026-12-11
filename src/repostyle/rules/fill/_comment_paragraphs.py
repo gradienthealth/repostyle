@@ -4,13 +4,10 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import (
-    DIRECTIVE_COMMENT_PATTERN,
-    EMPTY_LINES,
-    join_source_lines,
-    parse_python,
-    walk_tree,
-)
+from repostyle._ast_helpers import walk_tree
+from repostyle._comment_prose import DIRECTIVE_COMMENT_PATTERN
+from repostyle._python_source import parse_python
+from repostyle._source_edits import EMPTY_LINES, join_source_lines
 from repostyle.languages import (
     COMMENT_SUFFIXES,
     comment_text,

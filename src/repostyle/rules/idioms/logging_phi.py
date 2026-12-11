@@ -4,7 +4,8 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
-from repostyle._shared import parse_python, walk_tree
+from repostyle._ast_helpers import walk_tree
+from repostyle._python_source import parse_python
 from repostyle.rules._violation import RS_NO_PHI_SAFE_EXC_INFO, Violation
 
 _LOGGING_CALL_NAMES = frozenset(

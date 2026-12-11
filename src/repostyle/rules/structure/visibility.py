@@ -22,7 +22,7 @@ toward counting a use, so the rules under- rather than over-report.
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from repostyle._shared import is_test_file
+from repostyle._python_source import is_test_file
 from repostyle.rules._violation import (
     RS_SHOULD_BE_PRIVATE,
     RS_TEST_ONLY_NAME,

@@ -6,13 +6,10 @@ from collections.abc import Iterator
 from itertools import pairwise
 from pathlib import Path
 
-from repostyle._shared import (
-    blank_prose_spans,
-    parse_python,
-    standalone_comment_blocks,
-    temporal_markers,
-    terminal_punctuation_fault,
-)
+from repostyle._comment_prose import standalone_comment_blocks
+from repostyle._prose_text import blank_prose_spans, temporal_markers
+from repostyle._punctuation import terminal_punctuation_fault
+from repostyle._python_source import parse_python
 from repostyle.languages import COMMENT_SUFFIXES
 from repostyle.rules._violation import (
     RS_INLINE_NUMBERED_LIST,

@@ -5,12 +5,9 @@ from collections.abc import Iterator, Sequence
 from functools import lru_cache
 from typing import NamedTuple
 
-from repostyle._shared import (
-    comment_text,
-    is_directive_comment,
-    is_prose_comment,
-    walk_tree,
-)
+from repostyle._ast_helpers import walk_tree
+from repostyle._comment_prose import is_directive_comment, is_prose_comment
+from repostyle.languages import comment_text
 from repostyle.rules._violation import (
     RS_SUMMARY_COMMENT_AS_DOCSTRING,
     Violation,

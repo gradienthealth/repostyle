@@ -5,7 +5,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
-from repostyle._shared import find_config_file, find_project_config
+from repostyle._config_files import find_config_file, find_project_config
 from repostyle.rules import Violation
 from repostyle.runner import lint_package, resolve_rules
 
