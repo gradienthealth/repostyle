@@ -81,6 +81,9 @@ from repostyle.rules._violation import RS_FINAL_CONSTANT as RS_FINAL_CONSTANT
 from repostyle.rules._violation import (
     RS_FORWARDED_COLLABORATOR as RS_FORWARDED_COLLABORATOR,
 )
+from repostyle.rules._violation import (
+    RS_FUTURE_ANNOTATIONS_IMPORT as RS_FUTURE_ANNOTATIONS_IMPORT,
+)
 from repostyle.rules._violation import RS_GCP_BARE_IDENTIFIER as RS_GCP_BARE_IDENTIFIER
 from repostyle.rules._violation import RS_GLUED_CODE_SPAN as RS_GLUED_CODE_SPAN
 from repostyle.rules._violation import (

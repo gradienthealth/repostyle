@@ -1,6 +1,6 @@
 # Rule reference
 
-`repostyle` ships 86 rules. Every rule has an `RSnnn` id and a default severity. Errors describe mechanical defects; warnings identify review points or newer checks whose false-positive rate still needs observation.
+`repostyle` ships 87 rules. Every rule has an `RSnnn` id and a default severity. Errors describe mechanical defects; warnings identify review points or newer checks whose false-positive rate still needs observation.
 
 A Python file that does not parse gets one `parse-error` finding, and the rules that read its syntax tree skip it. The finding is an error, and no config, suppression, or baseline silences it.
 
@@ -113,6 +113,7 @@ These rules inspect docstrings and comments. Comment checks also cover TOML, YAM
 | RS083 | warning | Import standard-library modules at module level, not under `if TYPE_CHECKING:`, on Python 3.14 or later. |
 | RS084 | warning | Declare an application `Protocol` in a port module. |
 | RS085 | warning | Group a package's direct modules into subpackages once they exceed the configured limit. |
+| RS087 | warning | Drop `from __future__ import annotations` on Python 3.14 or later. |
 
 Run the repository's formatter and import sorter after `repostyle --fix` for RS081: adding `: Final` can push a line past the wrap width, and an inserted `from typing import Final` is left for the sorter to place.
 
@@ -154,7 +155,7 @@ The other rules read Python syntax and do not read Java.
 
 ## Severity
 
-Under the defaults, 20 rules hard-fail and the other 66 report warnings. Those 20 are the mechanical rules:
+Under the defaults, 20 rules hard-fail and the other 67 report warnings. Those 20 are the mechanical rules:
 
 ```text
 RS001 RS002 RS003 RS004 RS005 RS006 RS007 RS008 RS009 RS010
