@@ -22,30 +22,28 @@ from repostyle.rules._violation import (
     Violation,
 )
 from repostyle.rules.prose._docstring_source import (
-    InternalBulletItem,
-    internal_doc_lines,
-    internal_docstring_constant,
-    internal_docstring_prose_units,
-    internal_is_distinctive_code_token,
+    BulletItem,
+    doc_lines,
+    docstring_constant,
+    docstring_prose_units,
+    is_distinctive_code_token,
 )
 from repostyle.rules.prose._prose_analysis import (
-    InternalIDENTIFIER_PATTERN,
+    IDENTIFIER_PATTERN,
 )
 from repostyle.rules.prose._prose_sources import (
-    internal_is_bullet_continuation,
-    internal_terminal_insert_index,
-    internal_unfenced_margin_lines,
-    internal_unfenced_md_lines,
-    internal_walk_docstring_owners,
+    is_bullet_continuation,
+    terminal_insert_index,
+    unfenced_margin_lines,
+    unfenced_md_lines,
+    walk_docstring_owners,
 )
 from repostyle.rules.prose._prose_units import (
-    InternalProseUnit,
+    ProseUnit,
 )
 
 
-def internal_blank_outside_docstring(
-    line: str, lineno: int, constant: ast.Constant
-) -> str:
+def blank_outside_docstring(line: str, lineno: int, constant: ast.Constant) -> str:
     """Blanks the parts of a shared physical line outside the docstring.
 
     A one-line `def` or `class` puts its signature on the same physical line as
@@ -64,7 +62,7 @@ def internal_blank_outside_docstring(
     return " " * start + line[start:end] + " " * (len(line) - end)
 
 
-def internal_docstring_section_alias_faults(
+def docstring_section_alias_faults(
     constant: ast.Constant,
 ) -> Iterator[tuple[int, int, str, str]]:
     """Yields `(lineno, column, found, canonical)` for each alias header.
@@ -72,9 +70,9 @@ def internal_docstring_section_alias_faults(
     Only a margin line outside a fenced block is read, the same positions the
     section checks read, so an entry caption or a fence line never yields.
     """
-    lines = internal_doc_lines(constant)
-    for index in internal_unfenced_margin_lines(lines):
-        canonical = InternalSECTION_ALIASES.get(lines[index].text)
+    lines = doc_lines(constant)
+    for index in unfenced_margin_lines(lines):
+        canonical = SECTION_ALIASES.get(lines[index].text)
         if canonical is not None:
             yield (
                 lines[index].lineno,
@@ -84,7 +82,7 @@ def internal_docstring_section_alias_faults(
             )
 
 
-InternalSECTION_ALIASES: dict[str, str] = {
+SECTION_ALIASES: Final[dict[str, str]] = {
     "Arguments:": "Args:",
     "Return:": "Returns:",
     "Yield:": "Yields:",
@@ -110,23 +108,23 @@ def fix_docstring_terminal_punctuation(
         return source
     source_lines = source.splitlines()
     changed = False
-    for node in internal_walk_docstring_owners(tree):
-        constant = internal_docstring_constant(node)
+    for node in walk_docstring_owners(tree):
+        constant = docstring_constant(node)
         if constant is None:
             continue
-        for unit in internal_docstring_prose_units(constant):
+        for unit in docstring_prose_units(constant):
             if unit.kind == "bullet" or unit.lineno in skip_lines:
                 continue
             if terminal_punctuation_fault(unit.text, is_prose=True) != "missing":
                 continue
             line = source_lines[unit.lineno - 1]
-            index = internal_terminal_insert_index(line, unit.lineno, constant)
+            index = terminal_insert_index(line, unit.lineno, constant)
             source_lines[unit.lineno - 1] = f"{line[:index]}.{line[index:]}"
             changed = True
     return join_source_lines(source, source_lines) if changed else source
 
 
-def internal_backticks_a_code_symbol(units: Sequence[InternalProseUnit]) -> bool:
+def backticks_a_code_symbol(units: Sequence[ProseUnit]) -> bool:
     """Reports whether a docstring already backticks a code-shaped token.
 
     A backticked span whose content holds a distinctive identifier is the
@@ -137,15 +135,15 @@ def internal_backticks_a_code_symbol(units: Sequence[InternalProseUnit]) -> bool
     trips the trigger.
     """
     return any(
-        internal_is_distinctive_code_token(match.group())
+        is_distinctive_code_token(match.group())
         for unit in units
         for span in BACKTICK_SPAN_PATTERN.finditer(unit.text)
-        for match in InternalIDENTIFIER_PATTERN.finditer(span.group().strip("`"))
+        for match in IDENTIFIER_PATTERN.finditer(span.group().strip("`"))
     )
 
 
-def internal_check_double_backticks_in_lines(source: str) -> Iterator[Violation]:
-    for index, line in internal_unfenced_md_lines(source):
+def check_double_backticks_in_lines(source: str) -> Iterator[Violation]:
+    for index, line in unfenced_md_lines(source):
         match = DOUBLE_BACKTICK_PATTERN.search(line)
         if match:
             yield Violation(
@@ -159,9 +157,9 @@ def internal_check_double_backticks_in_lines(source: str) -> Iterator[Violation]
 DOUBLE_BACKTICK_PATTERN: Final = re.compile("(?<!`)``(?!`)")
 
 
-def internal_comment_bullet_lists(
+def comment_bullet_lists(
     block: Sequence[tuple[int, int, str]],
-) -> tuple[tuple[InternalBulletItem, ...], ...]:
+) -> tuple[tuple[BulletItem, ...], ...]:
     """Groups a comment block's bullet lines into the lists RS053 judges.
 
     A line whose post-hash text opens with a bullet marker starts an item; a
@@ -169,14 +167,14 @@ def internal_comment_bullet_lists(
     same-indent bullet continues the list; any other line, or a marker-indent
     change, ends the open list.
     """
-    lists: list[list[InternalBulletItem]] = []
-    items: list[InternalBulletItem] = []
+    lists: list[list[BulletItem]] = []
+    items: list[BulletItem] = []
     open_item: tuple[int, int, list[str]] | None = None
     list_indent = -1
     for lineno, column, string in block:
         indent, text = _comment_body(string)
         is_bullet = LIST_ITEM_PATTERN.match(text) is not None
-        if internal_is_bullet_continuation(
+        if is_bullet_continuation(
             is_bullet=is_bullet,
             open_item=open_item,
             indent=indent,
@@ -210,7 +208,7 @@ def _comment_body(comment: str) -> tuple[int, str]:
 
 
 def _comment_ends_bullet_list(
-    *, is_bullet: bool, items: list[InternalBulletItem], indent: int, list_indent: int
+    *, is_bullet: bool, items: list[BulletItem], indent: int, list_indent: int
 ) -> bool:
     """Reports whether a comment line closes the current bullet list."""
     return not is_bullet or bool(items and indent != list_indent)
@@ -218,15 +216,15 @@ def _comment_ends_bullet_list(
 
 def _comment_finish_bullet_item(
     open_item: tuple[int, int, list[str]] | None,
-) -> list[InternalBulletItem]:
+) -> list[BulletItem]:
     """Converts an open comment bullet into a one-item list, or empty."""
     if open_item is None:
         return []
     marker_line, marker_col, parts = open_item
-    return [InternalBulletItem(marker_line, marker_col, " ".join(parts))]
+    return [BulletItem(marker_line, marker_col, " ".join(parts))]
 
 
-def internal_comment_lines(
+def comment_lines(
     path: Path, source: str
 ) -> tuple[dict[int, _StandaloneComment], dict[int, str]]:
     """Splits a source's comments into the standalone and trailing maps.

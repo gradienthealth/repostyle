@@ -5,19 +5,19 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Iterable, Sequence
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
 from repostyle._shared import BACKTICK_SPAN_PATTERN
 from repostyle.rules.prose._prose_sources import (
-    InternalDocLine,
+    DocLine,
 )
 from repostyle.rules.prose._prose_units import (
-    InternalDocstringSegmenter,
-    InternalProseUnit,
+    DocstringSegmenter,
+    ProseUnit,
 )
 
 
-def internal_reads_as_code_reference(name: str, text: str, start: int) -> bool:
+def reads_as_code_reference(name: str, text: str, start: int) -> bool:
     """Reports whether `name` at `start` reads as code rather than English.
 
     A literal reads as code mid-sentence, but at a sentence start its capital
@@ -26,12 +26,12 @@ def internal_reads_as_code_reference(name: str, text: str, start: int) -> bool:
     an interior capital beside a lowercase letter (CamelCase). A plain
     lowercase, Titlecase, or all-caps word could be English and is left alone.
     """
-    if name in InternalLITERAL_CONSTANTS:
+    if name in LITERAL_CONSTANTS:
         return not _begins_sentence(text, start)
-    return internal_is_distinctive_code_token(name)
+    return is_distinctive_code_token(name)
 
 
-InternalLITERAL_CONSTANTS = frozenset({"None", "True", "False"})
+LITERAL_CONSTANTS: Final = frozenset({"None", "True", "False"})
 
 
 def _begins_sentence(text: str, start: int) -> bool:
@@ -43,7 +43,7 @@ def _begins_sentence(text: str, start: int) -> bool:
 _SENTENCE_ENDINGS = (".", "!", "?")
 
 
-def internal_docstring_constant(node: ast.AST) -> ast.Constant | None:
+def docstring_constant(node: ast.AST) -> ast.Constant | None:
     """Returns the docstring string-literal node of `node`, or `None`."""
     body = getattr(node, "body", None)
     if not body:
@@ -58,18 +58,18 @@ def internal_docstring_constant(node: ast.AST) -> ast.Constant | None:
     return None
 
 
-def internal_docstring_prose_units(
+def docstring_prose_units(
     constant: ast.Constant,
-) -> tuple[InternalProseUnit, ...]:
+) -> tuple[ProseUnit, ...]:
     """Groups a docstring's lines into summary, body, and entry units."""
-    segmenter = InternalDocstringSegmenter()
-    for line in internal_doc_lines(constant):
+    segmenter = DocstringSegmenter()
+    for line in doc_lines(constant):
         segmenter.consume(line)
     segmenter.close()
     return tuple(segmenter.units)
 
 
-def internal_doc_lines(constant: ast.Constant) -> tuple[InternalDocLine, ...]:
+def doc_lines(constant: ast.Constant) -> tuple[DocLine, ...]:
     """Splits a docstring literal into structure-tagged source lines.
 
     The first line abuts the opening quote, so it anchors its column at the
@@ -86,21 +86,21 @@ def internal_doc_lines(constant: ast.Constant) -> tuple[InternalDocLine, ...]:
     margin = next(
         (len(line) - len(line.lstrip()) for line in lines[1:] if line.strip()), 0
     )
-    result: list[InternalDocLine] = []
+    result: list[DocLine] = []
     for index, line in enumerate(lines):
         lineno = min(constant.lineno + index, last)
         column = constant.col_offset if index == 0 else len(line) - len(line.lstrip())
         relative = 0 if index == 0 else max(0, column - margin)
-        result.append(InternalDocLine(lineno, column, relative, line.strip()))
+        result.append(DocLine(lineno, column, relative, line.strip()))
     return tuple(result)
 
 
-def internal_docstring_summary_line(docstring: str) -> str:
+def docstring_summary_line(docstring: str) -> str:
     """Returns the first non-blank line of a cleaned `docstring`, stripped."""
     return next((line.strip() for line in docstring.splitlines() if line.strip()), "")
 
 
-def internal_first_bare_token(
+def first_bare_token(
     source_lines: list[str], linenos: Iterable[int], name: str
 ) -> tuple[int, int] | None:
     """Finds the first unbackticked `name` on the selected lines.
@@ -120,9 +120,7 @@ def internal_first_bare_token(
     return None
 
 
-def internal_has_indented_section_body(
-    lines: Sequence[InternalDocLine], index: int
-) -> bool:
+def has_indented_section_body(lines: Sequence[DocLine], index: int) -> bool:
     """Reports whether the line at `index` owns an indented section body.
 
     A section header's body sits indented past the margin on the next non-blank
@@ -135,7 +133,7 @@ def internal_has_indented_section_body(
     return False
 
 
-def internal_is_distinctive_code_token(name: str) -> bool:
+def is_distinctive_code_token(name: str) -> bool:
     """Reports whether a token's shape rules out an ordinary English word.
 
     An underscore, a digit, or an interior capital beside a lowercase letter
@@ -155,7 +153,7 @@ def internal_is_distinctive_code_token(name: str) -> bool:
 _PLURAL_ACRONYM_PATTERN = re.compile("[A-Z]{2,}s")
 
 
-class InternalBulletItem(NamedTuple):
+class BulletItem(NamedTuple):
     lineno: int
     "1-based source line of the item's bullet marker."
     col: int

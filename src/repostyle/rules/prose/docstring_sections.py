@@ -22,20 +22,20 @@ from repostyle.rules._violation import (
     Violation,
 )
 from repostyle.rules.prose._docstring_edits import (
-    InternalSECTION_ALIASES,
-    internal_docstring_section_alias_faults,
+    SECTION_ALIASES,
+    docstring_section_alias_faults,
 )
 from repostyle.rules.prose._docstring_source import (
-    internal_doc_lines,
-    internal_docstring_constant,
-    internal_has_indented_section_body,
+    doc_lines,
+    docstring_constant,
+    has_indented_section_body,
 )
 from repostyle.rules.prose._prose_sources import (
-    internal_unfenced_margin_lines,
-    internal_walk_docstring_owners,
+    unfenced_margin_lines,
+    walk_docstring_owners,
 )
 from repostyle.rules.prose._prose_units import (
-    InternalSECTION_HEADERS,
+    ACCEPTED_SECTION_HEADERS,
 )
 
 
@@ -44,7 +44,7 @@ def check_no_attributes_block(path: Path, source: str) -> Iterator[Violation]:
     tree = parse_python(path, source)
     if tree is None:
         return
-    for node in internal_walk_docstring_owners(tree):
+    for node in walk_docstring_owners(tree):
         docstring = ast.get_docstring(node, clean=False)
         if docstring is None:
             continue
@@ -79,18 +79,18 @@ def check_invalid_docstring_section(path: Path, source: str) -> Iterator[Violati
     tree = parse_python(path, source)
     if tree is None:
         return
-    for node in internal_walk_docstring_owners(tree):
-        constant = internal_docstring_constant(node)
+    for node in walk_docstring_owners(tree):
+        constant = docstring_constant(node)
         if constant is None:
             continue
-        lines = internal_doc_lines(constant)
-        for index in internal_unfenced_margin_lines(lines):
+        lines = doc_lines(constant)
+        for index in unfenced_margin_lines(lines):
             text = lines[index].text
-            if text in InternalSECTION_HEADERS or not _SECTION_SHAPE_PATTERN.match(
+            if text in ACCEPTED_SECTION_HEADERS or not _SECTION_SHAPE_PATTERN.match(
                 text
             ):
                 continue
-            if not internal_has_indented_section_body(lines, index):
+            if not has_indented_section_body(lines, index):
                 continue
             yield Violation(
                 lines[index].lineno,
@@ -115,14 +115,14 @@ def check_docstring_section_order(path: Path, source: str) -> Iterator[Violation
     tree = parse_python(path, source)
     if tree is None:
         return
-    for node in internal_walk_docstring_owners(tree):
-        constant = internal_docstring_constant(node)
+    for node in walk_docstring_owners(tree):
+        constant = docstring_constant(node)
         if constant is None:
             continue
-        lines = internal_doc_lines(constant)
+        lines = doc_lines(constant)
         latest_rank = -1
         latest_header = ""
-        for index in internal_unfenced_margin_lines(lines):
+        for index in unfenced_margin_lines(lines):
             line = lines[index]
             rank = _SECTION_RANKS.get(line.text)
             if rank is None:
@@ -164,11 +164,11 @@ def check_docstring_section_alias(path: Path, source: str) -> Iterator[Violation
     tree = parse_python(path, source)
     if tree is None:
         return
-    for node in internal_walk_docstring_owners(tree):
-        constant = internal_docstring_constant(node)
+    for node in walk_docstring_owners(tree):
+        constant = docstring_constant(node)
         if constant is None:
             continue
-        for lineno, column, found, canonical in internal_docstring_section_alias_faults(
+        for lineno, column, found, canonical in docstring_section_alias_faults(
             constant
         ):
             yield Violation(
@@ -197,11 +197,11 @@ def fix_docstring_section_alias(
         return source
     source_lines = source.splitlines()
     changed = False
-    for node in internal_walk_docstring_owners(tree):
-        constant = internal_docstring_constant(node)
+    for node in walk_docstring_owners(tree):
+        constant = docstring_constant(node)
         if constant is None:
             continue
-        for lineno, column, found, canonical in internal_docstring_section_alias_faults(
+        for lineno, column, found, canonical in docstring_section_alias_faults(
             constant
         ):
             if lineno in skip_lines:
@@ -228,13 +228,13 @@ def check_duplicate_docstring_section(path: Path, source: str) -> Iterator[Viola
     tree = parse_python(path, source)
     if tree is None:
         return
-    for node in internal_walk_docstring_owners(tree):
-        constant = internal_docstring_constant(node)
+    for node in walk_docstring_owners(tree):
+        constant = docstring_constant(node)
         if constant is None:
             continue
-        lines = internal_doc_lines(constant)
+        lines = doc_lines(constant)
         first_headers: dict[str, str] = {}
-        for index in internal_unfenced_margin_lines(lines):
+        for index in unfenced_margin_lines(lines):
             line = lines[index]
             family = _SECTION_FAMILIES.get(line.text)
             if family is None:
@@ -251,6 +251,5 @@ def check_duplicate_docstring_section(path: Path, source: str) -> Iterator[Viola
 
 
 _SECTION_FAMILIES: dict[str, str] = {
-    header: InternalSECTION_ALIASES.get(header, header)
-    for header in InternalSECTION_HEADERS
+    header: SECTION_ALIASES.get(header, header) for header in ACCEPTED_SECTION_HEADERS
 } | {"Notes:": "Note:", "Examples:": "Example:"}

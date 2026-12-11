@@ -21,7 +21,7 @@ from repostyle.rules._violation import (
 from repostyle.rules.naming.naming import (
     disfavored_gcp_terms_in_prose,
 )
-from repostyle.rules.prose._doc_blocks import InternalDocBlock, internal_doc_blocks
+from repostyle.rules.prose._doc_blocks import DocBlock, doc_blocks
 
 
 def check_disfavored_gcp_term_in_docstrings(
@@ -41,7 +41,7 @@ def check_disfavored_gcp_term_in_docstrings(
     English word, is left to review.
     """
     for lineno, offset, found, preferred in _doc_faults(
-        internal_doc_blocks(path, source), disfavored_gcp_terms_in_prose
+        doc_blocks(path, source), disfavored_gcp_terms_in_prose
     ):
         yield Violation(
             lineno,
@@ -65,9 +65,7 @@ def fix_disfavored_gcp_term_in_docstrings(
         The source with each flagged name rewritten, unchanged when nothing
         rewrites.
     """
-    faults = _doc_faults(
-        internal_doc_blocks(path, source), disfavored_gcp_terms_in_prose
-    )
+    faults = _doc_faults(doc_blocks(path, source), disfavored_gcp_terms_in_prose)
     return _rewrite_faults(source, faults, skip_lines)
 
 
@@ -88,7 +86,7 @@ def check_nonstandard_dash_in_docstrings(
     a negative number, a CLI flag, a bullet marker), so only a dash doing
     sentence work fires.
     """
-    for block in internal_doc_blocks(path, source):
+    for block in doc_blocks(path, source):
         standard = _JAVADOC_DASH if block.is_javadoc else STANDARD_SENTENCE_DASH
         for lineno, offset, found, _ in _doc_faults((block,), _dash_scanner(block)):
             yield Violation(
@@ -115,13 +113,13 @@ def fix_nonstandard_dash_in_docstrings(
     """
     faults = [
         fault
-        for block in internal_doc_blocks(path, source)
+        for block in doc_blocks(path, source)
         for fault in _doc_faults((block,), _dash_scanner(block))
     ]
     return _rewrite_faults(source, faults, skip_lines)
 
 
-def _dash_scanner(block: InternalDocBlock) -> _LineScanner:
+def _dash_scanner(block: DocBlock) -> _LineScanner:
     """Returns the dash scanner for a block's language."""
     return _javadoc_dashes if block.is_javadoc else nonstandard_dashes_in_prose
 
@@ -169,7 +167,7 @@ _LineFault = tuple[int, str, str]
 
 
 def _doc_faults(
-    blocks: Iterable[InternalDocBlock], scanner: _LineScanner
+    blocks: Iterable[DocBlock], scanner: _LineScanner
 ) -> Iterator[tuple[int, int, str, str]]:
     """Yields `(lineno, offset, found, replacement)` per fault `scanner` finds.
 

@@ -65,7 +65,7 @@ To add a language:
 
 1. Register a `Language` record in `languages/_registry.py` with `is_default=False`, so only a repository that lists it under `languages` reads it.
 1. Supply the hooks it has. A `comments` scanner reaches every comment rule at once.
-1. If it has doc comments, segment them into `InternalProseUnit` records and add a branch to `internal_doc_blocks`, which reaches every prose rule that reads doc blocks.
+1. If it has doc comments, segment them into `ProseUnit` records and add a branch to `doc_blocks`, which reaches every prose rule that reads doc blocks.
 1. Dogfood it against a real repository, then list the rules it reaches in a coverage section of `docs/rules.md`, as Java's section does.
 
 A rule that inspects code rather than prose reads one language's syntax and states which language in its docstring.

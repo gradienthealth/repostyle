@@ -24,30 +24,30 @@ from repostyle.rules._violation import (
     RS_UNBACKTICKED_CODE_REFERENCE,
     Violation,
 )
-from repostyle.rules.prose._doc_blocks import internal_doc_blocks
+from repostyle.rules.prose._doc_blocks import doc_blocks
 from repostyle.rules.prose._docstring_edits import (
-    internal_blank_outside_docstring,
-    internal_comment_bullet_lists,
+    blank_outside_docstring,
+    comment_bullet_lists,
 )
 from repostyle.rules.prose._docstring_source import (
-    InternalLITERAL_CONSTANTS,
-    internal_docstring_constant,
-    internal_docstring_prose_units,
+    LITERAL_CONSTANTS,
+    docstring_constant,
+    docstring_prose_units,
 )
 from repostyle.rules.prose._prose_analysis import (
-    internal_docstring_bullet_lists,
-    internal_entry_description,
-    internal_miscased_bullet_items,
-    internal_module_identifiers,
-    internal_name_location,
-    internal_opens_with_lowercase_prose,
-    internal_unbackticked_references,
+    docstring_bullet_lists,
+    entry_description,
+    miscased_bullet_items,
+    module_identifiers,
+    name_location,
+    opens_with_lowercase_prose,
+    unbackticked_references,
 )
 from repostyle.rules.prose._prose_sources import (
-    internal_terminal_punctuation_message,
-    internal_walk_docstring_owners,
+    terminal_punctuation_message,
+    walk_docstring_owners,
 )
-from repostyle.rules.prose._prose_units import InternalProseUnit
+from repostyle.rules.prose._prose_units import ProseUnit
 
 _ORDERED_MARKER_PATTERN = re.compile(r"(?<!\S)(\d+)[.)](?=\s)")
 
@@ -67,7 +67,7 @@ def check_docstring_terminal_punctuation(
     ending in a URL, and a Javadoc block tag, which follows its own convention,
     are exempt.
     """
-    for block in internal_doc_blocks(path, source):
+    for block in doc_blocks(path, source):
         for unit in block.units:
             if unit.kind in _UNPUNCTUATED_KINDS:
                 continue
@@ -77,7 +77,7 @@ def check_docstring_terminal_punctuation(
                 unit.lineno,
                 unit.col,
                 RS_TERMINAL_PUNCTUATION,
-                internal_terminal_punctuation_message(unit.kind),
+                terminal_punctuation_message(unit.kind),
             )
 
 
@@ -104,16 +104,14 @@ def check_lowercase_entry_description(path: Path, source: str) -> Iterator[Viola
     if tree is None:
         return
     source_lines = source.splitlines()
-    for node in internal_walk_docstring_owners(tree):
-        constant = internal_docstring_constant(node)
+    for node in walk_docstring_owners(tree):
+        constant = docstring_constant(node)
         if constant is None:
             continue
-        for unit in internal_docstring_prose_units(constant):
+        for unit in docstring_prose_units(constant):
             if unit.kind != "entry":
                 continue
-            if not internal_opens_with_lowercase_prose(
-                internal_entry_description(unit.text)
-            ):
+            if not opens_with_lowercase_prose(entry_description(unit.text)):
                 continue
             lineno = unit.linenos[0]
             line = source_lines[lineno - 1]
@@ -147,13 +145,13 @@ def check_bullet_item_casing(path: Path, source: str) -> Iterator[Violation]:
     if tree is None:
         return
     source_lines = source.splitlines()
-    for node in internal_walk_docstring_owners(tree):
-        constant = internal_docstring_constant(node)
+    for node in walk_docstring_owners(tree):
+        constant = docstring_constant(node)
         if constant is None:
             continue
-        units = internal_docstring_prose_units(constant)
-        for items in internal_docstring_bullet_lists(units, source_lines):
-            yield from internal_miscased_bullet_items(items)
+        units = docstring_prose_units(constant)
+        for items in docstring_bullet_lists(units, source_lines):
+            yield from miscased_bullet_items(items)
 
 
 def check_bullet_item_casing_in_comments(
@@ -169,8 +167,8 @@ def check_bullet_item_casing_in_comments(
     if path.suffix not in COMMENT_SUFFIXES:
         return
     for block in standalone_comment_blocks(path, source):
-        for items in internal_comment_bullet_lists(block):
-            yield from internal_miscased_bullet_items(items)
+        for items in comment_bullet_lists(block):
+            yield from miscased_bullet_items(items)
 
 
 def check_inline_numbered_list(path: Path, source: str) -> Iterator[Violation]:
@@ -185,8 +183,8 @@ def check_inline_numbered_list(path: Path, source: str) -> Iterator[Violation]:
     if tree is None:
         return
     source_lines = source.splitlines()
-    for node in internal_walk_docstring_owners(tree):
-        constant = internal_docstring_constant(node)
+    for node in walk_docstring_owners(tree):
+        constant = docstring_constant(node)
         if constant is None:
             continue
         markers = list(_numbered_markers(constant, source_lines))
@@ -228,18 +226,16 @@ def _numbered_markers(
     constant: ast.Constant, source_lines: list[str]
 ) -> Iterator[_NumberedMarker]:
     """Yields each ordered marker and whether it sits inline."""
-    for unit in internal_docstring_prose_units(constant):
+    for unit in docstring_prose_units(constant):
         yield from _unit_numbered_markers(unit, constant, source_lines)
 
 
 def _unit_numbered_markers(
-    unit: InternalProseUnit, constant: ast.Constant, source_lines: list[str]
+    unit: ProseUnit, constant: ast.Constant, source_lines: list[str]
 ) -> Iterator[_NumberedMarker]:
     """Yields the ordered markers in one prose unit."""
     for lineno in dict.fromkeys(unit.linenos):
-        line = internal_blank_outside_docstring(
-            source_lines[lineno - 1], lineno, constant
-        )
+        line = blank_outside_docstring(source_lines[lineno - 1], lineno, constant)
         matches = _ORDERED_MARKER_PATTERN.finditer(blank_prose_spans(line))
         for index, match in enumerate(matches):
             is_item_marker = (
@@ -267,7 +263,7 @@ def check_docstring_temporal_markers(path: Path, source: str) -> Iterator[Violat
     is not. This is the mechanical floor under review, which judges the
     ambiguous cases this tight set deliberately leaves out.
     """
-    for block in internal_doc_blocks(path, source):
+    for block in doc_blocks(path, source):
         for unit in block.units:
             for marker in temporal_markers(unit.text):
                 yield Violation(
@@ -297,19 +293,19 @@ def check_unbackticked_code_reference(path: Path, source: str) -> Iterator[Viola
     tree = parse_python(path, source)
     if tree is None:
         return
-    known = internal_module_identifiers(tree) | InternalLITERAL_CONSTANTS
+    known = module_identifiers(tree) | LITERAL_CONSTANTS
     source_lines = source.splitlines()
-    for node in internal_walk_docstring_owners(tree):
-        constant = internal_docstring_constant(node)
+    for node in walk_docstring_owners(tree):
+        constant = docstring_constant(node)
         if constant is None:
             continue
         names: list[str] = []
-        for unit in internal_docstring_prose_units(constant):
-            for name in internal_unbackticked_references(unit, known):
+        for unit in docstring_prose_units(constant):
+            for name in unbackticked_references(unit, known):
                 if name not in names:
                     names.append(name)
         for name in names:
-            lineno, col = internal_name_location(source_lines, constant, name)
+            lineno, col = name_location(source_lines, constant, name)
             yield Violation(
                 lineno,
                 col,

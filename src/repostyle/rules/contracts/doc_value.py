@@ -35,8 +35,8 @@ from repostyle.rules.contracts._function_contracts import (
     internal_split_docstring,
 )
 from repostyle.rules.prose import (
-    internal_field_has_docstring,
-    internal_has_dataclass_decorator,
+    field_has_docstring,
+    has_dataclass_decorator,
 )
 
 
@@ -234,7 +234,7 @@ def _fields_described_in_class_docstring(node: ast.ClassDef) -> Iterator[Violati
     body, documented, _ = internal_split_docstring(docstring)
     for index, stmt in enumerate(node.body):
         name = _field_name(stmt)
-        if name is None or internal_field_has_docstring(node.body, index):
+        if name is None or field_has_docstring(node.body, index):
             continue
         if name in documented or internal_describes_field_as_subject(body, name):
             yield Violation(
@@ -266,7 +266,7 @@ _UNSTORED_ANNOTATIONS = frozenset({"ClassVar", "InitVar"})
 
 def _is_record_class(node: ast.ClassDef) -> bool:
     """Reports whether a class declares a record of annotated fields."""
-    if internal_has_dataclass_decorator(node):
+    if has_dataclass_decorator(node):
         return True
     for decorator in node.decorator_list:
         target = decorator.func if isinstance(decorator, ast.Call) else decorator

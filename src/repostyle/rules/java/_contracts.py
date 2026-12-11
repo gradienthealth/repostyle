@@ -14,7 +14,7 @@ from repostyle.rules._violation import (
     Violation,
 )
 from repostyle.rules.contracts import internal_describes_param_as_subject
-from repostyle.rules.prose import InternalJavadoc, internal_javadoc
+from repostyle.rules.prose import SegmentedJavadoc, segment_javadoc
 from repostyle.rules.structure.signatures import MAX_POSITIONAL_ARGS
 
 
@@ -111,7 +111,7 @@ def check_java_param_described_in_prose(source: str) -> Iterator[Violation]:
     for declaration in java_declarations(source):
         if declaration.kind not in {"method", "constructor"} or declaration.doc is None:
             continue
-        javadoc = internal_javadoc(declaration.doc, source_lines)
+        javadoc = segment_javadoc(declaration.doc, source_lines)
         documented = _tagged_names(javadoc, "@param")
         prose = " ".join(
             unit.text for unit in javadoc.units if unit.kind in {"summary", "body"}
@@ -146,7 +146,7 @@ def check_record_component_tags(source: str) -> Iterator[Violation]:
         if declaration.kind != "record" or declaration.doc is None:
             continue
         documented = _tagged_names(
-            internal_javadoc(declaration.doc, source_lines), "@param"
+            segment_javadoc(declaration.doc, source_lines), "@param"
         )
         for component in declaration.parameters:
             if component.name in documented:
@@ -160,7 +160,7 @@ def check_record_component_tags(source: str) -> Iterator[Violation]:
             )
 
 
-def _tagged_names(javadoc: InternalJavadoc, tag: str) -> frozenset[str]:
+def _tagged_names(javadoc: SegmentedJavadoc, tag: str) -> frozenset[str]:
     """Returns the names the `tag` block tags of a Javadoc comment document."""
     names: set[str] = set()
     for unit in javadoc.units:

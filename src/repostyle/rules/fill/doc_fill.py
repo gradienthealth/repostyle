@@ -43,7 +43,7 @@ from repostyle.rules.fill._string_fill import (
 from repostyle.rules.fill._string_fill import (
     fix_string_fill as fix_string_fill,
 )
-from repostyle.rules.prose import internal_doc_blocks
+from repostyle.rules.prose import doc_blocks
 
 
 def check_doc_fill(path: Path, source: str) -> Iterator[Violation]:
@@ -250,6 +250,6 @@ def _javadoc_double_spaces(path: Path, source: str) -> Iterator[tuple[int, int]]
 
 def _javadoc_scan_lines(path: Path, source: str) -> Iterator[tuple[int, str]]:
     """Yields each blanked Javadoc prose line, none for a non-Java file."""
-    for block in internal_doc_blocks(path, source):
+    for block in doc_blocks(path, source):
         if block.is_javadoc:
             yield from block.scan_lines

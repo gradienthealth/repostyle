@@ -19,7 +19,7 @@ from repostyle.rules._violation import (
 )
 
 
-def internal_is_bullet_continuation(
+def is_bullet_continuation(
     *,
     is_bullet: bool,
     open_item: tuple[int, int, list[str]] | None,
@@ -30,7 +30,7 @@ def internal_is_bullet_continuation(
     return not is_bullet and open_item is not None and (indent > list_indent)
 
 
-def internal_leading_comment_line(
+def leading_comment_line(
     node: ast.AsyncFunctionDef | ast.ClassDef | ast.FunctionDef,
     comments: dict[int, tuple[int, str]],
     source_lines: list[str],
@@ -53,7 +53,7 @@ def internal_leading_comment_line(
     return None
 
 
-def internal_module_summary_comment(
+def module_summary_comment(
     tree: ast.Module, comments: dict[int, tuple[int, str]]
 ) -> Iterator[Violation]:
     """Flags a module whose first prose line is a comment, not a docstring.
@@ -82,7 +82,7 @@ def internal_module_summary_comment(
         return
 
 
-def internal_summary_comment_owners(
+def summary_comment_owners(
     tree: ast.Module,
 ) -> Iterator[ast.AsyncFunctionDef | ast.ClassDef | ast.FunctionDef]:
     """Yields every class and function definition in `tree`."""
@@ -91,9 +91,7 @@ def internal_summary_comment_owners(
             yield node
 
 
-def internal_terminal_insert_index(
-    line: str, lineno: int, constant: ast.Constant
-) -> int:
+def terminal_insert_index(line: str, lineno: int, constant: ast.Constant) -> int:
     """Returns the column on `line` just past a prose unit's last content.
 
     When the closing quote shares the unit's last line, the index lands before
@@ -107,7 +105,7 @@ def internal_terminal_insert_index(
     return len(stripped)
 
 
-def internal_terminal_punctuation_message(kind: str) -> str:
+def terminal_punctuation_message(kind: str) -> str:
     """Returns the fix message for a missing terminal mark on `kind`."""
     subject = {
         "summary": "docstring summary",
@@ -117,7 +115,7 @@ def internal_terminal_punctuation_message(kind: str) -> str:
     return f"{subject} should end with terminal punctuation (`.`, `!`, or `?`)"
 
 
-def internal_unfenced_margin_lines(lines: Sequence[InternalDocLine]) -> Iterator[int]:
+def unfenced_margin_lines(lines: Sequence[DocLine]) -> Iterator[int]:
     """Yields the index of each non-blank margin line outside a fenced block.
 
     The margin lines are where a section header can sit; a section's body,
@@ -133,7 +131,7 @@ def internal_unfenced_margin_lines(lines: Sequence[InternalDocLine]) -> Iterator
             yield index
 
 
-class InternalDocLine(NamedTuple):
+class DocLine(NamedTuple):
     lineno: int
     "1-based source line of this docstring line."
     column: int
@@ -144,7 +142,7 @@ class InternalDocLine(NamedTuple):
     "The line stripped of leading and trailing whitespace."
 
 
-def internal_unfenced_md_lines(source: str) -> Iterator[tuple[int, str]]:
+def unfenced_md_lines(source: str) -> Iterator[tuple[int, str]]:
     """Yields `(index, line)` for each line outside a fenced code block."""
     in_fence = False
     for index, line in enumerate(source.splitlines()):
@@ -156,7 +154,7 @@ def internal_unfenced_md_lines(source: str) -> Iterator[tuple[int, str]]:
 
 
 @lru_cache(maxsize=128)
-def internal_walk_docstring_owners(
+def walk_docstring_owners(
     tree: ast.AST,
 ) -> tuple[ast.AsyncFunctionDef | ast.ClassDef | ast.FunctionDef | ast.Module, ...]:
     """Returns each node in `tree` able to carry a docstring, in walk order."""
