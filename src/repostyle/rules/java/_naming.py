@@ -26,16 +26,12 @@ from repostyle.rules.naming.naming_special import DISCOURAGED_CLASS_SUFFIXES
 def check_java_acronym_as_word(source: str) -> Iterator[Violation]:
     """A Java name writes an acronym as a word: `DicomScp`, not `DICOMScp`.
 
-    Google Java style converts a name to camel case word by word, so an acronym
-    takes one capital like any other word (`XmlHttpRequest`, `customerId`,
-    `supportsIpv6OnIos`). The check fires wherever two or more capitals stand
-    together as one word -- before the next word's capital (`IOException`), at
-    the end of a name or underscore-separated segment (`remoteAE`), or before a
-    digit -- in a declared type, method, field, parameter, or record component.
-    A lone capital before the next word (`getAValue`) is a one-letter word and
-    is left alone. A constant (`UPPER_SNAKE`), an `@Override` method, whose
-    name is fixed by its supertype, and the `IT` suffix of an integration-test
-    class are exempt.
+    Fires on two or more capitals that stand as one word, known acronym or not
+    (`IOException`, `remoteAE`, `customerIDs`), in a declared type, method,
+    field, parameter, or record component. A lone capital (`getAValue`), an
+    `UPPER_SNAKE` constant, an `@Override` method, whose name is fixed by its
+    supertype, and an `IT` suffix after a lowercase letter, which marks an
+    integration-test class, are exempt.
     """
     for name, line, column in _introduced_names(source):
         for run, word in acronym_runs(_INTEGRATION_SUFFIX_PATTERN.sub("", name)):

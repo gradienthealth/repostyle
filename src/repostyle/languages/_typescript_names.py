@@ -19,13 +19,12 @@ class TypeScriptName(NamedTuple):
 
 
 def typescript_names(source: str, *, has_jsx: bool) -> Iterator[TypeScriptName]:
-    """Yields each variable, function, type, and parameter `source` names.
+    """Yields each variable, function, type, and parameter `source` declares.
 
-    A name another module or a service may have fixed is left out: a property,
-    a method, an import, and a shorthand key in a destructuring pattern. A key
-    renamed there (`{ id: rowId }`) yields its new name. Without a parser, some
-    names are missed, such as `b` in `const a = 1, b = 2` and the parameters of
-    an arrow function with an annotated return type.
+    Omits properties, methods, imports, and shorthand keys in a destructuring
+    pattern; a renamed key (`{ id: rowId }`) yields its new name. Misses `b` in
+    `const a = 1, b = 2`, the name of a `function*`, and the parameters of an
+    arrow function with a return type unless the first is `name: Type`.
     """
     code = [
         token
@@ -39,7 +38,7 @@ def typescript_names(source: str, *, has_jsx: bool) -> Iterator[TypeScriptName]:
 
 
 class _NameScanner:
-    """Reads the names introduced at a position in one source's tokens."""
+    """Finds the names declared in one source's tokens, comments removed."""
 
     def __init__(self, code: Sequence[TypeScriptToken]) -> None:
         self._code = code
@@ -70,7 +69,6 @@ class _NameScanner:
             yield from self._pattern(index)
 
     def _declares_next(self, index: int) -> bool:
-        """Reports whether the keyword at `index` declares the next name."""
         followers = _DECLARATION_FOLLOWERS.get(self._code[index].text)
         return (
             followers is not None
@@ -93,7 +91,7 @@ class _NameScanner:
         return self._text(index) == "=" and self._text(index + 1) == ">"
 
     def _is_bound(self, position: int, opener: str) -> bool:
-        """Reports whether a pattern binds the name at `position`."""
+        """Reports whether a pattern opened by `opener` binds `position`."""
         if self._code[position].kind != "ident":
             return False
         before = self._text(position - 1)
@@ -117,13 +115,13 @@ class _NameScanner:
     def _is_lone_parameter(self, index: int) -> bool:
         """Reports whether `index` holds `row` in `row => row.id`.
 
-        A return type (`(): Row => row`) can also stand before the arrow, so
-        only a name after an operator that no type follows counts.
+        A return type (`(): Row => row`) can also stand before the arrow, so a
+        name after a `:` never counts.
         """
         return self._is_arrow(index + 1) and self._text(index - 1) in _BEFORE_ARROW
 
     def _name_start(self, position: int) -> int:
-        """Returns where the name or pattern of the parameter here starts."""
+        """Skips a parameter's decorators, modifiers, and `...`."""
         while self._text(position).startswith("@"):
             position += 1
             while self._text(position) == ".":
@@ -138,7 +136,6 @@ class _NameScanner:
         return position
 
     def _opens_parameters(self, index: int) -> bool:
-        """Reports whether the `(` at `index` opens a parameter list."""
         close = self._closers.get(index)
         if close is None:
             return False
@@ -218,7 +215,7 @@ class _NameScanner:
 
 
 def _closers(code: Sequence[TypeScriptToken]) -> dict[int, int]:
-    """Maps each opening bracket's index to its closing one's."""
+    """Maps each opening bracket's index to its closer's, if it has one."""
     closers: dict[int, int] = {}
     openers: list[int] = []
     for index, token in enumerate(code):
@@ -233,7 +230,6 @@ def _closers(code: Sequence[TypeScriptToken]) -> dict[int, int]:
 
 _VARIABLE_KEYWORDS = frozenset({"const", "let", "var"})
 
-# What follows the name, which tells a declaration from a use of the word
 _DECLARATION_FOLLOWERS = {
     "class": frozenset({"{", "<", "extends", "implements"}),
     "enum": frozenset({"{"}),

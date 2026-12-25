@@ -23,8 +23,7 @@ from repostyle.rules.prose import (
 def check_jsdoc_tag_punctuation(path: Path, source: str) -> Iterator[Violation]:
     """A JSDoc block-tag description ends with terminal punctuation.
 
-    A description is a sentence, `@param name - The rows to count.`, as an
-    `Args:` entry is in Python.
+    A description that ends in a colon or a URL is exempt.
     """
     for unit in _tag_units(path, source):
         if terminal_punctuation_fault(unit.text, is_prose=True) is not None:
@@ -39,8 +38,8 @@ def check_jsdoc_tag_punctuation(path: Path, source: str) -> Iterator[Violation]:
 def check_jsdoc_tag_casing(path: Path, source: str) -> Iterator[Violation]:
     """A JSDoc block-tag description opens with a capital letter.
 
-    A description that opens with a code span, a code name, or a literal such
-    as `true` is left alone.
+    A description that opens with a code span, a code name such as `rowCount`,
+    or a literal such as `true` is exempt.
     """
     source_lines = source.split("\n")
     for unit in _tag_units(path, source):
@@ -62,9 +61,10 @@ _LITERAL_PATTERN = re.compile(r"(?:true|false|null|undefined)\b")
 def check_typescript_export_comment(path: Path, source: str) -> Iterator[Violation]:
     """A `//` comment that documents an export is written as `/** */`.
 
-    Editors show `/** */` where the export is used and ignore `//`. The check
-    fires on a prose comment directly above an exported declaration, and leaves
-    a re-export (`export { a }`, `export * from`) and a copyright notice alone.
+    Fires on a comment directly above an unindented export when its first line
+    is prose: a capital and at least three words. A copyright or license notice
+    on that line and an export list or re-export (`export { a }`,
+    `export * from`) are exempt.
     """
     source_lines = source.split("\n")
     for block in standalone_comment_blocks(path, source):

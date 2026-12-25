@@ -1,8 +1,6 @@
-"""TypeScript implementations of the rules, bound to TypeScript files alone.
+"""TypeScript implementations of the rules.
 
-A rule id names one concern in every language, and each language's convention
-decides what satisfies it. The registry hands these checks only TypeScript and
-TSX files, so they carry no suffix guard of their own.
+The checks expect TypeScript or TSX source and do not guard against others.
 """
 
 from typing import Final

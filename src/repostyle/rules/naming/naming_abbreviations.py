@@ -1,4 +1,4 @@
-"""Banned abbreviations, acronym casing in prose, and identifier words."""
+"""Banned abbreviations, acronym casing, and identifier words."""
 
 import ast
 import re
@@ -132,11 +132,13 @@ def identifier_words(name: str) -> Iterator[str]:
 
 
 def acronym_runs(name: str) -> Iterator[tuple[str, str]]:
-    """Yields `(run, word)` for each acronym in capitals in a camel-case name.
+    """Finds the acronyms written in capitals in a camel-case name.
 
-    The run is the acronym as written and the word its camel-case spelling. A
-    run before a lowercase letter loses its last capital to the next word
-    (`DICOMScp` runs `DICOM`, then `Scp`), and a plural keeps its `s`.
+    A lone capital before `As` or `Is` (`getXAsDouble`) is not an acronym.
+
+    Yields:
+        The acronym as written and its camel-case spelling: `DICOM` and `Dicom`
+        for `DICOMScp`, `IDs` and `Ids` for `rowIDs`.
     """
     for segment in name.split("_"):
         for match in _CAPITALS_PATTERN.finditer(segment):
@@ -152,5 +154,4 @@ def acronym_runs(name: str) -> Iterator[tuple[str, str]]:
 
 _CAPITALS_PATTERN = re.compile(r"[A-Z]{2,}(?:s(?![a-z]))?")
 
-# `getXAsDouble` holds the words `X` and `As`, not a plural acronym
 _WORD_AFTER_LETTER_PATTERN = re.compile(r"[A-Z](?:As|Is)")

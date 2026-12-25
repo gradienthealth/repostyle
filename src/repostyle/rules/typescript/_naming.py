@@ -19,9 +19,9 @@ from repostyle.rules.naming.naming_abbreviations import (
 def check_typescript_acronym_as_word(path: Path, source: str) -> Iterator[Violation]:
     """A name writes an acronym as a word: `userId`, not `userID`.
 
-    Google's style gives an acronym one capital, like any other word
-    (`parseSseLines`, `HttpClient`). The check reads each variable, function,
-    type, and parameter a file declares. A constant (`UPPER_SNAKE`) is exempt.
+    Fires on two or more capitals that stand as one word, known acronym or not,
+    in a declared variable, function, type, or parameter. A name all in
+    capitals (`API_URL`) and a lone capital (`getAValue`) are exempt.
     """
     for name in _names(path, source):
         if name.text.isupper():
@@ -39,11 +39,10 @@ def check_typescript_acronym_as_word(path: Path, source: str) -> Iterator[Violat
 def check_typescript_banned_abbreviation(
     path: Path, source: str
 ) -> Iterator[Violation]:
-    """Flags a declared TypeScript name that drops letters from a known word.
+    """Flags a declared name that drops letters from a known word.
 
-    The vocabulary is RS010's (`idx`, `ctx`, `req`, `res`, ...), matched
-    against each camel-case or underscore word of a variable, function, type,
-    or parameter.
+    Matches `BANNED_ABBREVIATIONS` against each camel-case or underscore word
+    of a variable, function, type, or parameter.
     """
     for name in _names(path, source):
         for word in identifier_words(name.text):

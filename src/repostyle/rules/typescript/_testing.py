@@ -17,9 +17,9 @@ from repostyle.rules._violation import RS_SLEEPY_TEST, Violation
 def check_typescript_sleepy_test(path: Path, source: str) -> Iterator[Violation]:
     """Rejects a fixed wait in a TypeScript test.
 
-    Playwright's `page.waitForTimeout(...)` and an awaited
-    `new Promise((resolve) => setTimeout(resolve, 100))` are both slow and
-    flaky. A delay of zero, which only yields to the event loop, is accepted.
+    Fires on Playwright's `page.waitForTimeout(...)` and on an awaited
+    `new Promise((resolve) => setTimeout(resolve, 100))`, whose executor must
+    be an arrow function that starts with the timer. A delay of zero is exempt.
     """
     language = language_for(path)
     if language is None or not language.is_test_file(path):
@@ -42,7 +42,7 @@ def check_typescript_sleepy_test(path: Path, source: str) -> Iterator[Violation]
 
 
 def _sleep_call(code: Sequence[TypeScriptToken], index: int) -> TypeScriptToken | None:
-    """Returns the fixed wait that starts at `index`, if one does."""
+    """Returns the timer's name token if a fixed wait starts at `index`."""
     if _texts(code, index, 3) == [".", "waitForTimeout", "("]:
         return None if _is_zero(code, index + 3) else code[index + 1]
     if _texts(code, index, 3) != ["await", "new", "Promise"]:
@@ -61,7 +61,6 @@ def _is_zero(code: Sequence[TypeScriptToken], index: int) -> bool:
     return texts[:1] == ["0"] and texts[1:] in ([","], [")"])
 
 
-# An executor that starts by passing its own resolve callback to a timer
 _TIMER_PATTERN = re.compile(
     r"(?:< \w+ > )?\( (?:\( )?(?P<resolve>[\w$]+) [^=]*= > (?:\{ )?"
     + r"(?P<timer>setTimeout) \( (?P=resolve) ,"

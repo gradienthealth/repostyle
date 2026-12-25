@@ -1,8 +1,4 @@
-"""Prose rules for comments and docstrings, and the doc-block model they share.
-
-The package re-exports the doc-block, prose-unit, and Javadoc model that the
-fill, contract, and Java rules build on.
-"""
+"""Prose rules for comments and docstrings, and the doc-block model."""
 
 from repostyle.rules.prose._doc_blocks import (
     doc_blocks as doc_blocks,
