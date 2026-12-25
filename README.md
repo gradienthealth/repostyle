@@ -1,6 +1,6 @@
 # repostyle
 
-`repostyle` enforces repository conventions that ruff cannot express. It ships the `RSnnn` rules listed in [docs/rules.md](docs/rules.md), a shared ruff configuration, and optional hooks for the house lint gate suite.
+`repostyle` enforces repository conventions that ruff cannot express. It ships the `RSnnn` rules listed in [docs/rules.md](docs/rules.md), shared ruff and oxlint configurations, and optional hooks for the house lint gate suite.
 
 The linter has no runtime dependencies. Most rules inspect Python with the standard-library AST and tokenizer. Comment rules also inspect `#` comments in TOML, YAML, and shell files, and `//` comments in Java files once a repository opts Java in.
 
@@ -55,8 +55,9 @@ repostyle explain --all             # Show every rule card.
 | -- | -- |
 | [Rule reference](docs/rules.md) | Rule ids, severities, scope, and ruff overlap. |
 | [Configuration](docs/configuration.md) | Selection, baselines, exclusions, suppressions, fixers, and per-rule settings. |
-| [Gate suite](docs/gates.md) | The shared ruff base and optional third-party hooks. |
+| [Gate suite](docs/gates.md) | The shared ruff and oxlint bases and optional third-party hooks. |
 | [Judgment conventions](docs/judgment-conventions.md) | Review decisions that a linter cannot make. |
+| [TypeScript guide](docs/typescript.md) | Naming, docs, types, and tests in TypeScript and React. |
 | [Development](docs/development.md) | Local setup, architecture, testing, and releases. |
 
 A finding carries the short remediation. Run `repostyle explain RSnnn` when a rule needs rationale or examples.

@@ -1,8 +1,9 @@
 # Lint gate suite
 
-The repository distributes two related layers:
+The repository distributes three related layers:
 
 - `ruff-base.toml` defines the shared ruff rule and formatter baseline.
+- `oxlint-base.json` defines the shared oxlint rules for React and TypeScript.
 - The `repostyle-*` hooks and `repostyle[gates]` extra pin third-party tools at one version for every consuming repository.
 
 ## Extend the ruff base
@@ -14,6 +15,43 @@ target-version = "py311"
 ```
 
 Keep only repository-specific settings, such as the Python target and per-file ignores, in the consuming repository.
+
+## Extend the oxlint base
+
+Copy `oxlint-base.json` to the repository root. Copy `docs/typescript.md` too if the repository should carry the guide. Then add the repository to the `STYLE_SYNC_REPOS` variable. The sync workflow always writes `ruff-base.toml`, and updates the other shared files only where the repository already has a copy.
+
+Extend the base from the web package's `.oxlintrc.json`:
+
+```json
+{
+  "extends": ["../oxlint-base.json"]
+}
+```
+
+Pin oxlint to 1.97 or later. The base turns on whole rule categories, so an upgrade can add new findings.
+
+The base enforces the conventions marked **oxlint** in the [TypeScript guide](typescript.md). Configure these in the consuming repository, because they depend on its paths, framework, or test setup:
+
+- Import boundaries, through `eslint/no-restricted-imports`.
+- `react/only-export-components`, which suits Vite but conflicts with the exports a Next.js page needs.
+- Exemptions for generated code, such as shadcn components in `components/ui/`.
+- `react/rules-of-hooks` turned off for Playwright fixture files, whose `use` callback it mistakes for a hook.
+- `import/no-default-export`, for a repository whose framework does not require default exports.
+- `vitest/no-restricted-vi-methods` with `mock` and `doMock`, for a repository that tests with fakes.
+
+List the files that already exceed `complexity`, `max-lines`, or `max-params` in an override that turns that one rule off, so new files meet the limit:
+
+```json
+{
+  "overrides": [
+    { "files": ["src/App.tsx"], "rules": { "eslint/max-lines": "off" } }
+  ]
+}
+```
+
+Remove a file from the list once it meets the limit.
+
+Where a loop must await each step in order, suppress `no-await-in-loop` on that line and give the reason. The base already allows it in `.spec` files, where Playwright steps run in order. `complexity` counts branches (cyclomatic complexity), so its scores differ from RS012's cognitive complexity.
 
 ## Pair Java with its build-tool gates
 

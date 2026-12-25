@@ -1,0 +1,79 @@
+{
+  "plugins": [
+    "eslint",
+    "oxc",
+    "react",
+    "typescript",
+    "import",
+    "unicorn",
+    "jsx-a11y",
+    "jsdoc",
+    "vitest"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "import/no-unassigned-import": [
+      "error",
+      {
+        "allow": [
+          "**/*.css",
+          "server-only",
+          "client-only",
+          "@testing-library/jest-dom",
+          "@testing-library/jest-dom/**"
+        ]
+      }
+    ],
+    "import/no-cycle": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/consistent-type-imports": [
+      "error",
+      { "disallowTypeAnnotations": false }
+    ],
+    "typescript/ban-ts-comment": [
+      "error",
+      { "ts-expect-error": "allow-with-description" }
+    ],
+    "jsdoc/require-hyphen-before-param-description": "error",
+    "jsdoc/require-property-type": "off",
+    "eslint/no-empty": "error",
+    "vitest/require-mock-type-parameters": "off",
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
+    "eslint/max-params": ["error", { "max": 5 }],
+    "eslint/complexity": ["error", { "max": 15 }],
+    "eslint/max-lines": [
+      "error",
+      { "max": 500, "skipBlankLines": true, "skipComments": true }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["**/*.{test,spec}.{ts,tsx,mts,cts}"],
+      "rules": {
+        "typescript/no-non-null-assertion": "off",
+        "eslint/max-lines": [
+          "error",
+          { "max": 800, "skipBlankLines": true, "skipComments": true }
+        ],
+        "vitest/no-conditional-expect": "error",
+        "vitest/no-identical-title": "error",
+        "vitest/valid-title": [
+          "error",
+          { "disallowedWords": ["should", "correctly", "properly"] }
+        ]
+      }
+    },
+    {
+      "files": ["**/*.spec.{ts,tsx,mts,cts}"],
+      "rules": { "eslint/no-await-in-loop": "off" }
+    }
+  ]
+}
