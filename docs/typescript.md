@@ -35,7 +35,7 @@ export function boxesTouchingEdge(
 ## Names
 
 - Use `camelCase` for values and functions, `PascalCase` for types and components, and `CONSTANT_CASE` for module-level constants.
-- Treat an acronym as a word: `parseSseLines` and `userId`, not `parseSSELines` and `userID`.
+- Treat an acronym as a word: `parseSseLines` and `userId`, not `parseSSELines` and `userID`. A DICOM attribute keeps the standard's spelling, as in `studyInstanceUID` and `patientID`.
 - Spell words out: `index`, `message`, and `response`, not `idx`, `msg`, and `resp`. Common short names stay: `props`, `ref`, `x` and `y`, and `e` for an event in a short handler.
 - Put the unit in a number's name: `POLL_INTERVAL_MS`, not `POLL_INTERVAL`.
 - Name a function that returns a boolean as a question or a statement: `isLocked`, `hasEdits`, `boxTouchesEdge`. React state and props may use plain adjectives such as `open` and `loading`.
