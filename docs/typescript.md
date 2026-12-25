@@ -1,6 +1,6 @@
 # TypeScript guide
 
-Conventions for TypeScript and React code. They follow the [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html) and the house Python style, and this page wins where they differ.
+Conventions for TypeScript and React code. They follow the [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html) and the house Python style, and this page wins where they differ. Each repository decides where files go and what they are called.
 
 A convention marked **oxlint** fails lint in a repository that extends [`oxlint-base.json`](https://github.com/gradienthealth/repostyle/blob/main/docs/gates.md#extend-the-oxlint-base). Reviewers check the rest. Prettier handles formatting.
 
@@ -41,7 +41,6 @@ export function boxesTouchingEdge(
 - Name a function that returns a boolean as a question or a statement: `isLocked`, `hasEdits`, `boxTouchesEdge`. React state and props may use plain adjectives such as `open` and `loading`.
 - Use `fetch` for a remote call that can fail, and `get` for a cheap local lookup. `build` assembles a value in memory, and `create` may write or register something.
 - Name an event prop `onSave` and the function that handles it `handleSave`.
-- Name a module for what it holds. Avoid `utils.ts` and `helpers.ts`, which collect unrelated code.
 
 ## Functions and modules
 
@@ -71,7 +70,7 @@ export function boxesTouchingEdge(
 - Name a test for the behavior it checks, as a present-tense phrase: `it("closes the dialog after a successful upload")`. Leave out "should", "correctly", and "properly" (**oxlint**, in Vitest tests).
 - Name `describe` for the function, component, or state under test.
 - Keep assertions out of branches and `catch` blocks, where they can be skipped (**oxlint**, in Vitest tests). For a union, match the whole shape: `expect(hit).toMatchObject({ kind: "resize", handle: "se" })`.
-- Prefer a fake passed in as an argument to `vi.mock`. Mock a module only when the code under test gives no other way to replace the dependency.
+- Prefer a fake passed in as an argument to `vi.mock`. Mock a module only when the code under test gives no other way to replace the dependency. For an API call, fake the network response, with a tool such as MSW.
 - Find an element by role, then by label or text. Use a test ID only when the element has none of these.
 - Wait for a condition, not a fixed delay. In Playwright, `await expect(dialog).toBeVisible()` retries. In Testing Library, use `await screen.findByRole("dialog")`, or `waitFor` around an assertion that must become true.
 - To check that nothing happens, use fake timers, or wait for a later event that the unwanted one would have preceded.
