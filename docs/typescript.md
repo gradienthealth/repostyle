@@ -70,7 +70,7 @@ export function boxesTouchingEdge(
 - Name a test for the behavior it checks, as a present-tense phrase: `it("closes the dialog after a successful upload")`. Leave out "should", "correctly", and "properly" (**oxlint**, in Vitest tests).
 - Name `describe` for the function, component, or state under test.
 - Keep assertions out of branches and `catch` blocks, where they can be skipped (**oxlint**, in Vitest tests). For a union, match the whole shape: `expect(hit).toMatchObject({ kind: "resize", handle: "se" })`.
-- Prefer a fake passed in as an argument to `vi.mock`. Mock a module only when the code under test gives no other way to replace the dependency. For an API call, fake the network response, with a tool such as MSW.
+- Prefer a fake passed in as an argument to `vi.mock`. Mock a module only when the code under test gives no other way to replace the dependency. When an API client cannot be passed in, fake the network response with a tool such as MSW.
 - Find an element by role, then by label or text. Use a test ID only when the element has none of these.
 - Wait for a condition, not a fixed delay. In Playwright, `await expect(dialog).toBeVisible()` retries. In Testing Library, use `await screen.findByRole("dialog")`, or `waitFor` around an assertion that must become true.
 - To check that nothing happens, use fake timers, or wait for a later event that the unwanted one would have preceded.
