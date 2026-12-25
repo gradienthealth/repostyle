@@ -77,24 +77,28 @@ class TestTypeScriptNaming:
 
 class TestJsdocTags:
     @pytest.mark.parametrize(
-        ("tag", "lines"),
+        ("tag", "casing_lines", "punctuation_lines"),
         [
-            ("@param rows - The rows to count.", ([], [])),
-            ("@returns `true` when open.", ([], [])),
-            ("@returns true when open.", ([], [])),
-            ("@param rows - the rows to count.", ([2], [])),
-            ("@param rows - The rows\n * to count", ([], [3])),
-            ("@returns", ([], [])),
+            ("@param rows - The rows to count.", (), ()),
+            ("@returns `true` when open.", (), ()),
+            ("@returns true when open.", (), ()),
+            ("@param rows - the rows to count.", (2,), ()),
+            ("@param rows - The rows\n * to count", (), (3,)),
+            ("@returns", (), ()),
         ],
         ids=["sentence", "code", "literal", "lowercase", "no_period", "bare"],
     )
     def test_TagDescription_IsASentence(
-        self, tag: str, lines: tuple[list[int], list[int]]
+        self,
+        tag: str,
+        casing_lines: tuple[int, ...],
+        punctuation_lines: tuple[int, ...],
     ) -> None:
         source = f"/**\n * {tag}\n */\n"
-        casing = [v.line for v in check_jsdoc_tag_casing(_PATH, source)]
-        punctuation = [v.line for v in check_jsdoc_tag_punctuation(_PATH, source)]
-        assert (casing, punctuation) == lines
+        casing = tuple(v.line for v in check_jsdoc_tag_casing(_PATH, source))
+        punctuation = tuple(v.line for v in check_jsdoc_tag_punctuation(_PATH, source))
+        assert casing == casing_lines
+        assert punctuation == punctuation_lines
 
 
 class TestExportComment:
