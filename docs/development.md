@@ -57,8 +57,8 @@ A language reaches the rules through three layers, each owning one question:
 
 | Layer | Owns | Example |
 | -- | -- | -- |
-| `languages/` | What the syntax is: comments, block spans, test layout, fill column | `_java.py` lexes Java and yields `//` comments |
-| `rules/prose/_doc_blocks.py` | How a doc comment divides into prose units | `_javadoc.py` segments Javadoc into summary, body, and tag units |
+| `languages/` | What the syntax is: comments, block spans, test layout, fill column | `_java.py` and `_typescript_lexer.py` lex their languages and yield `//` comments |
+| `rules/prose/_doc_blocks.py` | How a doc comment divides into prose units | `_javadoc.py` and `_jsdoc.py` segment a comment into summary, body, and tag units |
 | A rule module | Whether the prose or code is good | RS034 grades every block's summary |
 
 To add a language:

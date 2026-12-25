@@ -10,7 +10,7 @@
   entry: repostyle
   language: python
   language_version: python3.14
-  types_or: [python, markdown, toml, yaml, shell, java]
+  types_or: [python, markdown, toml, yaml, shell, java, ts, tsx]
   # One process for every file: repostyle spreads the files over its own
   # workers and runs the whole-package rules once, where each of pre-commit's
   # parallel batches would rerun them over the whole repo.

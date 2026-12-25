@@ -2,7 +2,7 @@
 
 import ast
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Final
 
@@ -11,7 +11,9 @@ from repostyle.languages import comment_text, extract_comments
 DIRECTIVE_COMMENT_PATTERN: Final = re.compile(
     r"^[ \t]*(!|type:|style:|noqa\b|nosec\b|pragma\b|pylint:|mypy:|pyright:"
     + r"|ruff:|isort:|fmt:|codespell:|noinspection\b|CHECKSTYLE:|@formatter:"
-    + r"|spotless:|NOPMD\b|NOSONAR\b)",
+    + r"|spotless:|NOPMD\b|NOSONAR\b|@ts-|<reference\b|(?:eslint|oxlint|biome)-"
+    + r"|prettier-ignore\b|(?:v8|c8|istanbul) ignore\b|@vitest-environment\b"
+    + r"|#(?:end)?region\b|sourceMappingURL=)",
 )
 
 _CODING_DECLARATION_PATTERN = re.compile(r"coding[:=]\s*[-\w.]+")
@@ -80,6 +82,34 @@ def is_code_fragment(text: str) -> bool:
     return not isinstance(
         parsed.body[0].value, ast.Name | ast.Attribute | ast.Compare | ast.BoolOp
     )
+
+
+def holds_brace_code(comments: Iterable[str]) -> bool:
+    """Reports whether a run of `//` comments holds commented-out code.
+
+    One line that reads as Java or TypeScript marks the whole run, since the
+    lines around it (`name,` or `Save` between two JSX tags) can read as prose
+    alone. A `#` comment never matches: `is_code_fragment` parses those. A
+    prose line that happens to look like code hides its run from the caller,
+    which costs a missed finding rather than a mangled statement.
+    """
+    return any(
+        comment.startswith("//") and _BRACE_CODE_PATTERN.search(comment_text(comment))
+        for comment in comments
+    )
+
+
+_BRACE_CODE_PATTERN = re.compile(
+    r"""(?:[{(\[]|=>)$                      # an opened block, call, or list
+    |^[})\]]+(?:[;,)\]}]|$)                 # a closer
+    |^(?:\{\s*[\w$'"/{]|</?[A-Za-z>]|/>)     # an object or a JSX tag
+    |^[\w$.]+(?:[(\[]|\s*=\s).*;$          # a call or an assignment
+    |=>.*;$                                # an arrow function or its type
+    |^(?:const|let|var|import|export|return|await|throw)\b.*;$
+    |^[\w$]+\??:\s*(?:["'`\[{(\d]|true\b|false\b).*,$  # an object property
+    """,
+    re.VERBOSE,
+)
 
 
 def is_directive_comment(text: str) -> bool:

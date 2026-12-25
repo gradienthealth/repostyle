@@ -50,6 +50,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 
 from repostyle._comment_prose import (
+    holds_brace_code,
     is_code_fragment,
     is_directive_comment,
     is_prose_comment,
@@ -153,14 +154,14 @@ def _comment_terminal_faults(path: Path, source: str) -> Iterator[tuple[int, int
         if not comment.is_trailing:
             continue
         text = comment_text(comment.string)
-        if not is_prose_comment(text):
+        if not is_prose_comment(text) or holds_brace_code((comment.string,)):
             continue
         fault = terminal_punctuation_fault(text, is_prose=has_sentence_boundary(text))
         if fault is not None:
             yield comment.lineno, comment.column, fault
     for block in standalone_comment_blocks(path, source):
         text = " ".join(comment_text(string) for _, _, string in block)
-        if not is_prose_comment(text):
+        if not is_prose_comment(text) or holds_brace_code(c[2] for c in block):
             continue
         is_prose = len(block) > 1 or has_sentence_boundary(text)
         fault = terminal_punctuation_fault(text, is_prose=is_prose)

@@ -1,0 +1,299 @@
+"""Splits TypeScript and JSX source into comment, literal, and code tokens.
+
+One regular expression cannot lex TypeScript: a template literal nests code, a
+`/` opens a regular expression or divides, and JSX text holds quotes and
+slashes that mean nothing. The lexer keeps a stack of the constructs it is
+inside and reads each character by the innermost one. It is not a parser, so it
+leaves each code token as an identifier, a number, or one punctuation
+character.
+"""
+
+import bisect
+import re
+from functools import lru_cache
+from typing import Final, NamedTuple
+
+
+class TypeScriptToken(NamedTuple):
+    kind: str
+    """A `_CODE_PATTERN` group name, `regex`, `template`, `jsx`, or `embed`."""
+    text: str
+    """The token's source text, delimiters included."""
+    line: int
+    """1-based line the token starts on."""
+    column: int
+    """0-based column the token starts at."""
+    end_line: int
+    """1-based line holding the token's last character."""
+
+
+TYPESCRIPT_COMMENT_KINDS: Final = frozenset(
+    {"line_comment", "block_comment", "doc_comment"}
+)
+
+
+@lru_cache(maxsize=128)
+def lex_typescript(source: str) -> tuple[TypeScriptToken, ...]:
+    """Splits TypeScript `source` into comment, literal, and code tokens.
+
+    A template literal's text is a `template` token and a JSX tag's or
+    element's text is a `jsx` token. The braces that embed code in either are
+    `embed` tokens, so a `{` or `}` `op` token always belongs to the code. An
+    unterminated construct runs to the end of its line or the source rather
+    than raising, so a file mid-edit still yields the tokens before the fault.
+
+    Returns:
+        Every token in source order, without whitespace.
+    """
+    return tuple(_Lexer(source).run())
+
+
+class _Lexer:
+    """Reads one source, tracking the constructs the position is inside.
+
+    Each entry of `_modes` is `code` for a plain brace, `embed` for code
+    embedded in a template or JSX, `template` for a template literal, or `tag`
+    and `children` for the two halves of a JSX element.
+    """
+
+    def __init__(self, source: str) -> None:
+        self._source = source
+        self._position = 0
+        self._modes = ["code"]
+        self._tokens: list[TypeScriptToken] = []
+        self._previous: TypeScriptToken | None = None
+        self._line_starts = [0, *(m.end() for m in re.finditer("\n", source))]
+
+    def run(self) -> list[TypeScriptToken]:
+        """Reads the whole source and returns its tokens."""
+        while self._position < len(self._source):
+            mode = self._modes[-1]
+            if mode == "template":
+                self._read_template()
+            elif mode == "tag":
+                self._read_tag()
+            elif mode == "children":
+                self._read_children()
+            else:
+                self._read_code()
+        return self._tokens
+
+    def _brace_kind(self, match: re.Match[str]) -> str:
+        """Returns a match's kind, entering or leaving a brace's mode."""
+        kind = match.lastgroup or "op"
+        if match.group() == "{":
+            self._modes.append("code")
+        elif match.group() == "}" and len(self._modes) > 1:
+            return "embed" if self._modes.pop() == "embed" else kind
+        return kind
+
+    def _closes_itself(self, start: int) -> bool:
+        """Reports whether the tag whose name ends at `start` ends in `/>`."""
+        depth = 0
+        for match in _TAG_SCAN_PATTERN.finditer(self._source, start):
+            text = match.group()
+            if text == "{":
+                depth += 1
+            elif text == "}":
+                depth -= 1
+            elif depth == 0 and text in {"/>", ">"}:
+                return text == "/>"
+        return False
+
+    def _emit(self, kind: str, end: int) -> None:
+        """Appends the token running to `end` and moves past it."""
+        start = self._position
+        line = bisect.bisect_right(self._line_starts, start)
+        token = TypeScriptToken(
+            kind,
+            self._source[start:end],
+            line,
+            start - self._line_starts[line - 1],
+            bisect.bisect_right(self._line_starts, max(start, end - 1)),
+        )
+        self._tokens.append(token)
+        self._position = end
+        if kind not in TYPESCRIPT_COMMENT_KINDS:
+            self._previous = token
+
+    def _is_operand_expected(self) -> bool:
+        """Reports whether a value, not an operator, can come next.
+
+        A `/` there opens a regular expression and a `<` opens a JSX element;
+        anywhere else they divide, compare, or list type arguments.
+        """
+        previous = self._previous
+        if previous is None:
+            return True
+        if previous.kind == "ident":
+            return previous.text in _OPERAND_KEYWORDS
+        return previous.kind in {"op", "embed"} and previous.text not in _OPERAND_ENDS
+
+    def _match(self, pattern: re.Pattern[str]) -> re.Match[str] | None:
+        """Matches `pattern` at the current position."""
+        return pattern.match(self._source, self._position)
+
+    def _opens_element(self) -> bool:
+        """Reports whether the `<` here opens a JSX element.
+
+        A generic arrow function, `<T>(value: T) => value`, looks the same up
+        to its `>`, but only an element closes itself or has a closing tag.
+        """
+        opening = self._match(_ELEMENT_PATTERN)
+        if opening is None:
+            return False
+        name = re.escape(opening.group("name") or "")
+        if re.compile(rf"</\s*{name}\s*>").search(self._source, opening.end()):
+            return True
+        return bool(name) and self._closes_itself(opening.end())
+
+    def _read_children(self) -> None:
+        """Reads JSX text, a child element, an embedded value, or the close."""
+        character = self._source[self._position]
+        if character == "{":
+            self._modes.append("embed")
+            self._emit("embed", self._position + 1)
+            return
+        closing = self._match(_CLOSING_TAG_PATTERN)
+        if closing is not None:
+            _ = self._modes.pop()
+            self._emit("jsx", closing.end())
+            return
+        if character == "<":
+            self._modes.append("tag")
+            self._emit("jsx", self._position + 1)
+            return
+        text = self._match(_CHILD_TEXT_PATTERN)
+        self._emit("jsx", self._position + 1 if text is None else text.end())
+
+    def _read_code(self) -> None:
+        """Reads one token of ordinary code."""
+        character = self._source[self._position]
+        if character == "`":
+            self._modes.append("template")
+            self._emit("template", self._position + 1)
+            return
+        if character in "/<" and self._is_operand_expected():
+            if character == "/" and (regex := self._match(_REGEX_PATTERN)):
+                self._emit("regex", regex.end())
+                return
+            if character == "<" and self._opens_element():
+                self._modes.append("tag")
+                self._emit("jsx", self._position + 1)
+                return
+        match = self._match(_CODE_PATTERN)
+        if match is None or match.lastgroup is None:
+            self._position += 1
+            return
+        if match.lastgroup == "space":
+            self._position = match.end()
+            return
+        self._emit(self._brace_kind(match), match.end())
+
+    def _read_tag(self) -> None:
+        """Reads one piece of a JSX opening tag, from its name to its `>`."""
+        character = self._source[self._position]
+        if character == "{":
+            self._modes.append("embed")
+            self._emit("embed", self._position + 1)
+            return
+        if self._source.startswith("/>", self._position):
+            _ = self._modes.pop()
+            self._emit("jsx", self._position + 2)
+            return
+        if character == ">":
+            self._modes[-1] = "children"
+            self._emit("jsx", self._position + 1)
+            return
+        match = self._match(_TAG_PATTERN)
+        if match is None or match.lastgroup is None:
+            self._emit("jsx", self._position + 1)
+        elif match.lastgroup == "space":
+            self._position = match.end()
+        else:
+            self._emit(match.lastgroup, match.end())
+
+    def _read_template(self) -> None:
+        """Reads a template's text up to `${` or the closing backtick."""
+        match = self._match(_TEMPLATE_TEXT_PATTERN)
+        if match is not None:
+            self._emit("template", match.end())
+            return
+        if self._source.startswith("${", self._position):
+            self._modes.append("embed")
+            self._emit("embed", self._position + 2)
+            return
+        _ = self._modes.pop()
+        self._emit("template", self._position + 1)
+
+
+_STRING = r""""(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?"""
+
+_COMMENTS = (
+    ("space", r"\s+"),
+    ("doc_comment", r"/\*\*(?!/)(?:.*?\*/|.*)"),
+    ("block_comment", r"/\*(?:.*?\*/|.*)"),
+    ("line_comment", r"//[^\n]*"),
+)
+
+
+def _alternation(groups: tuple[tuple[str, str], ...]) -> re.Pattern[str]:
+    """Compiles named groups into one pattern, the first match winning."""
+    return re.compile(
+        "|".join(f"(?P<{name}>{pattern})" for name, pattern in groups), re.DOTALL
+    )
+
+
+_CODE_PATTERN = _alternation(
+    (
+        *_COMMENTS,
+        ("string", _STRING),
+        ("number", r"\.?\d(?:[eE][+-](?=\d)|[\w.])*"),
+        ("ident", r"[#@]?[^\W\d][\w$]*|[#@]?\$[\w$]*"),
+        ("op", r"."),
+    )
+)
+
+# A JSX attribute string has no escapes and may span lines
+_TAG_PATTERN = _alternation((*_COMMENTS, ("jsx", r"""[\w$.:-]+|"[^"]*"|'[^']*'""")))
+
+_REGEX_PATTERN = re.compile(
+    r"/(?![*/])(?:\\[^\n]|\[(?:\\[^\n]|[^\]\\\n])*\]|[^/\\\[\n])+/[a-z]*"
+)
+
+_ELEMENT_PATTERN = re.compile(r"<\s*(?P<name>[A-Za-z_$][\w$.:-]*)?(?=[\s/>{<])")
+
+_TAG_SCAN_PATTERN = re.compile(
+    r"""/\*.*?\*/|//[^\n]*|"[^"]*"|'[^']*'|`(?:\\.|[^`\\])*`|=>|/>|[{}>]""",
+    re.DOTALL,
+)
+
+_TEMPLATE_TEXT_PATTERN = re.compile(r"(?:\\.|\$(?!\{)|[^`\\$])+", re.DOTALL)
+
+_CLOSING_TAG_PATTERN = re.compile(r"<\s*/[^>]*>")
+
+_CHILD_TEXT_PATTERN = re.compile(r"[^<{]+")
+
+# The `<` is the first half of a shift: `1 << bits` opens no element
+_OPERAND_ENDS = frozenset({")", "]", "}", "<"})
+
+_OPERAND_KEYWORDS = frozenset(
+    {
+        "await",
+        "case",
+        "default",
+        "delete",
+        "do",
+        "else",
+        "extends",
+        "in",
+        "instanceof",
+        "new",
+        "of",
+        "return",
+        "throw",
+        "typeof",
+        "void",
+        "yield",
+    }
+)

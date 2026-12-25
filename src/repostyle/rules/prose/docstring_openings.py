@@ -99,7 +99,7 @@ def check_field_comment_as_docstring(path: Path, source: str) -> Iterator[Violat
 
 
 def check_filler_docstring_opening(path: Path, source: str) -> Iterator[Violation]:
-    """A docstring or Javadoc summary may not open with a filler phrase.
+    """A docstring or doc-comment summary may not open with a filler phrase.
 
     A summary's first words name what the unit does. An opening like `This
     function`, `Helper to`, `Used to`, `Simply`, or `Just` restates the
@@ -122,7 +122,7 @@ _FILLER_OPENING_PATTERN = re.compile(
 
 
 def check_imperative_docstring_opening(path: Path, source: str) -> Iterator[Violation]:
-    """A docstring or Javadoc summary opens descriptively, not imperatively.
+    """A docstring or doc-comment summary opens with a descriptive verb.
 
     The house states a unit's own contract in the third person
     (`Returns the lease.`), not as a command (`Return the lease.`), as Google's

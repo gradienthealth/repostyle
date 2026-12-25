@@ -26,7 +26,7 @@ _NAMING_NODES = (
     ast.Name,
 )
 _PROSE_ACRONYM_TOKEN = re.compile(
-    r"(?<![A-Za-z0-9_.-])[A-Za-z][A-Za-z0-9]*(?![A-Za-z0-9_-])(?!\.[A-Za-z0-9])"
+    r"(?<![A-Za-z0-9_./-])[A-Za-z][A-Za-z0-9]*(?![A-Za-z0-9_(-])(?!\.[A-Za-z0-9])"
 )
 
 BANNED_ABBREVIATIONS: Final[frozenset[str]] = frozenset(

@@ -116,7 +116,7 @@ def check_unbackticked_sibling_symbol_in_comments(
 
 
 def check_acronym_casing_in_docstrings(path: Path, source: str) -> Iterator[Violation]:
-    """Flags a known acronym miscased in docstring or Javadoc prose.
+    """Flags a known acronym miscased in docstring or doc-comment prose.
 
     A whole word that case-insensitively matches a known acronym but is not in
     its canonical casing is flagged and, under `--fix`, rewritten to it (`ipv6`
@@ -126,7 +126,7 @@ def check_acronym_casing_in_docstrings(path: Path, source: str) -> Iterator[Viol
     word (`SMART`). A match is whole-word only, so a substring (`ID` in
     `identify`, `NAT` in `nation`), a hyphenated compound (`fhir-ingestor`),
     and a correctly-cased occurrence are left alone. So is code: a backtick
-    span, a Javadoc inline tag, a URL, and the parameter caption leading an
+    span, an inline `{@...}` tag, a URL, and the parameter caption leading an
     `Args:` entry or a block tag, whose name the author spells.
     """
     for lineno, offset, found, canonical in _doc_acronym_faults(path, source):

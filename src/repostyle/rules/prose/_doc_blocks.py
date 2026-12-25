@@ -1,21 +1,22 @@
 """The documentation blocks of a source file, read the same in every language.
 
-A doc block is one unit's documentation: a Python docstring or a Java Javadoc
-comment. A prose rule that grades only what the documentation says -- its mood,
-its punctuation, its spelling of a product name -- reads these blocks instead
-of walking a language's syntax, so it reaches every language that contributes
-them. A rule that needs the documented code itself, such as the parameters an
-`Args:` section must name, still reads that language's syntax.
+A doc block is one unit's documentation: a Python docstring, a Java Javadoc
+comment, or a TypeScript JSDoc comment. A prose rule that grades only what the
+documentation says -- its mood, its punctuation, its spelling of a product name
+-- reads these blocks instead of walking a language's syntax, so it reaches
+every language that contributes them. A rule that needs the documented code
+itself, such as the parameters an `Args:` section must name, still reads that
+language's syntax.
 """
 
 import ast
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
 from repostyle._python_source import parse_python
-from repostyle.languages import JAVA, PYTHON, language_for
+from repostyle.languages import JAVA, PYTHON, TYPESCRIPT, language_for
 from repostyle.rules.prose._docstring_edits import blank_outside_docstring
 from repostyle.rules.prose._docstring_source import (
     docstring_constant,
@@ -26,6 +27,11 @@ from repostyle.rules.prose._javadoc import (
     SegmentedJavadoc,
     javadoc_comments,
     tag_caption_end,
+)
+from repostyle.rules.prose._jsdoc import (
+    SegmentedJsdoc,
+    jsdoc_caption_end,
+    jsdoc_comments,
 )
 from repostyle.rules.prose._prose_analysis import ENTRY_CAPTION_PATTERN
 from repostyle.rules.prose._prose_sources import walk_docstring_owners
@@ -43,8 +49,8 @@ class DocBlock(NamedTuple):
     """The block's summary, body, entry, bullet, and `tag` units in order."""
     scan_lines: tuple[tuple[int, str], ...]
     """Each prose line, full width, with code and captions blanked."""
-    is_javadoc: bool
-    """Whether the block is Javadoc rather than a Python docstring."""
+    is_comment: bool
+    """Whether the block is a `/** */` comment, not a Python docstring."""
 
 
 @lru_cache(maxsize=128)
@@ -52,15 +58,21 @@ def doc_blocks(path: Path, source: str) -> tuple[DocBlock, ...]:
     """Returns every documentation block in `source`, by its file's language.
 
     A Python file contributes the docstring of each module, class, and
-    function, anchored on its owner; a Java file contributes each Javadoc
-    comment, anchored on its opening `/**`. Every other file, and a Python file
-    that does not parse, contributes none.
+    function, anchored on its owner; a Java or TypeScript file contributes each
+    `/** */` comment, anchored on its opening `/**`. Every other file, and a
+    Python file that does not parse, contributes none.
     """
     language = language_for(path)
     if language is PYTHON:
         return tuple(_python_blocks(path, source))
     if language is JAVA:
-        return tuple(_javadoc_block(doc) for doc in javadoc_comments(source))
+        return tuple(
+            _comment_block(doc, tag_caption_end) for doc in javadoc_comments(source)
+        )
+    if language is TYPESCRIPT:
+        return tuple(
+            _comment_block(doc, jsdoc_caption_end) for doc in jsdoc_comments(source)
+        )
     return ()
 
 
@@ -82,7 +94,7 @@ def _python_blocks(path: Path, source: str) -> Iterator[DocBlock]:
             docstring_summary_line(docstring),
             units,
             tuple(_python_scan_lines(units, constant, source_lines)),
-            is_javadoc=False,
+            is_comment=False,
         )
 
 
@@ -120,27 +132,35 @@ def _blank_entry_caption(line: str) -> str:
     return line[:indent] + " " * (end - indent) + line[end:]
 
 
-def _javadoc_block(doc: SegmentedJavadoc) -> DocBlock:
-    """Builds the doc block of one segmented Javadoc comment."""
+def _comment_block(
+    doc: SegmentedJavadoc | SegmentedJsdoc, caption_end: _CaptionEnd
+) -> DocBlock:
+    """Builds the doc block of one segmented `/** */` comment."""
     summary = next((unit.text for unit in doc.units if unit.kind == "summary"), "")
     return DocBlock(
         doc.lineno,
         doc.col,
         summary,
         doc.units,
-        tuple(_javadoc_scan_lines(doc)),
-        is_javadoc=True,
+        tuple(_comment_scan_lines(doc, caption_end)),
+        is_comment=True,
     )
 
 
-def _javadoc_scan_lines(doc: SegmentedJavadoc) -> Iterator[tuple[int, str]]:
-    """Yields each Javadoc prose line with its block-tag caption blanked."""
+# Finds the offset in a block-tag line where the tag's description starts
+_CaptionEnd = Callable[[str], int]
+
+
+def _comment_scan_lines(
+    doc: SegmentedJavadoc | SegmentedJsdoc, caption_end: _CaptionEnd
+) -> Iterator[tuple[int, str]]:
+    """Yields each comment prose line with its block-tag caption blanked."""
     caption_lines = {unit.linenos[0] for unit in doc.units if unit.kind == "tag"}
     prose_lines = sorted({lineno for unit in doc.units for lineno in unit.linenos})
     for lineno in prose_lines:
         line = doc.prose_lines[lineno]
         if lineno in caption_lines:
             start = len(line) - len(line.lstrip())
-            end = start + tag_caption_end(line[start:])
+            end = start + caption_end(line[start:])
             line = line[:start] + " " * (end - start) + line[end:]
         yield lineno, line

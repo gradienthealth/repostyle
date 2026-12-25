@@ -20,14 +20,14 @@ The enabled set is `select` minus `ignore`. `error` promotes selected warnings. 
 
 ```toml
 [tool.repostyle]
-languages = ["python", "markdown", "toml", "yaml", "shell", "java"]
+languages = ["python", "markdown", "toml", "yaml", "shell", "java", "typescript"]
 ```
 
-`languages` lists every language `repostyle` reads, replacing the default of `python`, `markdown`, `toml`, `yaml`, and `shell`. Java is opt-in while its rules settle, so a release that adds Java checks reaches only repositories that listed it. A file in an unlisted language is skipped whether it was walked or passed explicitly, and an unknown name is a configuration error.
+`languages` lists every language `repostyle` reads, replacing the default of `python`, `markdown`, `toml`, `yaml`, and `shell`. Java and TypeScript are opt-in while their rules settle, so a release that adds checks for one reaches only repositories that listed it. `typescript` covers `.ts`, `.tsx`, `.mts`, and `.cts` files; exclude generated ones with `exclude`. A file in an unlisted language is skipped whether it was walked or passed explicitly, and an unknown name is a configuration error.
 
 Set `assertion-library` to `truth` (the default), `assertj`, or `junit` to choose the one library RS071 lets Java tests assert with.
 
-Java comments fill to google-java-format's 100 columns rather than 79, a `// style: ignore[RSnnn]` comment suppresses a finding as `#` does, and Maven's `target/` output beside a `pom.xml` is pruned with the other build directories.
+Java comments fill to google-java-format's 100 columns rather than 79, a `// style: ignore[RSnnn]` comment suppresses a finding as `#` does, and Maven's `target/` output beside a `pom.xml` is pruned with the other build directories. TypeScript comments fill to Prettier's 80 columns and take the same `//` directive.
 
 ## Baseline inherited findings
 

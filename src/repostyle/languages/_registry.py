@@ -14,6 +14,11 @@ from repostyle.languages._python import (
 )
 from repostyle.languages._shell import shell_comments
 from repostyle.languages._toml import toml_comments
+from repostyle.languages._typescript import (
+    is_typescript_test_file,
+    typescript_block_spans,
+    typescript_comments,
+)
 from repostyle.languages._yaml import folded_runs, folded_scalars, yaml_comments
 
 PYTHON: Final = Language(
@@ -69,7 +74,28 @@ JAVA: Final = Language(
     has_identifier_filenames=True,
 )
 
-LANGUAGES: Final[tuple[Language, ...]] = (PYTHON, MARKDOWN, TOML, YAML, SHELL, JAVA)
+# Opt-in for the same reason as Java. Prose fills to Prettier's 80 columns, and
+# each repository decides how to name its files.
+TYPESCRIPT: Final = Language(
+    "typescript",
+    frozenset({".ts", ".tsx", ".mts", ".cts"}),
+    is_default=False,
+    comments=typescript_comments,
+    block_spans=typescript_block_spans,
+    is_test_file=is_typescript_test_file,
+    fill_columns=80,
+    has_identifier_filenames=True,
+)
+
+LANGUAGES: Final[tuple[Language, ...]] = (
+    PYTHON,
+    MARKDOWN,
+    TOML,
+    YAML,
+    SHELL,
+    JAVA,
+    TYPESCRIPT,
+)
 
 DEFAULT_LANGUAGES: Final = frozenset(
     language.name for language in LANGUAGES if language.is_default
