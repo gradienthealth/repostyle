@@ -1,14 +1,17 @@
+import re
 from pathlib import Path
 
 import pytest
 
 from repostyle.languages import (
+    LINTABLE_SUFFIXES,
     TYPESCRIPT,
     block_spans,
     extract_comments,
     lex_typescript,
 )
 from repostyle.rules import (
+    FIXABLE_RULES,
     RS_ACRONYM_CASING,
     RS_COMMENT_TAG_FORMAT,
     RS_DOC_FILL,
@@ -92,6 +95,10 @@ class TestTypeScriptComments:
             "const e = <Foo {...rest} on={(a) => a > 1} />;",
             "const s = `${{ a: `}` }.a}`;",
             "return <T,>x;",
+            "if (x) /['\"`]/.test(y);",
+            "if (x) { go(); }\n/['`]/.test(y);",
+            "const half = i++ / 2 + '/'.length;",
+            "const half = bounds.in / 2 + '/'.length;",
         ],
         ids=[
             "division",
@@ -104,11 +111,20 @@ class TestTypeScriptComments:
             "arrow_in_attribute",
             "object_in_template",
             "unclosed_element",
+            "regex_after_condition",
+            "regex_after_block",
+            "division_after_increment",
+            "division_after_keyword_property",
         ],
     )
     def test_AmbiguousSyntax_KeepsTheCommentAfterIt(self, source: str) -> None:
-        column = len(source) + 1
-        assert _comments(f"{source} // kept\n") == [(1, column, True, "// kept")]
+        kept = [comment[-1] for comment in _comments(f"{source} // kept\n")]
+        assert kept == ["// kept"]
+
+    def test_TypeAssertionOutsideTsx_IsNotAnElement(self) -> None:
+        source = "const x = <T>foo;\n// kept\nconst s = '</T>';\n"
+        comments = extract_comments(Path("web/src/widget.ts"), source)
+        assert [comment.string for comment in comments] == ["// kept"]
 
     def test_CommentInsideATag_IsAComment(self) -> None:
         source = "const e = (\n  <Foo\n    // why\n    a={1}\n  />\n);\n"
@@ -120,7 +136,7 @@ class TestTypeScriptComments:
         ]
 
     def test_JsxAndTemplateBraces_AreNotCodeBraces(self) -> None:
-        tokens = lex_typescript("f(`${a}`, <b c={d}>{e}</b>);")
+        tokens = lex_typescript("f(`${a}`, <b c={d}>{e}</b>);", has_jsx=True)
         assert [t.text for t in tokens if t.kind == "embed"] == ["${", "}"] + [
             "{",
             "}",
@@ -148,6 +164,20 @@ class TestTypeScriptBlockSpans:
         ]
         result = filter_suppressed(_PATH, findings, _MODULE)
         assert [violation.line for violation in result] == [7, 15]
+
+    @pytest.mark.parametrize(
+        ("source", "span"),
+        [
+            ("function f() {}\nwhile (ok) {\n  run();\n}\n", (1, 1)),
+            ("if (ok)\n  run();\nelse {\n  stop();\n}\n", (1, 5)),
+            ("do {\n  run();\n} while (ok);\n", (1, 3)),
+        ],
+        ids=["while_after_function", "else_after_unbraced_if", "do_while"],
+    )
+    def test_FirstStatement_EndsWhereItsKeywordSays(
+        self, source: str, span: tuple[int, int]
+    ) -> None:
+        assert max(s for s in block_spans(_PATH, source) if s[0] == 1) == span
 
 
 class TestTypeScriptLayout:
@@ -220,8 +250,25 @@ class TestTypeScriptCommentRules:
             "Shown.map((x) => {\n//   Draw,\n// });",
             '{ name: "a", value: 1 },\n// { name: "b", value: 2 },',
             "SetFilters: (filters: Filters) => void;",
+            "const a = 1\n// const b = 2",
+            "const x = 1; // first\n// const y = 2; // second",
+            'const api = "GCP";',
+            'const s = "foo.  bar";',
+            "Remove(first)\n// remove(second)",
         ],
-        ids=["statements", "block", "jsx", "callback", "objects", "arrow_type"],
+        ids=[
+            "statements",
+            "block",
+            "jsx",
+            "callback",
+            "objects",
+            "arrow_type",
+            "no_semicolons",
+            "trailing_notes",
+            "acronym_name",
+            "double_space",
+            "calls",
+        ],
     )
     def test_CommentedOutCode_IsNotRewritten(self, tmp_path: Path, code: str) -> None:
         source = f"// {code}\nrun();\n"
@@ -236,6 +283,55 @@ class TestTypeScriptCommentRules:
         )
 
 
+class TestTypeScriptFixSafety:
+    @pytest.mark.parametrize(
+        "source",
+        [
+            'if (ok) {} /[//]/.test("GCP");\n',
+            'if (ok) /[//]/.test("GCP");\n',
+            'const e = <Box<string> data="a\n// GCP\n" />;\n',
+            'const e = <Box<A<string>> data="a\n// GCP\n">it\'s</Box>;\n',
+            'const x = "a\u2028b";\n// This is short\n// and this is longer.\n',
+            "const r = a! / 2; // style: ignore-file[RS050]\n// GCP\n",
+        ],
+        ids=[
+            "regex_after_block",
+            "regex_after_condition",
+            "generic_element",
+            "nested_generic_element",
+            "unicode_line_separator",
+            "directive_after_non_null_division",
+        ],
+    )
+    def test_CodeThatLooksLikeAComment_IsNotRewritten(
+        self, tmp_path: Path, source: str
+    ) -> None:
+        assert _fixed(tmp_path, source) == source
+
+    @pytest.mark.parametrize(
+        ("name", "source"),
+        [
+            ("a.py", 'x = "a\fHi.  Bye"\n# Hello.  Test\n'),
+            ("A.java", 'class X { String x = "a\fHi.  Bye"; }\n// Hello.  Test\n'),
+            ("B.java", '// String api = "GCP";\n// String foo = "bar";\n'),
+        ],
+        ids=["python_form_feed", "java_form_feed", "java_commented_out_code"],
+    )
+    def test_SharedFixers_LeaveOtherLanguagesCodeAlone(
+        self, tmp_path: Path, name: str, source: str
+    ) -> None:
+        assert _fixed(tmp_path, source, name) == source
+
+
+class TestPreCommitHook:
+    def test_FileFilter_MatchesEveryLintedSuffix(self) -> None:
+        hooks = Path(__file__).resolve().parent.parent / ".pre-commit-hooks.yaml"
+        declared = re.search(r"files: '(.+)'", hooks.read_text(encoding="utf-8"))
+        assert declared is not None
+        pattern = re.compile(declared.group(1))
+        assert [s for s in LINTABLE_SUFFIXES if not pattern.search(f"a{s}")] == []
+
+
 def _comments(source: str) -> list[tuple[int, int, bool, str]]:
     return [
         (comment.lineno, comment.column, comment.is_trailing, comment.string)
@@ -243,9 +339,9 @@ def _comments(source: str) -> list[tuple[int, int, bool, str]]:
     ]
 
 
-def _fixed(directory: Path, source: str) -> str:
-    """Returns `source` after every fixer has run over it as a `.tsx` file."""
-    path = directory / "widget.tsx"
+def _fixed(directory: Path, source: str, name: str = "widget.tsx") -> str:
+    """Returns `source` after every fixer has run over it."""
+    path = directory / name
     _ = path.write_text(source, encoding="utf-8")
-    _ = fix_path(path, frozenset({"RS009", "RS030", "RS054", "RS061"}))
+    _ = fix_path(path, FIXABLE_RULES)
     return path.read_text(encoding="utf-8")

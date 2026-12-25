@@ -10,18 +10,33 @@ from colliding with ruff's own suppression handling.
 
 A block directive attaches to the first block starting on or after its own
 line, so it reads either above a definition or trailing the definition's
-opening line. A block is a statement in Python and a folded (`>`) scalar in
-YAML, the span RS009 reads prose from. The directive covers its own line alone
-where no block follows it, and in a file that has neither: a TOML or shell
-file, or a Python file that does not parse.
+opening line. A block is a statement in Python, Java, and TypeScript, and a
+folded (`>`) scalar in YAML, the span RS009 reads prose from. The directive
+covers its own line alone where no block follows it, and in a file that has
+neither: a TOML or shell file, or a Python file that does not parse.
+
+Commented-out Java and TypeScript is suppressed for the prose rules without a
+directive.
 """
 
 import re
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
+from repostyle._comment_prose import commented_code_spans
 from repostyle.languages import block_spans, extract_comments
-from repostyle.rules import Violation
+from repostyle.rules import (
+    RS_ACRONYM_CASING_IN_PROSE,
+    RS_BULLET_ITEM_CASING,
+    RS_DISFAVORED_GCP_TERM,
+    RS_DOC_FILL,
+    RS_DOUBLE_SPACE_AFTER_PERIOD,
+    RS_GLUED_CODE_SPAN,
+    RS_NONSTANDARD_DASH,
+    RS_TEMPORAL_MARKER,
+    RS_TERMINAL_PUNCTUATION,
+    Violation,
+)
 
 _RULE_LIST = r"(?:\[([\sA-Z0-9,]*)\])?"
 # Either comment marker may introduce a directive, and a directive may follow
@@ -65,6 +80,8 @@ def suppressed_lines(path: Path, source: str, rule: str) -> tuple[bool, frozense
 
 def _parse(path: Path, source: str) -> _Suppressions:
     suppressions = _Suppressions()
+    for start, end in commented_code_spans(path, source):
+        suppressions.add_span(start, end, _PROSE_RULES)
     spans = block_spans(path, source)
     for comment in extract_comments(path, source):
         file_match = _FILE_DIRECTIVE.search(comment.string)
@@ -82,6 +99,23 @@ def _parse(path: Path, source: str) -> _Suppressions:
                 comment.lineno, comment.lineno, _listed_rules(line_match.group(1))
             )
     return suppressions
+
+
+# The rules that grade or rewrite a comment's prose. They skip commented-out
+# code, which a rewrite would break for whoever restores it.
+_PROSE_RULES = frozenset(
+    {
+        RS_ACRONYM_CASING_IN_PROSE,
+        RS_BULLET_ITEM_CASING,
+        RS_DISFAVORED_GCP_TERM,
+        RS_DOC_FILL,
+        RS_DOUBLE_SPACE_AFTER_PERIOD,
+        RS_GLUED_CODE_SPAN,
+        RS_NONSTANDARD_DASH,
+        RS_TEMPORAL_MARKER,
+        RS_TERMINAL_PUNCTUATION,
+    }
+)
 
 
 def _attached_span(spans: tuple[tuple[int, int], ...], lineno: int) -> tuple[int, int]:

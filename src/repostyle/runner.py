@@ -342,18 +342,21 @@ def lint_package(
 def fix_path(path: Path, enabled: AbstractSet[str]) -> bool:
     """Applies each enabled fixable rule to `path` in place, reporting change.
 
-    A no-op unless a fixable rule is enabled and `path` is a Python, markdown,
-    TOML, YAML, or shell file. The fixers run in `FIXERS` order, each handed
-    the output of the last; a comment fixer reaches every language the matching
-    check reads, while a docstring fixer acts on Python alone. A whole-file
-    ignore directive leaves the file untouched for that rule, and a per-line
-    suppression leaves its line untouched.
+    A no-op unless a fixable rule is enabled and `path` is in a language
+    repostyle reads. The fixers run in `FIXERS` order, each handed the output
+    of the last. A comment fixer reaches every language with comments, and a
+    docstring fixer reaches Javadoc and JSDoc where its rule reads them. A
+    whole-file ignore directive leaves the file untouched for that rule, and a
+    per-line suppression leaves its line untouched. A file holding a line break
+    other than a newline, such as a form feed, is left alone.
     """
     if not enabled & FIXABLE_RULES or path.suffix not in LINTABLE_SUFFIXES:
         return False
     try:
         source = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
+        return False
+    if _has_unusual_line_breaks(source):
         return False
     original = source
     for rule_id, fixer in FIXERS:
@@ -367,3 +370,14 @@ def fix_path(path: Path, enabled: AbstractSet[str]) -> bool:
         return False
     _ = path.write_text(source, encoding="utf-8")
     return True
+
+
+def _has_unusual_line_breaks(source: str) -> bool:
+    """Reports whether `str.splitlines` splits `source` at more than newlines.
+
+    A lexer counts newlines alone, while the fixers index the lines
+    `splitlines` returns. Where the two disagree, a fixer handed a comment's
+    line number would edit some other line.
+    """
+    lines = source.removesuffix("\n").split("\n")
+    return bool(source) and len(source.splitlines()) != len(lines)

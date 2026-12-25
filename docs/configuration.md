@@ -178,13 +178,15 @@ def parse_bundle(raw: str) -> Bundle:
 # style: ignore-file[RS066]
 ```
 
-Omit the brackets to suppress every rule in the directive's scope. A block directive covers the next Python statement, including decorators and its body, or the next YAML folded scalar. In other file types it falls back to its own line.
+Omit the brackets to suppress every rule in the directive's scope. A block directive covers the next Python, Java, or TypeScript statement, including its decorators or annotations and its body, or the next YAML folded scalar. TypeScript statements must end in a semicolon, as Prettier writes them; without one, the block runs on into the next statement. In other file types the directive falls back to its own line.
 
 ## Fix safe findings
 
 ```bash
 repostyle --fix .
 ```
+
+A file that holds a line break other than a newline, such as a form feed or a Unicode line separator, is left alone.
 
 The fixer supports these rules:
 
@@ -195,7 +197,7 @@ The fixer supports these rules:
 | RS030 | Adds terminal punctuation. |
 | RS049 | Restores canonical acronym casing. |
 | RS050 | Uses the current Google Cloud term. |
-| RS054 | Uses the spaced `--` sentence dash. |
+| RS054 | Uses the spaced `--` sentence dash, or `—` in Javadoc and JSDoc. |
 | RS058 | Uses the canonical docstring section header. |
 | RS061 | Collapses double spaces after sentence-ending punctuation. |
 | RS072 | Refills prose split across adjacent string literals, keeping the string's value. |

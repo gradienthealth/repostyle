@@ -1,7 +1,7 @@
 """The registered languages and the per-file dispatch over their hooks."""
 
 from collections.abc import Iterator
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import Final
 
@@ -78,13 +78,21 @@ JAVA: Final = Language(
 # each repository decides how to name its files.
 TYPESCRIPT: Final = Language(
     "typescript",
-    frozenset({".ts", ".tsx", ".mts", ".cts"}),
+    frozenset({".ts", ".mts", ".cts"}),
     is_default=False,
     comments=typescript_comments,
     block_spans=typescript_block_spans,
     is_test_file=is_typescript_test_file,
     fill_columns=80,
     has_identifier_filenames=True,
+)
+
+# TypeScript with JSX. It shares the name `typescript`, so configuration and
+# rule tables treat the two as one language; only the lexing differs.
+TSX: Final = TYPESCRIPT._replace(
+    suffixes=frozenset({".tsx"}),
+    comments=partial(typescript_comments, has_jsx=True),
+    block_spans=partial(typescript_block_spans, has_jsx=True),
 )
 
 LANGUAGES: Final[tuple[Language, ...]] = (
@@ -95,6 +103,7 @@ LANGUAGES: Final[tuple[Language, ...]] = (
     SHELL,
     JAVA,
     TYPESCRIPT,
+    TSX,
 )
 
 DEFAULT_LANGUAGES: Final = frozenset(

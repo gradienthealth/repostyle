@@ -157,8 +157,8 @@ The other rules read Python syntax and do not read Java.
 
 A repository that lists `typescript` under `languages` gets these rules on its TypeScript and TSX sources. They cover the prose that oxlint does not read; [the TypeScript guide](typescript.md) covers the rest.
 
-- **Every comment rule** reads `//` comments, filling to Prettier's 80 columns rather than 79. Block comments, including `{/* */}` between JSX elements, are not read. RS009 and RS030 skip a run of comments that holds commented-out code, in Java as well.
-- **RS023, RS030, RS034, RS045, RS049, RS050, RS054, and RS061** read JSDoc the way they read a docstring. A `{@link}` tag counts as a code span, while fenced code, headings, tables, and tags such as `@example` that hold no prose are skipped. RS054's JSDoc dash is the spaced em dash `—`, since editors render JSDoc as Markdown; `//` comments keep the house `--`.
+- **Every comment rule** reads `//` comments, filling to Prettier's 80 columns rather than 79. Block comments, including `{/* */}` between JSX elements, are not read. The prose rules skip a run of comments that looks like commented-out code, in Java as well, so `--fix` does not rewrite it. RS022 and RS055 still read those runs.
+- **RS023, RS030, RS034, RS045, RS049, RS050, RS054, and RS061** read JSDoc the way they read a docstring. A `{@link}` tag counts as a code span, while fenced code, headings, tables, and block tags such as `@example` that hold no prose are skipped. RS054's JSDoc dash is the spaced em dash `—`, since editors render JSDoc as Markdown; `//` comments keep the house `--`.
 - **RS033** exempts a TypeScript file, since each repository chooses its own file names.
 
 RS009 does not fill JSDoc, and no rule reads TypeScript names or statements.

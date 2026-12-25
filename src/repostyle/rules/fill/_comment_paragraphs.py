@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._ast_helpers import walk_tree
-from repostyle._comment_prose import DIRECTIVE_COMMENT_PATTERN, holds_brace_code
+from repostyle._comment_prose import DIRECTIVE_COMMENT_PATTERN
 from repostyle._python_source import parse_python
 from repostyle._source_edits import EMPTY_LINES, join_source_lines
 from repostyle.languages import (
@@ -100,18 +100,8 @@ def _comment_blocks(
     """Yields runs of adjacent own-line comments at the same column.
 
     A directive comment, or a gap in line or column, closes the open run and
-    starts a new one. A run holding commented-out Java or TypeScript is not
-    yielded, since a rewrap would join its statements.
+    starts a new one.
     """
-    for block in _comment_runs(path, source, source_lines):
-        if not holds_brace_code(line.rendered.lstrip() for line in block):
-            yield block
-
-
-def _comment_runs(
-    path: Path, source: str, source_lines: list[str]
-) -> Iterator[list[FillLine]]:
-    """Yields every run of adjacent own-line comments at the same column."""
     block: list[FillLine] = []
     previous: tuple[int, int] | None = None
     for comment in extract_comments(path, source):

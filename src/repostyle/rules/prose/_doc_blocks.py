@@ -10,13 +10,13 @@ language's syntax.
 """
 
 import ast
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator, Mapping
 from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
 from repostyle._python_source import parse_python
-from repostyle.languages import JAVA, PYTHON, TYPESCRIPT, language_for
+from repostyle.languages import JAVA, PYTHON, TSX, TYPESCRIPT, language_for
 from repostyle.rules.prose._docstring_edits import blank_outside_docstring
 from repostyle.rules.prose._docstring_source import (
     docstring_constant,
@@ -28,11 +28,7 @@ from repostyle.rules.prose._javadoc import (
     javadoc_comments,
     tag_caption_end,
 )
-from repostyle.rules.prose._jsdoc import (
-    SegmentedJsdoc,
-    jsdoc_caption_end,
-    jsdoc_comments,
-)
+from repostyle.rules.prose._jsdoc import SegmentedJsdoc, jsdoc_comments
 from repostyle.rules.prose._prose_analysis import ENTRY_CAPTION_PATTERN
 from repostyle.rules.prose._prose_sources import walk_docstring_owners
 from repostyle.rules.prose._prose_units import ProseUnit
@@ -67,11 +63,13 @@ def doc_blocks(path: Path, source: str) -> tuple[DocBlock, ...]:
         return tuple(_python_blocks(path, source))
     if language is JAVA:
         return tuple(
-            _comment_block(doc, tag_caption_end) for doc in javadoc_comments(source)
+            _comment_block(doc, _javadoc_scan_lines(doc))
+            for doc in javadoc_comments(source)
         )
-    if language is TYPESCRIPT:
+    if language in (TYPESCRIPT, TSX):
         return tuple(
-            _comment_block(doc, jsdoc_caption_end) for doc in jsdoc_comments(source)
+            _comment_block(doc, doc.prose_lines)
+            for doc in jsdoc_comments(source, has_jsx=language is TSX)
         )
     return ()
 
@@ -133,34 +131,27 @@ def _blank_entry_caption(line: str) -> str:
 
 
 def _comment_block(
-    doc: SegmentedJavadoc | SegmentedJsdoc, caption_end: _CaptionEnd
+    doc: SegmentedJavadoc | SegmentedJsdoc, prose_lines: Mapping[int, str]
 ) -> DocBlock:
     """Builds the doc block of one segmented `/** */` comment."""
     summary = next((unit.text for unit in doc.units if unit.kind == "summary"), "")
+    scanned = sorted({lineno for unit in doc.units for lineno in unit.linenos})
     return DocBlock(
         doc.lineno,
         doc.col,
         summary,
         doc.units,
-        tuple(_comment_scan_lines(doc, caption_end)),
+        tuple((lineno, prose_lines[lineno]) for lineno in scanned),
         is_comment=True,
     )
 
 
-# Finds the offset in a block-tag line where the tag's description starts
-_CaptionEnd = Callable[[str], int]
-
-
-def _comment_scan_lines(
-    doc: SegmentedJavadoc | SegmentedJsdoc, caption_end: _CaptionEnd
-) -> Iterator[tuple[int, str]]:
-    """Yields each comment prose line with its block-tag caption blanked."""
-    caption_lines = {unit.linenos[0] for unit in doc.units if unit.kind == "tag"}
-    prose_lines = sorted({lineno for unit in doc.units for lineno in unit.linenos})
-    for lineno in prose_lines:
-        line = doc.prose_lines[lineno]
-        if lineno in caption_lines:
-            start = len(line) - len(line.lstrip())
-            end = start + caption_end(line[start:])
-            line = line[:start] + " " * (end - start) + line[end:]
-        yield lineno, line
+def _javadoc_scan_lines(doc: SegmentedJavadoc) -> Mapping[int, str]:
+    """Returns each Javadoc prose line with its block-tag caption blanked."""
+    lines = dict(doc.prose_lines)
+    for lineno in {unit.linenos[0] for unit in doc.units if unit.kind == "tag"}:
+        line = lines[lineno]
+        start = len(line) - len(line.lstrip())
+        end = start + tag_caption_end(line[start:])
+        lines[lineno] = " " * end + line[end:]
+    return lines

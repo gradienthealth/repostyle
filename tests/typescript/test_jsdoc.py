@@ -3,9 +3,11 @@ from pathlib import Path
 import pytest
 
 from repostyle.rules import (
+    FIXABLE_RULES,
     RS_TERMINAL_PUNCTUATION,
     check_acronym_casing_in_docstrings,
     check_disfavored_gcp_term_in_docstrings,
+    check_docstring_temporal_markers,
     check_docstring_terminal_punctuation,
     check_double_space_after_period,
     check_filler_docstring_opening,
@@ -33,6 +35,14 @@ _DOCUMENTED = """\
  * ```ts
  * const gcp = widget.count()
  * ```
+ *
+ * Name | Value
+ * --- | ---
+ * gcp | 1
+ *
+ * ~~~ts
+ * const gcp = "```"
+ * ~~~
  *
  * @param {string} gcp - The rows to count.
  * @param [limit] - The most rows to read.
@@ -71,7 +81,7 @@ class TestJsdocSegmentation:
     def test_TagDescription_IsProseButItsCaptionIsNot(self) -> None:
         source = _DOCUMENTED.replace("The rows to count", "The gcp rows")
         violations = list(check_disfavored_gcp_term_in_docstrings(_PATH, source))
-        assert [v.line for v in violations] == [18]
+        assert [v.line for v in violations] == [26]
 
     @pytest.mark.parametrize(
         "comment",
@@ -87,8 +97,30 @@ class TestJsdocSegmentation:
         source = f"{comment}\nexport const x = 1;\n"
         assert list(check_docstring_terminal_punctuation(_PATH, source)) == []
 
+    @pytest.mark.parametrize(
+        "comment",
+        [
+            "/** @param {{x: number, y: number}} gcp - Hello. */",
+            "/** @param previously - Value. */",
+            "/** Uses `x.  y` here. */",
+        ],
+        ids=["nested_type", "parameter_named_like_prose", "inline_code"],
+    )
+    def test_CodeInsideProse_IsNotRewrittenOrFlagged(
+        self, tmp_path: Path, comment: str
+    ) -> None:
+        path = tmp_path / "widget.ts"
+        _ = path.write_text(f"{comment}\n", encoding="utf-8")
+        assert not fix_path(path, FIXABLE_RULES)
+        assert list(check_docstring_temporal_markers(path, comment)) == []
+
 
 class TestJsdocRules:
+    def test_SummaryTag_IsGradedAsTheSummary(self) -> None:
+        source = "/** @summary Return the count */\n"
+        assert len(list(check_imperative_docstring_opening(_PATH, source))) == 1
+        assert len(list(check_docstring_terminal_punctuation(_PATH, source))) == 1
+
     def test_ImperativeSummary_IsFlagged(self) -> None:
         source = "/** Return the count. */\n"
         assert len(list(check_imperative_docstring_opening(_PATH, source))) == 1

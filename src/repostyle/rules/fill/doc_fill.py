@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._ast_helpers import walk_tree
+from repostyle._prose_text import blank_prose_spans
 from repostyle._python_source import parse_python
 from repostyle._source_edits import EMPTY_LINES, join_source_lines
 from repostyle.languages import COMMENT_SUFFIXES
@@ -230,8 +231,9 @@ def _doc_comment_double_spaces(path: Path, source: str) -> Iterator[tuple[int, i
     leaves behind never read as a second space.
     """
     source_lines = source.splitlines()
-    for lineno, prose in _doc_comment_scan_lines(path, source):
+    for lineno, scanned in _doc_comment_scan_lines(path, source):
         line = source_lines[lineno - 1]
+        prose = blank_prose_spans(scanned)
         for match in DOUBLE_SPACE_RE.finditer(line):
             if prose[match.start() : match.end()] == match.group():
                 yield lineno, match.start()
