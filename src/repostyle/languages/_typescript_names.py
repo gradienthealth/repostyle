@@ -110,7 +110,7 @@ class _NameScanner:
         )
 
     def _is_function_keyword(self, index: int) -> bool:
-        """Reports whether `index` follows `function`, or `function` and a name."""
+        """Reports whether `function`, named or not, comes before `index`."""
         texts = [self._text(index - offset) for offset in (1, 2, 3)]
         return "function" in texts[:2] and texts[texts.index("function") + 1] != "."
 
@@ -198,6 +198,9 @@ class _NameScanner:
                     yield self._code[position]
                 position += 1
 
+    def _text(self, index: int) -> str:
+        return self._code[index].text if 0 <= index < len(self._code) else ""
+
     def _type_arguments_end(self, position: int, stop: int) -> int:
         """Returns the end of the call's type arguments at the `<` here.
 
@@ -212,9 +215,6 @@ class _NameScanner:
             if self._code[end].kind != "ident" and text not in _TYPE_OPERATORS:
                 break
         return position + 1
-
-    def _text(self, index: int) -> str:
-        return self._code[index].text if 0 <= index < len(self._code) else ""
 
 
 def _closers(code: Sequence[TypeScriptToken]) -> dict[int, int]:
