@@ -79,6 +79,9 @@ class TestTypeScriptNaming:
             ("displaySetUID", "Uid"),
             ("studyInstanceUIDFromURL", "Url"),
             ("patientIDE", "Ide"),
+            ("studyInstanceUIDsCSV", "Csv"),
+            ("SOPInstanceStatusURL", "Url"),
+            ("MRStudyInstanceUID", "Mr"),
         ],
     )
     def test_CapitalizedAcronym_IsFlagged(self, name: str, word: str) -> None:
@@ -105,6 +108,7 @@ class TestTypeScriptNaming:
             "seriesInstanceUIDToRow",
             "_studyInstanceUID",
             "study_PatientID",
+            "getAStudyInstanceUID",
         ],
     )
     def test_DicomKeyword_KeepsItsSpelling(self, name: str) -> None:

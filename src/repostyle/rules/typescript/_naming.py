@@ -23,7 +23,8 @@ def check_typescript_acronym_as_word(path: Path, source: str) -> Iterator[Violat
     Fires on two or more capitals that stand as one word, known acronym or not,
     in a declared variable, function, type, or parameter. A name all in
     capitals (`API_URL`) and a lone capital (`getAValue`) are exempt, and so is
-    a DICOM attribute keyword (`studyInstanceUID`), alone or among other words.
+    a DICOM attribute keyword (`studyInstanceUID`, `selectedPatientID`) unless
+    it touches another word in capitals (`patientIDURL`).
     """
     for name in _names(path, source):
         if name.text.isupper() or not any(acronym_runs(name.text)):

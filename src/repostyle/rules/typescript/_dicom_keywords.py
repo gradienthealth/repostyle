@@ -8,26 +8,29 @@ from importlib.resources import files
 def without_dicom_keywords(name: str) -> str:
     """Replaces each DICOM keyword in a camel-case name with a plain word.
 
-    A keyword counts as the standard writes it (`StudyInstanceUID`), in camel
-    case at the start of a name (`studyInstanceUID`, `sopInstanceUID`), and in
-    the plural.
+    Finds a keyword, singular or plural, as the standard writes it
+    (`StudyInstanceUID`), or in camel case (`sopInstanceUID`) where a name or
+    an underscore-separated part of one starts. Misses a keyword whose capitals
+    run into another word's (`patientIDURL`).
     """
     return _keyword_pattern().sub("Keyword", name)
 
 
 @cache
 def _keyword_pattern() -> re.Pattern[str]:
-    # The PS3.6 keywords that contain an acronym, retired ones included. Those
-    # all in capitals (`UID`) are left out, since they are not attribute names
-    # once other words surround them.
+    # The keywords in DICOM PS3.6 that contain an acronym, retired ones
+    # included, except those all in capitals (`UID`).
     resource = files("repostyle.rules.typescript").joinpath("dicom-keywords.txt")
     keywords = resource.read_text(encoding="utf-8").split()
     # An alternation takes its first match, so a longer keyword comes first
     keywords.sort(key=len, reverse=True)
     camel_case = "|".join(map(_camel_case, keywords))
+    # A keyword may touch a capital only where its own case marks the boundary
+    word_start = "(?:(?<![A-Z])|(?=[A-Z][a-z]))"
+    word_end = "(?![a-z])(?:(?<=[a-z])|(?![A-Z](?![a-z])))"
     return re.compile(
-        rf"(?:(?<![A-Z])(?:{'|'.join(keywords)})|(?<![A-Za-z0-9])(?:{camel_case}))"
-        + r"s?(?![a-z]|[A-Z](?![a-z]))"
+        f"(?:{word_start}(?:{'|'.join(keywords)})|(?<![A-Za-z0-9])(?:{camel_case}))"
+        + f"s?{word_end}"
     )
 
 
