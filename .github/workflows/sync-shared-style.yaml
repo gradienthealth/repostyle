@@ -86,8 +86,8 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           path: target
           branch: sync/repostyle-shared-style
-          commit-message: "docs: sync shared style files from repostyle"
-          title: "docs: sync shared style files from repostyle"
+          commit-message: "docs(NO-ISSUE): sync shared style files from repostyle"
+          title: "docs(NO-ISSUE): sync shared style files from repostyle"
           body: |
             Automated sync of the shared style sources from gradienthealth/repostyle
             (ruff-base.toml, plus judgment-conventions.md, typescript.md, and
