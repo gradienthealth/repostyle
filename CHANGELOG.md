@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.56.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.55.0...repostyle-v0.56.0) (2026-12-25)
+
+
+### Features
+
+* **NO-ISSUE:** check TypeScript names, JSDoc tags, and test waits ([#270](https://github.com/gradienthealth/repostyle/issues/270)) ([1d1c55d](https://github.com/gradienthealth/repostyle/commit/1d1c55d2cd83727cd57254059a3de5d1225f56c8))
+* **NO-ISSUE:** read TypeScript comments and JSDoc ([#268](https://github.com/gradienthealth/repostyle/issues/268)) ([0acb0bf](https://github.com/gradienthealth/repostyle/commit/0acb0bf94dec34dcb2cfde786d70e0e4757e1dda))
+
 ## [0.55.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.54.0...repostyle-v0.55.0) (2026-12-25)
 
 
