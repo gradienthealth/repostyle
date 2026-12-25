@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.55.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.54.0...repostyle-v0.55.0) (2026-12-25)
+
+
+### Features
+
+* **NO-ISSUE:** add a shared oxlint base and a TypeScript guide ([#266](https://github.com/gradienthealth/repostyle/issues/266)) ([0788122](https://github.com/gradienthealth/repostyle/commit/07881228ff5a25204d5121c4c8f1e9ad309818f2))
+
 ## [0.54.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.53.0...repostyle-v0.54.0) (2026-12-11)
 
 
