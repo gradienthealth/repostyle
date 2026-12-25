@@ -163,7 +163,7 @@ A repository that lists `typescript` under `languages` gets these rules on its T
 
 - **RS033** exempts a TypeScript file, since each repository chooses its own file names.
 
-- **RS001 and RS010** read the variables, functions, types, and parameters a file declares. RS001 writes an acronym as a word (`userId`, not `userID`), as Google TypeScript style does. Properties, methods, and imports are skipped, since an API or a library may have fixed them. repostyle does not parse TypeScript, so it misses some names, such as the second one in `const a = 1, b = 2`.
+- **RS001 and RS010** read the variables, functions, types, and parameters a file declares. RS001 writes an acronym as a word (`userId`, not `userID`), as Google TypeScript style does. A DICOM attribute keyword keeps the standard's spelling: `studyInstanceUID`, `sopInstanceUID`, and `selectedPatientID` pass, while `displaySetUID`, which the standard does not define, is reported. Properties, methods, and imports are skipped, since an API or a library may have fixed them. repostyle does not parse TypeScript, so it misses some names, such as the second one in `const a = 1, b = 2`.
 
 - **RS030 and RS047** also hold a JSDoc `@param`, `@returns`, or similar description to a full sentence: a capital and closing punctuation.
 

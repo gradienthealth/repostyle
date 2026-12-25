@@ -76,6 +76,9 @@ class TestTypeScriptNaming:
             ("parseSSELines", "Sse"),
             ("rowIDs", "Ids"),
             ("DICOMViewer", "Dicom"),
+            ("displaySetUID", "Uid"),
+            ("studyInstanceUIDFromURL", "Url"),
+            ("patientIDE", "Ide"),
         ],
     )
     def test_CapitalizedAcronym_IsFlagged(self, name: str, word: str) -> None:
@@ -87,6 +90,24 @@ class TestTypeScriptNaming:
         "name", ["userId", "API_URL", "URL", "getAValue", "getXAsRow"]
     )
     def test_AcceptedCasing_IsNotFlagged(self, name: str) -> None:
+        source = f"const {name} = 1;\n"
+        assert list(check_typescript_acronym_as_word(_PATH, source)) == []
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "studyInstanceUID",
+            "StudyInstanceUID",
+            "sopInstanceUID",
+            "patientID",
+            "studyInstanceUIDs",
+            "selectedStudyInstanceUID",
+            "seriesInstanceUIDToRow",
+            "_studyInstanceUID",
+            "study_PatientID",
+        ],
+    )
+    def test_DicomKeyword_KeepsItsSpelling(self, name: str) -> None:
         source = f"const {name} = 1;\n"
         assert list(check_typescript_acronym_as_word(_PATH, source)) == []
 

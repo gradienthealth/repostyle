@@ -54,6 +54,7 @@ repostyle = [
     "py.typed",
     "rules/catalog.toml",
     "rules/prose/imperative-verbs.toml",
+    "rules/typescript/dicom-keywords.txt",
 ]
 
 [tool.ruff]

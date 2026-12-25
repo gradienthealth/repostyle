@@ -14,6 +14,7 @@ from repostyle.rules.naming.naming_abbreviations import (
     acronym_runs,
     identifier_words,
 )
+from repostyle.rules.typescript._dicom_keywords import without_dicom_keywords
 
 
 def check_typescript_acronym_as_word(path: Path, source: str) -> Iterator[Violation]:
@@ -21,12 +22,13 @@ def check_typescript_acronym_as_word(path: Path, source: str) -> Iterator[Violat
 
     Fires on two or more capitals that stand as one word, known acronym or not,
     in a declared variable, function, type, or parameter. A name all in
-    capitals (`API_URL`) and a lone capital (`getAValue`) are exempt.
+    capitals (`API_URL`) and a lone capital (`getAValue`) are exempt, and so is
+    a DICOM attribute keyword (`studyInstanceUID`), alone or among other words.
     """
     for name in _names(path, source):
         if name.text.isupper():
             continue
-        for run, word in acronym_runs(name.text):
+        for run, word in acronym_runs(without_dicom_keywords(name.text)):
             yield Violation(
                 name.line,
                 name.column + 1,
