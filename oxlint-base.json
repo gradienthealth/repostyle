@@ -19,8 +19,6 @@
     "react/react-in-jsx-scope": "off",
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
-    "react/exhaustive-effect-dependencies": "off",
-    "react/memo-dependencies": "off",
     "import/no-unassigned-import": [
       "error",
       {
@@ -61,7 +59,6 @@
       "files": ["**/*.{test,spec}.{ts,tsx,mts,cts}"],
       "rules": {
         "typescript/no-non-null-assertion": "off",
-        "eslint/no-await-in-loop": "off",
         "eslint/max-lines": [
           "error",
           { "max": 800, "skipBlankLines": true, "skipComments": true }
@@ -73,6 +70,10 @@
           { "disallowedWords": ["should", "correctly", "properly"] }
         ]
       }
+    },
+    {
+      "files": ["**/*.spec.{ts,tsx,mts,cts}"],
+      "rules": { "eslint/no-await-in-loop": "off" }
     }
   ]
 }

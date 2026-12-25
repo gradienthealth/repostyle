@@ -51,7 +51,7 @@ List the files that already exceed `complexity`, `max-lines`, or `max-params` in
 
 Remove a file from the list once it meets the limit.
 
-Where a loop must await each step in order, suppress `no-await-in-loop` on that line and give the reason. `complexity` counts branches (cyclomatic complexity), so its scores differ from RS012's cognitive complexity.
+Where a loop must await each step in order, suppress `no-await-in-loop` on that line and give the reason. The base already allows it in `.spec` files, where Playwright steps run in order. `complexity` counts branches (cyclomatic complexity), so its scores differ from RS012's cognitive complexity.
 
 ## Pair Java with its build-tool gates
 
