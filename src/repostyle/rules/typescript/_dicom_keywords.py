@@ -25,7 +25,6 @@ def _keyword_pattern() -> re.Pattern[str]:
     # An alternation takes its first match, so a longer keyword comes first
     keywords.sort(key=len, reverse=True)
     camel_case = "|".join(map(_camel_case, keywords))
-    # A keyword may touch a capital only where its own case marks the boundary
     word_start = "(?:(?<![A-Z])|(?=[A-Z][a-z]))"
     word_end = "(?![a-z])(?:(?<=[a-z])|(?![A-Z](?![a-z])))"
     return re.compile(
