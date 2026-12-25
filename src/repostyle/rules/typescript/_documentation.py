@@ -63,8 +63,8 @@ def check_typescript_export_comment(path: Path, source: str) -> Iterator[Violati
 
     Fires on a comment directly above an unindented export when its first line
     is prose: a capital and at least three words. A copyright or license notice
-    on that line and an export list or re-export (`export { a }`,
-    `export * from`) are exempt.
+    and an export list or re-export (`export { a }`, `export * from`) are
+    exempt.
     """
     source_lines = source.split("\n")
     for block in standalone_comment_blocks(path, source):
@@ -74,8 +74,8 @@ def check_typescript_export_comment(path: Path, source: str) -> Iterator[Violati
             continue
         if _EXPORT_PATTERN.match(source_lines[following]) is None:
             continue
-        text = comment_text(string)
-        if is_prose_comment(text) and not _NOTICE_PATTERN.search(text):
+        is_notice = any(_NOTICE_PATTERN.search(line) for _, _, line in block)
+        if is_prose_comment(comment_text(string)) and not is_notice:
             yield Violation(
                 lineno,
                 column + 1,

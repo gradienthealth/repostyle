@@ -48,7 +48,9 @@ def _sleep_call(code: Sequence[TypeScriptToken], index: int) -> TypeScriptToken 
     if _texts(code, index, 3) != ["await", "new", "Promise"]:
         return None
     window = code[index + 3 : index + 3 + _EXECUTOR_TOKENS]
-    match = _TIMER_PATTERN.match(" ".join(token.text for token in window))
+    match = _RESOLVE_TIMER_PATTERN.match(
+        " ".join("".join(token.text.split()) for token in window)
+    )
     if match is None:
         return None
     timer = match.string[: match.start("timer")].count(" ")
@@ -61,7 +63,7 @@ def _is_zero(code: Sequence[TypeScriptToken], index: int) -> bool:
     return texts[:1] == ["0"] and texts[1:] in ([","], [")"])
 
 
-_TIMER_PATTERN = re.compile(
+_RESOLVE_TIMER_PATTERN = re.compile(
     r"(?:< \w+ > )?\( (?:\( )?(?P<resolve>[\w$]+) [^=]*= > (?:\{ )?"
     + r"(?P<timer>setTimeout) \( (?P=resolve) ,"
 )

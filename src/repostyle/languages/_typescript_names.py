@@ -23,8 +23,8 @@ def typescript_names(source: str, *, has_jsx: bool) -> Iterator[TypeScriptName]:
 
     Omits properties, methods, imports, and shorthand keys in a destructuring
     pattern; a renamed key (`{ id: rowId }`) yields its new name. Misses `b` in
-    `const a = 1, b = 2`, the name of a `function*`, and the parameters of an
-    arrow function with a return type unless the first is `name: Type`.
+    `const a = 1, b = 2`, and the parameters of an arrow function with a return
+    type unless the first is `name: Type`.
     """
     code = [
         token
@@ -55,6 +55,8 @@ class _NameScanner:
                 yield token
             elif token.text in _VARIABLE_KEYWORDS:
                 yield from self._binding(index + 1)
+            elif token.text == "function" and self._text(index + 1) == "*":
+                yield from self._binding(index + 2)
             elif self._declares_next(index):
                 yield self._code[index + 1]
 
@@ -87,15 +89,24 @@ class _NameScanner:
                 position = self._closers.get(position, position) + 1
         return position
 
+    def _follows_function_keyword(self, index: int) -> bool:
+        """Reports whether `function`, named or not, comes before `index`."""
+        position = index - 1
+        if position > 0 and self._text(position) not in {"function", "*"}:
+            position -= 1
+        if self._text(position) == "*":
+            position -= 1
+        return self._text(position) == "function" and self._text(position - 1) != "."
+
     def _is_arrow(self, index: int) -> bool:
         return self._text(index) == "=" and self._text(index + 1) == ">"
 
-    def _is_bound(self, position: int, opener: str) -> bool:
-        """Reports whether a pattern opened by `opener` binds `position`."""
+    def _is_bound(self, position: int, bracket: str) -> bool:
+        """Reports whether a pattern opened by `bracket` binds `position`."""
         if self._code[position].kind != "ident":
             return False
         before = self._text(position - 1)
-        if opener == "{":
+        if bracket == "{":
             return before in {":", "."}
         return before in {"[", ",", "."}
 
@@ -106,11 +117,6 @@ class _NameScanner:
             and self._text(position) == "["
             and self._text(position - 1) in {"{", ","}
         )
-
-    def _is_function_keyword(self, index: int) -> bool:
-        """Reports whether `function`, named or not, comes before `index`."""
-        texts = [self._text(index - offset) for offset in (1, 2, 3)]
-        return "function" in texts[:2] and texts[texts.index("function") + 1] != "."
 
     def _is_lone_parameter(self, index: int) -> bool:
         """Reports whether `index` holds `row` in `row => row.id`.
@@ -140,7 +146,7 @@ class _NameScanner:
         if close is None:
             return False
         before = self._text(index - 1)
-        if self._is_arrow(close + 1) or self._is_function_keyword(index):
+        if self._is_arrow(close + 1) or self._follows_function_keyword(index):
             return True
         if self._text(close + 1) == "{" and self._code[index - 1].kind == "ident":
             return before not in _STATEMENT_KEYWORDS

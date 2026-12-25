@@ -24,6 +24,8 @@ class TestTypeScriptNames:
             ("const { a, b: c, d = { e: f }, ...g } = h;", ["c", "g"]),
             ("const [a, { b: c }, ...d] = e;", ["a", "c", "d"]),
             ("function f<T>(a: Map<string, X>, ...b: Y[]): Z {}", ["f", "a", "b"]),
+            ("function* f(a = 1) {} const b = function* (c) {};", ["f", "a", "b", "c"]),
+            ("yield* function* a(b = 1) {};", ["a", "b"]),
             ("rows.map(a => a.id).sort((b, c) => b - c);", ["a", "b", "c"]),
             ("const f = (a?: A): B => a;", ["f", "a"]),
             ("class A { constructor(private readonly b: B) {} }", ["A", "b"]),
@@ -41,6 +43,8 @@ class TestTypeScriptNames:
             "object_pattern",
             "array_pattern",
             "function",
+            "generators",
+            "delegated_generator",
             "arrows",
             "arrow_with_return_type",
             "parameter_property",
@@ -149,7 +153,7 @@ class TestExportComment:
             "// Returns the rows held.\n\nexport function f() {}\n",
             "// Kept for older callers.\nexport { a } from './a';\n",
             "// Kept for older callers.\nexport type { A } from './a';\n",
-            "// Copyright 2026 Example Inc.\nexport const a = 1;\n",
+            "// Reads the rows.\n// Copyright 2026 Example Inc.\nexport const a = 1;\n",
             "// eslint-disable-next-line no-console\nexport const a = 1;\n",
             "/** Returns the rows held. */\nexport function f() {}\n",
         ],
@@ -173,9 +177,10 @@ class TestTypeScriptSleepyTest:
         [
             "await page.waitForTimeout(500);",
             "await new Promise((resolve) => setTimeout(resolve, 100));",
+            "await new Promise((r: 'a b c') => setTimeout(r, 100));",
             "await new Promise<void>((r) => { setTimeout(r, 100); });",
         ],
-        ids=["playwright", "promise", "typed_promise"],
+        ids=["playwright", "promise", "string_type", "typed_promise"],
     )
     def test_FixedWait_IsFlagged(self, statement: str) -> None:
         found = list(check_typescript_sleepy_test(_TEST_PATH, statement))
