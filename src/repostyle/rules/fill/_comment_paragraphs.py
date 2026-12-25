@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._ast_helpers import walk_tree
-from repostyle._comment_prose import DIRECTIVE_COMMENT_PATTERN
+from repostyle._comment_prose import DIRECTIVE_COMMENT_PATTERN, is_directive_comment
 from repostyle._python_source import parse_python
 from repostyle._source_edits import EMPTY_LINES, join_source_lines
 from repostyle.languages import (
@@ -47,7 +47,9 @@ def fix_double_space_in_comments(
     source_lines = source.splitlines()
     changed = False
     for comment in extract_comments(path, source):
-        if comment.lineno in skip_lines:
+        if comment.lineno in skip_lines or is_directive_comment(
+            comment_text(comment.string)
+        ):
             continue
         line = source_lines[comment.lineno - 1]
         col = comment.column
@@ -138,6 +140,8 @@ _PEP263_CODING_PATTERN = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*[-_.a-zA-Z0-9
 def comment_double_space_faults(path: Path, source: str) -> Iterator[Violation]:
     """Yields double-space violations from comment lines."""
     for comment in extract_comments(path, source):
+        if is_directive_comment(comment_text(comment.string)):
+            continue
         for match in DOUBLE_SPACE_RE.finditer(comment.string):
             yield Violation(
                 comment.lineno,

@@ -1,6 +1,7 @@
 """Resolves the enabled-rule set from config and lints paths with it."""
 
 import copy
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from pathlib import Path
@@ -22,7 +23,7 @@ from repostyle._discovery import (
 )
 from repostyle._scan import scan
 from repostyle.baseline import DEFAULT_BASELINE_NAME
-from repostyle.languages import LANGUAGES, python_parse_failure
+from repostyle.languages import LANGUAGES, python_parse_failure, unfixable_lines
 from repostyle.rules import (
     ALL_RULE_IDS,
     ASSERTION_LIBRARIES,
@@ -363,7 +364,7 @@ def fix_path(path: Path, enabled: AbstractSet[str]) -> bool:
         file_suppressed, skip = suppressed_lines(path, source, rule_id)
         if file_suppressed:
             continue
-        source = fixer(path, source, skip)
+        source = fixer(path, source, skip | unfixable_lines(path, source))
     if source == original:
         return False
     _ = path.write_text(source, encoding="utf-8")
@@ -377,5 +378,7 @@ def _has_unusual_line_breaks(source: str) -> bool:
     `splitlines` returns. Where the two disagree, a fixer handed a comment's
     line number would edit some other line.
     """
-    lines = source.removesuffix("\n").split("\n")
-    return bool(source) and len(source.splitlines()) != len(lines)
+    return _UNUSUAL_LINE_BREAK_PATTERN.search(source) is not None
+
+
+_UNUSUAL_LINE_BREAK_PATTERN = re.compile("[\v\f\x1c-\x1e\x85\u2028\u2029]")

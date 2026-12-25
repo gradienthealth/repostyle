@@ -114,13 +114,14 @@ _BRACE_CODE_PATTERN = re.compile(
     r"""(?:[{(\[]|=>)$                      # an opened block, call, or list
     |^[})\]]+(?:[;,)\]}]|$)                 # a closer
     |^(?:\{\s*[\w$'"/{]|</?[A-Za-z>]|/>)     # an object or a JSX tag
-    |^(?:await\s+)?[\w$.]+\(.*\)$            # a call
-    |^[\w$.]+[(\[].*;$                      # a call with its semicolon
-    |^[\w$.]+\s=\s|\s=\s.*;$                # an assignment or a declaration
+    |^(?:await\s+)?[\w$.?!]+(?:<[^>]*>)?\(.*\);?$  # a call
+    |^[\w$.]+[(\[].*;$                      # a chained call or an index
+    |^[\w$.]+\s=\s|\w\s*=\s*\S.*;$          # an assignment or a declaration
     |=>.*;$                                # an arrow function or its type
     |^(?:const|let|var)\s.*=               # a declaration
     |^(?:import|export)\s.*(?:["'{*]|=\s)  # a module statement
     |^(?:return|throw|await)\b.*;$
+    |^(?:return|throw)\s+(?:new\s|["'`\[{(])
     |^[\w$]+\??:\s*(?:["'`\[{(\d]|true\b|false\b).*,$  # an object property
     """,
     re.VERBOSE,

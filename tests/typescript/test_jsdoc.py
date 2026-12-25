@@ -103,8 +103,24 @@ class TestJsdocSegmentation:
             "/** @param {{x: number, y: number}} gcp - Hello. */",
             "/** @param previously - Value. */",
             "/** Uses `x.  y` here. */",
+            "/** @param {{x: {y: {z: number}}}} gcp - Hello. */",
+            "/**\n * @param {{\n *   gcp: string\n * }} gcp - Hello.\n */",
+            "/** @template T, gcp - Hello. */",
+            "/** Reads ``GCP`` now. */",
+            "/**\n * Reads `x\n * GCP` now.\n */",
+            "/**\n * ~~~ts\n * ~~~ts\n * GCP\n * ~~~\n */",
         ],
-        ids=["nested_type", "parameter_named_like_prose", "inline_code"],
+        ids=[
+            "nested_type",
+            "parameter_named_like_prose",
+            "inline_code",
+            "deeply_nested_type",
+            "multiline_type",
+            "template_list",
+            "double_backticks",
+            "wrapped_span",
+            "fence_inside_fence",
+        ],
     )
     def test_CodeInsideProse_IsNotRewrittenOrFlagged(
         self, tmp_path: Path, comment: str
@@ -116,6 +132,11 @@ class TestJsdocSegmentation:
 
 
 class TestJsdocRules:
+    def test_TagRightAfterATable_IsRead(self) -> None:
+        source = "/**\n * A | B\n * --- | ---\n * GCP | 1\n * @param x - GCP.\n */\n"
+        violations = list(check_disfavored_gcp_term_in_docstrings(_PATH, source))
+        assert [v.line for v in violations] == [5]
+
     def test_SummaryTag_IsGradedAsTheSummary(self) -> None:
         source = "/** @summary Return the count */\n"
         assert len(list(check_imperative_docstring_opening(_PATH, source))) == 1

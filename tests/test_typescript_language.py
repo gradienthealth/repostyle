@@ -20,7 +20,7 @@ from repostyle.rules import (
     check_doc_fill,
     check_filename_casing,
 )
-from repostyle.runner import expand_paths, fix_path
+from repostyle.runner import expand_paths, fix_path, lint_path
 from repostyle.suppressions import filter_suppressed
 
 _PATH = Path("web/src/widget.tsx")
@@ -171,8 +171,16 @@ class TestTypeScriptBlockSpans:
             ("function f() {}\nwhile (ok) {\n  run();\n}\n", (1, 1)),
             ("if (ok)\n  run();\nelse {\n  stop();\n}\n", (1, 5)),
             ("do {\n  run();\n} while (ok);\n", (1, 3)),
+            ("function f() {}\n(() => {\n  run();\n})();\n", (1, 1)),
+            ("function f(): { a: A } {\n  run();\n}\n", (1, 3)),
         ],
-        ids=["while_after_function", "else_after_unbraced_if", "do_while"],
+        ids=[
+            "while_after_function",
+            "else_after_unbraced_if",
+            "do_while",
+            "call_after_function",
+            "object_return_type",
+        ],
     )
     def test_FirstStatement_EndsWhereItsKeywordSays(
         self, source: str, span: tuple[int, int]
@@ -255,6 +263,9 @@ class TestTypeScriptCommentRules:
             'const api = "GCP";',
             'const s = "foo.  bar";',
             "Remove(first)\n// remove(second)",
+            'api?.send("GCP");',
+            'api.send<string>("GCP");',
+            'return "GCP"\n// throw new Error("GCP")',
         ],
         ids=[
             "statements",
@@ -268,6 +279,9 @@ class TestTypeScriptCommentRules:
             "acronym_name",
             "double_space",
             "calls",
+            "optional_call",
+            "generic_call",
+            "return_and_throw",
         ],
     )
     def test_CommentedOutCode_IsNotRewritten(self, tmp_path: Path, code: str) -> None:
@@ -293,6 +307,15 @@ class TestTypeScriptFixSafety:
             'const e = <Box<A<string>> data="a\n// GCP\n">it\'s</Box>;\n',
             'const x = "a\u2028b";\n// This is short\n// and this is longer.\n',
             "const r = a! / 2; // style: ignore-file[RS050]\n// GCP\n",
+            'const n = x + +/[//]/.test("GCP");\n',
+            'const n = x++ + /[//]/.exec("a/GCP")!.length;\n',
+            'const f = i < /[//]/.source.indexOf("GCP");\n',
+            'const n = obj.if() / lookup("a/ // GCP");\n',
+            'const e = <Box re={/[}]/} data="a\n// GCP\n" />;\n',
+            'const e = <É data="a\n// GCP\n" />;\n',
+            "const s = `a\n// GCP\n",
+            '/// <reference path="./a.  b.d.ts" />\n',
+            "// GCP\u2028",
         ],
         ids=[
             "regex_after_block",
@@ -301,11 +324,30 @@ class TestTypeScriptFixSafety:
             "nested_generic_element",
             "unicode_line_separator",
             "directive_after_non_null_division",
+            "regex_after_unary_plus",
+            "regex_after_increment",
+            "regex_after_comparison",
+            "division_after_keyword_method",
+            "regex_in_attribute",
+            "unicode_element",
+            "unclosed_template",
+            "reference_directive",
+            "final_line_separator",
         ],
     )
     def test_CodeThatLooksLikeAComment_IsNotRewritten(
         self, tmp_path: Path, source: str
     ) -> None:
+        assert _fixed(tmp_path, source) == source
+
+    def test_CommentAfterCode_IsReportedButNotRewritten(self, tmp_path: Path) -> None:
+        source = "run(); // Uses GCP\n"
+        assert _fixed(tmp_path, source) == source
+        found = lint_path(tmp_path / "widget.tsx", frozenset({"RS050"}))
+        assert [violation.line for violation in found] == [1]
+
+    def test_OwnLineCommentInAnUncleanFile_IsNotRewritten(self, tmp_path: Path) -> None:
+        source = "// Uses GCP\nrun((1);\n"
         assert _fixed(tmp_path, source) == source
 
     @pytest.mark.parametrize(

@@ -178,13 +178,15 @@ def parse_bundle(raw: str) -> Bundle:
 # style: ignore-file[RS066]
 ```
 
-Omit the brackets to suppress every rule in the directive's scope. A block directive covers the next Python, Java, or TypeScript statement, including its decorators or annotations and its body, or the next YAML folded scalar. TypeScript statements must end in a semicolon, as Prettier writes them; without one, the block runs on into the next statement. In other file types the directive falls back to its own line.
+Omit the brackets to suppress every rule in the directive's scope. A block directive covers the next Python, Java, or TypeScript statement, including its decorators or annotations and its body, or the next YAML folded scalar. TypeScript statements are found by their braces and semicolons rather than parsed, so write the semicolons, as Prettier does, and use a line directive where the block covers the wrong lines. In other file types the directive falls back to its own line.
 
 ## Fix safe findings
 
 ```bash
 repostyle --fix .
 ```
+
+In TypeScript, `--fix` edits only a comment that starts its own line, and only in a file whose brackets, strings, and templates all close as repostyle reads them. repostyle does not parse TypeScript, so this keeps a construct it misreads from becoming an edit to code; the finding is still reported.
 
 A file that holds a line break other than a newline, such as a form feed or a Unicode line separator, is left alone.
 

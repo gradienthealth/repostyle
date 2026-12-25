@@ -51,6 +51,7 @@ from repostyle.languages._registry import (
     extract_comments,
     extract_folded_runs,
     language_for,
+    unfixable_lines,
 )
 from repostyle.languages._typescript_lexer import (
     TYPESCRIPT_COMMENT_KINDS,
@@ -97,5 +98,6 @@ __all__ = [
     "lex_typescript",
     "parse_python",
     "python_parse_failure",
+    "unfixable_lines",
     "walk_tree",
 ]

@@ -18,6 +18,7 @@ from repostyle.languages._typescript import (
     is_typescript_test_file,
     typescript_block_spans,
     typescript_comments,
+    typescript_unfixable_lines,
 )
 from repostyle.languages._yaml import folded_runs, folded_scalars, yaml_comments
 
@@ -81,6 +82,7 @@ TYPESCRIPT: Final = Language(
     is_default=False,
     comments=typescript_comments,
     block_spans=typescript_block_spans,
+    unfixable_lines=typescript_unfixable_lines,
     is_test_file=is_typescript_test_file,
     fill_columns=80,
     has_identifier_filenames=True,
@@ -91,6 +93,7 @@ TSX: Final = TYPESCRIPT._replace(
     suffixes=frozenset({".tsx"}),
     comments=partial(typescript_comments, has_jsx=True),
     block_spans=partial(typescript_block_spans, has_jsx=True),
+    unfixable_lines=partial(typescript_unfixable_lines, has_jsx=True),
 )
 
 LANGUAGES: Final[tuple[Language, ...]] = (
@@ -183,6 +186,12 @@ def extract_folded_runs(path: Path, source: str) -> tuple[tuple[int, ...], ...]:
     if language_for(path) is not YAML:
         return ()
     return tuple(folded_runs(source))
+
+
+def unfixable_lines(path: Path, source: str) -> frozenset[int]:
+    """Returns the lines of `source` that its language bars `--fix` from."""
+    language = language_for(path)
+    return frozenset() if language is None else language.unfixable_lines(source)
 
 
 def language_for(path: Path) -> Language | None:

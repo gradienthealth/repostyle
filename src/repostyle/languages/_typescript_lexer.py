@@ -28,7 +28,6 @@ TYPESCRIPT_COMMENT_KINDS: Final = frozenset(
 )
 
 
-@lru_cache(maxsize=128)
 def lex_typescript(source: str, *, has_jsx: bool) -> tuple[TypeScriptToken, ...]:
     """Splits TypeScript `source` into comment, literal, and code tokens.
 
@@ -46,7 +45,47 @@ def lex_typescript(source: str, *, has_jsx: bool) -> tuple[TypeScriptToken, ...]
     Returns:
         Every token in source order, without whitespace.
     """
-    return tuple(_Lexer(source, has_jsx=has_jsx).run())
+    return _lex(source, has_jsx=has_jsx)[0]
+
+
+def is_cleanly_lexed(source: str, *, has_jsx: bool) -> bool:
+    """Reports whether every bracket, literal, and comment in `source` closes.
+
+    A misread `/`, `<`, or quote almost always leaves one of them open, so an
+    unclean read means the tokens cannot be trusted to edit by.
+    """
+    tokens, is_closed = _lex(source, has_jsx=has_jsx)
+    open_brackets: list[str] = []
+    for token in tokens:
+        if token.kind == "string" and not _STRING_END_PATTERN.search(token.text):
+            return False
+        if token.kind != "op":
+            continue
+        if token.text in _BRACKET_PAIRS:
+            open_brackets.append(_BRACKET_PAIRS[token.text])
+        elif token.text in _BRACKET_PAIRS.values() and (
+            not open_brackets or open_brackets.pop() != token.text
+        ):
+            return False
+    return is_closed and not open_brackets
+
+
+_BRACKET_PAIRS = {"{": "}", "(": ")", "[": "]"}
+
+_STRING_END_PATTERN = re.compile(r"""^(["']).*\1$""", re.DOTALL)
+
+
+@lru_cache(maxsize=128)
+def _lex(source: str, *, has_jsx: bool) -> tuple[tuple[TypeScriptToken, ...], bool]:
+    """Returns the tokens of `source` and whether its last construct closed."""
+    lexer = _Lexer(source, has_jsx=has_jsx)
+    tokens = tuple(lexer.run())
+    is_comment_open = (
+        bool(tokens)
+        and tokens[-1].kind in {"block_comment", "doc_comment"}
+        and not tokens[-1].text.endswith("*/")
+    )
+    return tokens, lexer.is_closed and not is_comment_open
 
 
 class _Lexer:
@@ -66,9 +105,14 @@ class _Lexer:
         self._previous: TypeScriptToken | None = None
         self._is_operand_next = True
         self._closed_mode = ""
-        # Whether each open `(` holds a condition, which a statement follows
-        self._parentheses: list[bool] = []
+        self._is_condition_keyword = False
+        self._condition_parentheses: list[bool] = []
         self._line_starts = [0, *(m.end() for m in re.finditer("\n", source))]
+
+    @property
+    def is_closed(self) -> bool:
+        """Whether no template, element, or brace is open."""
+        return self._modes == ["block"]
 
     def run(self) -> list[TypeScriptToken]:
         """Reads the whole source and returns its tokens."""
@@ -83,16 +127,6 @@ class _Lexer:
             else:
                 self._read_code()
         return self._tokens
-
-    def _brace_kind(self, match: re.Match[str]) -> str:
-        """Returns a match's kind, entering or leaving a brace's mode."""
-        kind = match.lastgroup or "op"
-        if match.group() == "{":
-            self._modes.append("block" if self._opens_block() else "value")
-        elif match.group() == "}" and len(self._modes) > 1:
-            self._closed_mode = self._modes.pop()
-            return "embed" if self._closed_mode == "embed" else kind
-        return kind
 
     def _closes_itself(self, start: int) -> bool:
         """Reports whether the tag whose name ends at `start` ends in `/>`."""
@@ -121,7 +155,7 @@ class _Lexer:
         self._tokens.append(token)
         self._position = end
         if kind not in TYPESCRIPT_COMMENT_KINDS:
-            self._is_operand_next = self._precedes_operand(token)
+            self._track_operand(token)
             self._previous = token
 
     def _match(self, pattern: re.Pattern[str]) -> re.Match[str] | None:
@@ -155,29 +189,15 @@ class _Lexer:
         name = re.escape(opening.group("name") or "")
         return re.compile(rf"</\s*{name}\s*>").search(self._source, end) is not None
 
-    def _precedes_operand(self, token: TypeScriptToken) -> bool:
-        """Reports whether a value can follow `token`, the one just read."""
-        before = "" if self._previous is None else self._previous.text
-        if token.kind == "ident":
-            return token.text in _OPERAND_KEYWORDS and before != "."
-        if token.kind != "op":
-            return token.text in {"{", "${"}
-        if token.text in {"(", ")", "}"}:
-            return self._precedes_operand_at_bracket(token.text, before)
-        if token.text == "!":
-            # Prefix before a value and postfix after one, so nothing changes
-            return self._is_operand_next
-        is_increment = token.text in {"+", "-"} and before == token.text
-        return not is_increment and token.text not in _OPERAND_ENDS
-
-    def _precedes_operand_at_bracket(self, bracket: str, before: str) -> bool:
-        """Reports whether a value can follow, recording or closing a `(`."""
-        if bracket == "(":
-            self._parentheses.append(before in _CONDITION_KEYWORDS)
-            return True
-        if bracket == ")":
-            return bool(self._parentheses) and self._parentheses.pop()
-        return self._closed_mode == "block"
+    def _read_brace(self, match: re.Match[str]) -> str:
+        """Enters or leaves a brace's mode and returns its token kind."""
+        kind = match.lastgroup or "op"
+        if match.group() == "{":
+            self._modes.append("block" if self._opens_block() else "value")
+        elif match.group() == "}" and len(self._modes) > 1:
+            self._closed_mode = self._modes.pop()
+            return "embed" if self._closed_mode == "embed" else kind
+        return kind
 
     def _read_children(self) -> None:
         character = self._source[self._position]
@@ -218,7 +238,7 @@ class _Lexer:
         if match.lastgroup == "space":
             self._position = match.end()
             return
-        self._emit(self._brace_kind(match), match.end())
+        self._emit(self._read_brace(match), match.end())
 
     def _read_tag(self) -> None:
         character = self._source[self._position]
@@ -274,6 +294,37 @@ class _Lexer:
                 return match.end() if text == ">" else start
         return start
 
+    def _track_bracket(self, bracket: str) -> None:
+        """Records whether a value can follow a `(`, `)`, or `}`."""
+        if bracket == "(":
+            self._condition_parentheses.append(self._is_condition_keyword)
+            self._is_operand_next = True
+        elif bracket == ")":
+            # A statement follows the condition of an `if` or a loop
+            is_condition = self._condition_parentheses[-1:] == [True]
+            del self._condition_parentheses[-1:]
+            self._is_operand_next = is_condition
+        else:
+            self._is_operand_next = self._closed_mode == "block"
+
+    def _track_operand(self, token: TypeScriptToken) -> None:
+        """Records whether a value can follow `token`, the one just read."""
+        text = token.text
+        if token.kind == "op" and text in {"(", ")", "}"}:
+            self._track_bracket(text)
+        elif token.kind == "ident":
+            is_property = self._previous is not None and self._previous.text == "."
+            self._is_operand_next = text in _OPERAND_KEYWORDS and not is_property
+        elif token.kind != "op":
+            self._is_operand_next = text in {"{", "${"}
+        elif text not in _PREFIX_OR_POSTFIX:
+            self._is_operand_next = text != "]"
+        self._is_condition_keyword = (
+            token.kind == "ident"
+            and text in _CONDITION_KEYWORDS
+            and (self._previous is None or self._previous.text != ".")
+        )
+
 
 _STRING = r""""(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?"""
 
@@ -298,7 +349,7 @@ _CODE_PATTERN = _alternation(
         ("string", _STRING),
         ("number", r"\.?\d(?:[eE][+-](?=\d)|[\w.])*"),
         ("ident", r"[#@]?[^\W\d][\w$]*|[#@]?\$[\w$]*"),
-        ("op", r"."),
+        ("op", r"\+\+|--|<<|."),
     )
 )
 
@@ -309,7 +360,9 @@ _REGEX_PATTERN = re.compile(
     r"/(?![*/])(?:\\[^\n]|\[(?:\\[^\n]|[^\]\\\n])*\]|[^/\\\[\n])+/[a-z]*"
 )
 
-_ELEMENT_PATTERN = re.compile(r"<\s*(?P<name>[A-Za-z_$][\w$.:-]*)?(?=[\s/>{<])")
+_ELEMENT_PATTERN = re.compile(
+    r"<\s*(?P<name>(?:[^\W\d]|\$)[\w$.:-]*)?(?!\s+extends\b)(?=[\s/>{<])"
+)
 
 _TAG_SCAN_PATTERN = re.compile(
     r"""/\*.*?\*/|//[^\n]*|"[^"]*"|'[^']*'|`(?:\\.|[^`\\])*`|=>|/>|[{}>]""",
@@ -326,8 +379,8 @@ _CLOSING_TAG_PATTERN = re.compile(r"<\s*/[^>]*>")
 
 _CHILD_TEXT_PATTERN = re.compile(r"[^<{]+")
 
-# The `<` is the first half of a shift: `1 << bits` opens no element
-_OPERAND_ENDS = frozenset({"]", "<"})
+# Each follows a value as readily as it precedes one, so it changes nothing
+_PREFIX_OR_POSTFIX = frozenset({"!", "++", "--"})
 
 # The `>` ends an arrow or a generic return type
 _BLOCK_OPENERS = frozenset({";", "{", "}", ")", ">", "do", "else"})

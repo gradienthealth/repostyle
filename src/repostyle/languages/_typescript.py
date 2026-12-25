@@ -10,6 +10,7 @@ from repostyle.languages._model import CommentToken
 from repostyle.languages._typescript_lexer import (
     TYPESCRIPT_COMMENT_KINDS,
     TypeScriptToken,
+    is_cleanly_lexed,
     lex_typescript,
 )
 
@@ -51,6 +52,25 @@ def typescript_block_spans(
     scanner = _StatementScanner(tokens)
     for index in range(len(tokens)):
         yield from scanner.consume(index)
+
+
+def typescript_unfixable_lines(source: str, *, has_jsx: bool = False) -> frozenset[int]:
+    """Returns the lines of TypeScript `source` that no fixer may edit.
+
+    The lexer can misread syntax it does not know, and a string misread as a
+    comment must not be rewritten. Only a comment that starts its own line, in
+    a file that lexed cleanly, is safe to edit; a comment after code is not.
+    """
+    lines = source.split("\n")
+    if not is_cleanly_lexed(source, has_jsx=has_jsx):
+        return frozenset(range(1, len(lines) + 1))
+    return frozenset(
+        lineno
+        for token in lex_typescript(source, has_jsx=has_jsx)
+        if token.kind in TYPESCRIPT_COMMENT_KINDS
+        and lines[token.line - 1][: token.column].strip()
+        for lineno in range(token.line, token.end_line + 1)
+    )
 
 
 class _StatementScanner:
@@ -95,6 +115,11 @@ class _StatementScanner:
             return self._frames[-1].keyword != "do"
         if following.kind == "ident":
             return following.text not in _CONTINUATIONS
+        if following.text in _GROUP_OPENERS:
+            # `function f(): { a: A } {` keeps its line; a new statement does
+            # not
+            is_new_line = following.line > self._tokens[index].line
+            return is_new_line and self._frames[-1].keyword in _BLOCK_KEYWORDS
         return following.kind in {"doc_comment", "regex"} or following.text == "}"
 
     def _text_after(self, index: int) -> str:
@@ -115,6 +140,13 @@ class _Frame:
 # A `;` inside these belongs to a `for` header, not to a statement's end
 _GROUP_DEPTHS = {"(": 1, "[": 1, ")": -1, "]": -1}
 
+
+_GROUP_OPENERS = frozenset({"(", "[", "{"})
+
+# Keywords whose statement ends at its own closing brace
+_BLOCK_KEYWORDS = frozenset(
+    {"async", "class", "enum", "for", "function", "if", "interface", "while"}
+)
 
 _CONTINUATIONS = frozenset(
     {
