@@ -1,5 +1,6 @@
 """TypeScript test rules."""
 
+import re
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
@@ -28,42 +29,47 @@ def check_typescript_sleepy_test(path: Path, source: str) -> Iterator[Violation]
         for token in lex_typescript(source, has_jsx=language is TSX)
         if token.kind not in TYPESCRIPT_COMMENT_KINDS
     ]
-    for index, token in enumerate(code):
-        if token.kind != "ident":
-            continue
-        if token.text == "waitForTimeout":
-            is_sleep = _texts(code, index - 1, 1) == ["."]
-        else:
-            is_sleep = token.text == "setTimeout" and _is_awaited_timer(code, index)
-        if is_sleep and _texts(code, index + 1, 1) == ["("]:
+    for index in range(len(code)):
+        timer = _sleep_call(code, index)
+        if timer is not None:
             yield Violation(
-                token.line,
-                token.column + 1,
+                timer.line,
+                timer.column + 1,
                 RS_SLEEPY_TEST,
-                f"`{token.text}(...)` in a test is slow and flaky; wait on a "
+                f"`{timer.text}(...)` in a test is slow and flaky; wait on a "
                 + "condition or use fake timers",
             )
 
 
-def _is_awaited_timer(code: Sequence[TypeScriptToken], index: int) -> bool:
-    """Reports whether the `setTimeout` at `index` only resolves a promise."""
-    start = next(
-        (
-            position
-            for position in range(index - 1, max(index - _EXECUTOR_TOKENS, 1), -1)
-            if code[position].text == "Promise"
-        ),
-        None,
-    )
-    if start is None or _texts(code, start - 2, 2) != ["await", "new"]:
-        return False
-    is_bare_resolve = _texts(code, index + 3, 1) == [","]
-    return is_bare_resolve and _texts(code, index + 4, 2) != ["0", ")"]
+def _sleep_call(code: Sequence[TypeScriptToken], index: int) -> TypeScriptToken | None:
+    """Returns the fixed wait that starts at `index`, if one does."""
+    if _texts(code, index, 3) == [".", "waitForTimeout", "("]:
+        return None if _is_zero(code, index + 3) else code[index + 1]
+    if _texts(code, index, 3) != ["await", "new", "Promise"]:
+        return None
+    window = code[index + 3 : index + 3 + _EXECUTOR_TOKENS]
+    match = _TIMER_PATTERN.match(" ".join(token.text for token in window))
+    if match is None:
+        return None
+    timer = match.string[: match.start("timer")].count(" ")
+    is_zero = _is_zero(window, timer + 4)
+    return None if is_zero else window[timer]
 
 
-# Covers `Promise<void>((resolve) => { setTimeout`
-_EXECUTOR_TOKENS = 14
+def _is_zero(code: Sequence[TypeScriptToken], index: int) -> bool:
+    texts = _texts(code, index, 2)
+    return texts[:1] == ["0"] and texts[1:] in ([","], [")"])
+
+
+# An executor that starts by passing its own resolve callback to a timer
+_TIMER_PATTERN = re.compile(
+    r"(?:< \w+ > )?\( (?:\( )?(?P<resolve>[\w$]+) [^=]*= > (?:\{ )?"
+    + r"(?P<timer>setTimeout) \( (?P=resolve) ,"
+)
+
+# Enough for `<void>((resolve, reject) => { setTimeout(resolve, 0, value`
+_EXECUTOR_TOKENS = 24
 
 
 def _texts(code: Sequence[TypeScriptToken], start: int, count: int) -> list[str]:
-    return [token.text for token in code[max(start, 0) : start + count]]
+    return [token.text for token in code[start : start + count]]

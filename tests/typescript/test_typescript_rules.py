@@ -29,6 +29,11 @@ class TestTypeScriptNames:
             ("class A { constructor(private readonly b: B) {} }", ["A", "b"]),
             ("class A { get(@Param('id') id: string): B {} }", ["A", "id"]),
             ("type A = B; interface C<D> {} enum E {}", ["A", "C", "E"]),
+            ("const { [k.a]: b } = c;", ["b"]),
+            ("function f(a = b > 0, c = d(e, g)) {}", ["f", "a", "c"]),
+            ("const [a = b<C, D>()] = e;", ["a"]),
+            ("class A { get(@h.Param() id: B) {} }", ["A", "id"]),
+            ("a.function(b); import type C = require('d');", []),
             ("if (a) { b(c); } while (d) { e.type = f; }", []),
         ],
         ids=[
@@ -41,12 +46,22 @@ class TestTypeScriptNames:
             "parameter_property",
             "decorated_parameter",
             "types",
+            "computed_key",
+            "comparison_default",
+            "generic_default",
+            "qualified_decorator",
+            "keyword_properties",
             "uses",
         ],
     )
     def test_Declarations_YieldTheirNames(self, source: str, names: list[str]) -> None:
         found = [name.text for name in typescript_names(source, has_jsx=False)]
         assert found == names
+
+    def test_DeeplyNestedPattern_IsRead(self) -> None:
+        source = f"const {'[' * 2000}a{']' * 2000} = b;"
+        found = [name.text for name in typescript_names(source, has_jsx=False)]
+        assert found == ["a"]
 
 
 class TestTypeScriptNaming:
@@ -64,7 +79,9 @@ class TestTypeScriptNaming:
         assert [violation.col for violation in found] == [7]
         assert found[0].message.endswith(f"as a word, '{word}'")
 
-    @pytest.mark.parametrize("name", ["userId", "API_URL", "URL", "getAValue"])
+    @pytest.mark.parametrize(
+        "name", ["userId", "API_URL", "URL", "getAValue", "getXAsRow"]
+    )
     def test_AcceptedCasing_IsNotFlagged(self, name: str) -> None:
         source = f"const {name} = 1;\n"
         assert list(check_typescript_acronym_as_word(_PATH, source)) == []
@@ -85,8 +102,17 @@ class TestJsdocTags:
             ("@param rows - the rows to count.", (2,), ()),
             ("@param rows - The rows\n * to count", (), (3,)),
             ("@returns", (), ()),
+            ("@param [rows=[]]", (), ()),
         ],
-        ids=["sentence", "code", "literal", "lowercase", "no_period", "bare"],
+        ids=[
+            "sentence",
+            "code",
+            "literal",
+            "lowercase",
+            "no_period",
+            "bare",
+            "bare_default",
+        ],
     )
     def test_TagDescription_IsASentence(
         self,
@@ -123,10 +149,19 @@ class TestExportComment:
             "// Returns the rows held.\n\nexport function f() {}\n",
             "// Kept for older callers.\nexport { a } from './a';\n",
             "// Kept for older callers.\nexport type { A } from './a';\n",
+            "// Copyright 2026 Example Inc.\nexport const a = 1;\n",
             "// eslint-disable-next-line no-console\nexport const a = 1;\n",
             "/** Returns the rows held. */\nexport function f() {}\n",
         ],
-        ids=["private", "detached", "re_export", "type_export", "directive", "jsdoc"],
+        ids=[
+            "private",
+            "detached",
+            "re_export",
+            "type_export",
+            "copyright",
+            "directive",
+            "jsdoc",
+        ],
     )
     def test_OtherComment_IsAccepted(self, source: str) -> None:
         assert list(check_typescript_export_comment(_PATH, source)) == []
@@ -151,9 +186,19 @@ class TestTypeScriptSleepyTest:
         [
             "await new Promise((resolve) => setTimeout(resolve, 0));",
             "load = () => new Promise((r) => setTimeout(() => r(rows), 50));",
+            "await page.waitForTimeout(0);",
+            "await new Promise(start);\nsetTimeout(stop, 100);",
+            "await new Promise((r) => { setTimeout(stop, 100); r(); });",
             "await expect(dialog).toBeVisible();",
         ],
-        ids=["zero_delay", "delayed_fake", "condition"],
+        ids=[
+            "zero_delay",
+            "delayed_fake",
+            "zero_playwright",
+            "separate_timer",
+            "other_callback",
+            "condition",
+        ],
     )
     def test_OtherWait_IsAccepted(self, statement: str) -> None:
         assert list(check_typescript_sleepy_test(_TEST_PATH, statement)) == []

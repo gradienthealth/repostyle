@@ -24,7 +24,8 @@ def typescript_names(source: str, *, has_jsx: bool) -> Iterator[TypeScriptName]:
     A name another module or a service may have fixed is left out: a property,
     a method, an import, and a shorthand key in a destructuring pattern. A key
     renamed there (`{ id: rowId }`) yields its new name. Without a parser, some
-    parameters are missed, such as those of a method with a return type.
+    names are missed, such as `b` in `const a = 1, b = 2` and the parameters of
+    an arrow function with an annotated return type.
     """
     code = [
         token
@@ -73,6 +74,7 @@ class _NameScanner:
         followers = _DECLARATION_FOLLOWERS.get(self._code[index].text)
         return (
             followers is not None
+            and self._text(index - 1) != "import"
             and index + 2 < len(self._code)
             and self._code[index + 1].kind == "ident"
             and self._text(index + 2) in followers
@@ -81,7 +83,10 @@ class _NameScanner:
     def _default_end(self, position: int, stop: int) -> int:
         """Returns where the default value after the `=` at `position` ends."""
         while position < stop and self._text(position) != ",":
-            position = self._closers.get(position, position) + 1
+            if self._text(position) == "<":
+                position = self._type_arguments_end(position, stop)
+            else:
+                position = self._closers.get(position, position) + 1
         return position
 
     def _is_arrow(self, index: int) -> bool:
@@ -96,6 +101,19 @@ class _NameScanner:
             return before in {":", "."}
         return before in {"[", ",", "."}
 
+    def _is_computed_key(self, position: int, opener: int) -> bool:
+        """Reports whether `position` holds the `[` of `{ [key]: value }`."""
+        return (
+            self._text(opener) == "{"
+            and self._text(position) == "["
+            and self._text(position - 1) in {"{", ","}
+        )
+
+    def _is_function_keyword(self, index: int) -> bool:
+        """Reports whether `index` follows `function`, or `function` and a name."""
+        texts = [self._text(index - offset) for offset in (1, 2, 3)]
+        return "function" in texts[:2] and texts[texts.index("function") + 1] != "."
+
     def _is_lone_parameter(self, index: int) -> bool:
         """Reports whether `index` holds `row` in `row => row.id`.
 
@@ -104,22 +122,20 @@ class _NameScanner:
         """
         return self._is_arrow(index + 1) and self._text(index - 1) in _BEFORE_ARROW
 
-    def _is_prefix(self, position: int) -> bool:
-        """Reports whether what is here comes before a parameter's name."""
-        token = self._code[position]
-        if token.text in _PARAMETER_MODIFIERS:
-            return self._code[position + 1].kind == "ident"
-        return token.text in {".", "(", ")"} or token.text.startswith("@")
-
-    def _nesting(self, position: int) -> int:
-        """Returns the change in depth at `position`, counting `<>` too."""
-        token = self._code[position]
-        if token.kind != "op":
-            return 0
-        if token.text in "([{<":
-            return 1
-        is_arrow = token.text == ">" and self._text(position - 1) == "="
-        return -1 if token.text in ")]}>" and not is_arrow else 0
+    def _name_start(self, position: int) -> int:
+        """Returns where the name or pattern of the parameter here starts."""
+        while self._text(position).startswith("@"):
+            position += 1
+            while self._text(position) == ".":
+                position += 2
+            if self._text(position) == "(":
+                position = self._closers.get(position, position) + 1
+        while self._text(position) == "." or (
+            self._text(position) in _PARAMETER_MODIFIERS
+            and self._code[position + 1].kind == "ident"
+        ):
+            position += 1
+        return position
 
     def _opens_parameters(self, index: int) -> bool:
         """Reports whether the `(` at `index` opens a parameter list."""
@@ -127,7 +143,7 @@ class _NameScanner:
         if close is None:
             return False
         before = self._text(index - 1)
-        if "function" in {before, self._text(index - 2)} or self._is_arrow(close + 1):
+        if self._is_arrow(close + 1) or self._is_function_keyword(index):
             return True
         if self._text(close + 1) == "{" and self._code[index - 1].kind == "ident":
             return before not in _STATEMENT_KEYWORDS
@@ -137,32 +153,65 @@ class _NameScanner:
         annotation = index + 2 + (self._text(index + 2) == "?")
         return self._code[index + 1].kind == "ident" and self._text(annotation) == ":"
 
+    def _parameter_end(self, position: int, stop: int) -> int:
+        """Returns the index of the `,` after the parameter, or `stop`."""
+        depth = 0
+        while position < stop:
+            text = self._text(position)
+            is_arrow = self._is_arrow(position)
+            if text == "=" and not is_arrow:
+                return self._default_end(position, stop)
+            if text == "," and depth == 0:
+                return position
+            depth += (text == "<") - (text == ">")
+            position = self._closers.get(position, position) + 1 + is_arrow
+        return stop
+
     def _parameters(self, index: int) -> Iterator[TypeScriptToken]:
         """Yields each name bound by the parameter list opening at `index`."""
-        depth = 0
-        is_start = True
-        for position in range(index + 1, self._closers[index]):
-            if is_start and depth == 0 and not self._is_prefix(position):
+        close = self._closers[index]
+        position = index + 1
+        while position < close:
+            position = self._name_start(position)
+            if position < close:
                 yield from self._binding(position)
-                is_start = False
-            depth += self._nesting(position)
-            is_start = is_start or (depth == 0 and self._text(position) == ",")
+            position = self._parameter_end(position, close) + 1
 
     def _pattern(self, index: int) -> Iterator[TypeScriptToken]:
         """Yields the names a destructuring pattern at `index` binds."""
-        close = self._closers.get(index, index)
+        openers = [index] if index in self._closers else []
         position = index + 1
-        while position < close:
+        while openers:
+            close = self._closers[openers[-1]]
             text = self._text(position)
-            if text == "=":
+            if position >= close:
+                position = close + 1
+                _ = openers.pop()
+            elif text == "=":
                 position = self._default_end(position, close)
-                continue
-            if text in {"[", "{"}:
-                yield from self._pattern(position)
-                position = self._closers.get(position, close)
-            elif self._is_bound(position, self._text(index)):
-                yield self._code[position]
-            position += 1
+            elif self._is_computed_key(position, openers[-1]):
+                position = self._closers[position] + 1
+            else:
+                if text in {"[", "{"}:
+                    openers.append(position)
+                elif self._is_bound(position, self._text(openers[-1])):
+                    yield self._code[position]
+                position += 1
+
+    def _type_arguments_end(self, position: int, stop: int) -> int:
+        """Returns the end of the call's type arguments at the `<` here.
+
+        Where the `<` compares instead, the end is the position after it.
+        """
+        depth = 0
+        for end in range(position, stop):
+            text = self._text(end)
+            depth += (text == "<") - (text == ">")
+            if depth == 0:
+                return end + 1 if self._text(end + 1) == "(" else position + 1
+            if self._code[end].kind != "ident" and text not in _TYPE_OPERATORS:
+                break
+        return position + 1
 
     def _text(self, index: int) -> str:
         return self._code[index].text if 0 <= index < len(self._code) else ""
@@ -200,3 +249,5 @@ _STATEMENT_KEYWORDS = frozenset({"await", "for", "if", "switch", "while", "with"
 _PARAMETER_MODIFIERS = frozenset(
     {"override", "private", "protected", "public", "readonly"}
 )
+
+_TYPE_OPERATORS = frozenset({"<", ">", ",", ".", "|", "&", "[", "]"})

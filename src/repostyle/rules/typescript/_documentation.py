@@ -64,7 +64,7 @@ def check_typescript_export_comment(path: Path, source: str) -> Iterator[Violati
 
     Editors show `/** */` where the export is used and ignore `//`. The check
     fires on a prose comment directly above an exported declaration, and leaves
-    a re-export (`export { a }`, `export * from`) alone.
+    a re-export (`export { a }`, `export * from`) and a copyright notice alone.
     """
     source_lines = source.split("\n")
     for block in standalone_comment_blocks(path, source):
@@ -74,7 +74,8 @@ def check_typescript_export_comment(path: Path, source: str) -> Iterator[Violati
             continue
         if _EXPORT_PATTERN.match(source_lines[following]) is None:
             continue
-        if is_prose_comment(comment_text(string)):
+        text = comment_text(string)
+        if is_prose_comment(text) and not _NOTICE_PATTERN.search(text):
             yield Violation(
                 lineno,
                 column + 1,
@@ -84,7 +85,10 @@ def check_typescript_export_comment(path: Path, source: str) -> Iterator[Violati
             )
 
 
-_EXPORT_PATTERN = re.compile(r"export\s+(?:default\s|type\s+\w|(?!type\b)[a-z])")
+_EXPORT_PATTERN = re.compile(r"export\s+(?:type\s+\w|(?!type\b)[a-z])")
+
+
+_NOTICE_PATTERN = re.compile(r"\b(?:Copyright|Licensed|SPDX)\b")
 
 
 def _tag_units(path: Path, source: str) -> Iterator[ProseUnit]:

@@ -242,7 +242,9 @@ _NAMED_TAGS = frozenset({"param", "prop", "property", "template", "typeParam"})
 
 _TYPE_OPENING_PATTERN = re.compile(r"\s+\{(?!@)")
 
-_TAG_NAME_PATTERN = re.compile(r"\s+(?:\[[^\]]*\]|[^\s,]+(?:,\s*[^\s,]+)*)")
+_TAG_NAME_PATTERN = re.compile(
+    r"\s+(?:\[(?:[^\[\]]|\[[^\[\]]*\])*\]|[^\s,]+(?:,\s*[^\s,]+)*)"
+)
 
 _TAG_HYPHEN_PATTERN = re.compile(r"(?:\s+-(?=\s|$))?\s*")
 

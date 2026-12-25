@@ -141,6 +141,8 @@ def acronym_runs(name: str) -> Iterator[tuple[str, str]]:
     for segment in name.split("_"):
         for match in _CAPITALS_PATTERN.finditer(segment):
             run = match.group()
+            if _WORD_AFTER_LETTER_PATTERN.fullmatch(run):
+                continue
             is_plural = run.endswith("s")
             if not is_plural and segment[match.end() : match.end() + 1].islower():
                 run = run[:-1]
@@ -149,3 +151,6 @@ def acronym_runs(name: str) -> Iterator[tuple[str, str]]:
 
 
 _CAPITALS_PATTERN = re.compile(r"[A-Z]{2,}(?:s(?![a-z]))?")
+
+# `getXAsDouble` holds the words `X` and `As`, not a plural acronym
+_WORD_AFTER_LETTER_PATTERN = re.compile(r"[A-Z](?:As|Is)")

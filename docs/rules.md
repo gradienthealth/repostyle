@@ -163,13 +163,13 @@ A repository that lists `typescript` under `languages` gets these rules on its T
 
 - **RS033** exempts a TypeScript file, since each repository chooses its own file names.
 
-- **RS001 and RS010** read each variable, function, type, and parameter a file declares. RS001 writes an acronym as a word (`userId`, not `userID`), as Google TypeScript style does. Properties, methods, and imports are skipped, since an API or a library may have fixed them.
+- **RS001 and RS010** read the variables, functions, types, and parameters a file declares. RS001 writes an acronym as a word (`userId`, not `userID`), as Google TypeScript style does. Properties, methods, and imports are skipped, since an API or a library may have fixed them. repostyle does not parse TypeScript, so it misses some names, such as the second one in `const a = 1, b = 2`.
 
 - **RS030 and RS047** also hold a JSDoc `@param`, `@returns`, or similar description to a full sentence: a capital and closing punctuation.
 
 - **RS020** asks for `/** */` in place of a `//` comment directly above an exported declaration, since editors show only `/** */` where the export is used.
 
-- **RS014** rejects `page.waitForTimeout(...)` and an awaited `setTimeout` promise in a `*.test.ts` or `*.spec.ts` file or a `__tests__` directory.
+- **RS014** rejects `page.waitForTimeout(...)` and an awaited `setTimeout` promise in a file named `*.test.*` or `*.spec.*` or under a `__tests__` directory.
 
 RS009 does not fill JSDoc, and `--fix` does not repair these TypeScript-only findings.
 

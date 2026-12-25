@@ -235,7 +235,7 @@ reference = []
 [RS030]
 name = "terminal-punctuation"
 summary = "A docstring or comment prose unit ends with terminal punctuation (`.`, `!`, or `?`); comments are checked in Python, TOML, YAML, and shell."
-rationale = "A Javadoc block tag is the exception. An `@param`, `@return`, or `@throws` description is a phrase without a period, as the JDK writes it, and once any tag in a comment runs to more than one sentence, every tag in that comment ends with a period, so the tags read alike. A JSDoc block tag always ends with punctuation."
+rationale = "A Javadoc block tag is the exception. An `@param`, `@return`, or `@throws` description is a phrase without a period, as the JDK writes it, and once any tag in a comment runs to more than one sentence, every tag in that comment ends with a period, so the tags read alike. A JSDoc block-tag description is a sentence and ends with punctuation."
 examples = []
 signals = []
 reference = []

@@ -118,4 +118,4 @@ def _is_constant(declaration: JavaDeclaration) -> bool:
 
 _CONSTANT_PATTERN = re.compile(r"^[A-Z][A-Z0-9_]*$")
 
-_INTEGRATION_SUFFIX_PATTERN = re.compile(r"(?<=[a-z])IT$")
+_INTEGRATION_SUFFIX_PATTERN = re.compile(r"(?<=[^\W\d_A-Z])IT$")
