@@ -17,6 +17,7 @@ from repostyle.rules._violation import (
 )
 from repostyle.rules.naming.naming_abbreviations import (
     BANNED_ABBREVIATIONS,
+    acronym_runs,
     identifier_words,
 )
 from repostyle.rules.naming.naming_special import DISCOURAGED_CLASS_SUFFIXES
@@ -25,19 +26,15 @@ from repostyle.rules.naming.naming_special import DISCOURAGED_CLASS_SUFFIXES
 def check_java_acronym_as_word(source: str) -> Iterator[Violation]:
     """A Java name writes an acronym as a word: `DicomScp`, not `DICOMScp`.
 
-    Google Java style converts a name to camel case word by word, so an acronym
-    takes one capital like any other word (`XmlHttpRequest`, `customerId`,
-    `supportsIpv6OnIos`). The check fires wherever two or more capitals stand
-    together as one word -- before the next word's capital (`IOException`), at
-    the end of a name or underscore-separated segment (`remoteAE`), or before a
-    digit -- in a declared type, method, field, parameter, or record component.
-    A lone capital before the next word (`getAValue`) is a one-letter word and
-    is left alone. A constant (`UPPER_SNAKE`), an `@Override` method, whose
-    name is fixed by its supertype, and the `IT` suffix of an integration-test
-    class are exempt.
+    Fires on two or more capitals that stand as one word, known acronym or not
+    (`IOException`, `remoteAE`, `customerIDs`), in a declared type, method,
+    field, parameter, or record component. A lone capital (`getAValue`), an
+    `UPPER_SNAKE` constant, an `@Override` method, whose name is fixed by its
+    supertype, and an `IT` suffix after a lowercase letter, which marks an
+    integration-test class, are exempt.
     """
     for name, line, column in _introduced_names(source):
-        for run, word in _acronym_runs(name):
+        for run, word in acronym_runs(_INTEGRATION_SUFFIX_PATTERN.sub("", name)):
             yield Violation(
                 line,
                 column + 1,
@@ -117,24 +114,4 @@ def _is_constant(declaration: JavaDeclaration) -> bool:
 
 _CONSTANT_PATTERN = re.compile(r"^[A-Z][A-Z0-9_]*$")
 
-
-def _acronym_runs(name: str) -> Iterator[tuple[str, str]]:
-    """Yields `(run, word)` for each all-capitals acronym run in `name`.
-
-    The run is the acronym as written and the word its camel-case spelling. A
-    capitals run followed by a lowercase letter loses its last capital to the
-    next word (`DICOMScp` runs `DICOM`, then `Scp`).
-    """
-    if name.endswith("IT") and name[:-2][-1:].islower():
-        name = name[:-2]
-    for segment in name.split("_"):
-        for match in _CAPITALS_PATTERN.finditer(segment):
-            run = match.group()
-            followed_by_lowercase = segment[match.end() : match.end() + 1].islower()
-            if followed_by_lowercase:
-                run = run[:-1]
-            if len(run) >= 2:
-                yield run, run[0] + run[1:].lower()
-
-
-_CAPITALS_PATTERN = re.compile(r"[A-Z]{2,}")
+_INTEGRATION_SUFFIX_PATTERN = re.compile(r"(?<=[^\W\d_A-Z])IT$")
