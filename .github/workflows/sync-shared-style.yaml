@@ -1,13 +1,14 @@
 name: sync shared style files
 
-# ruff-base.toml (the shared ruff baseline) and docs/judgment-conventions.md
-# (the judgment canon) are org-wide style sources. Consumer repos vendor
-# read-only copies: ruff-base.toml, extended from pyproject.toml, in every
-# repo, and the doc, imported from CLAUDE.md, in each repo that keeps it. When
-# either changes on main, mint a gradienthealth-bot token, copy them into each
-# consumer repo, and open a pull request. Edit these here, never the vendored
-# copies -- the next sync overwrites them. The sync also deletes the retired
-# docs/gcp-naming.md.
+# ruff-base.toml (the shared ruff baseline), oxlint-base.json (the shared
+# oxlint baseline), docs/judgment-conventions.md (the judgment canon), and
+# docs/typescript.md (the TypeScript guide) are org-wide style sources.
+# Consumer repos vendor read-only copies: ruff-base.toml, extended from
+# pyproject.toml, in every repo, and each other file in the repos that already
+# keep it. When any of them changes on main, mint a gradienthealth-bot token,
+# copy them into each consumer repo, and open a pull request. Edit these here,
+# never the vendored copies -- the next sync overwrites them. The sync also
+# deletes the retired docs/gcp-naming.md.
 
 on:
   push:
@@ -15,6 +16,8 @@ on:
       - main
     paths:
       - docs/judgment-conventions.md
+      - docs/typescript.md
+      - oxlint-base.json
       - ruff-base.toml
   workflow_dispatch:
 
@@ -72,10 +75,13 @@ jobs:
 
       - name: Copy the style sources into ${{ matrix.repo }}
         run: |
-          # Only a repo that keeps the doc gets it; the rest take ruff-base.toml.
-          if [ -f target/docs/judgment-conventions.md ]; then
-            cp source/docs/judgment-conventions.md target/docs/judgment-conventions.md
-          fi
+          # Every repo takes ruff-base.toml; a repo gets each other file only if
+          # it already keeps a copy.
+          for file in docs/judgment-conventions.md docs/typescript.md oxlint-base.json; do
+            if [ -f "target/$file" ]; then
+              cp "source/$file" "target/$file"
+            fi
+          done
           rm -f target/docs/gcp-naming.md
           cp source/ruff-base.toml target/ruff-base.toml
 
@@ -89,6 +95,6 @@ jobs:
           title: "docs: sync shared style files from repostyle"
           body: |
             Automated sync of the shared style sources from gradienthealth/repostyle
-            (ruff-base.toml, and judgment-conventions.md where the repo keeps it). These are
-            read-only mirrors -- change them upstream in repostyle, not here.
+            (ruff-base.toml, plus judgment-conventions.md, typescript.md, and
+            oxlint-base.json where the repo keeps them). These are read-only mirrors -- change them upstream in repostyle, not here.
           delete-branch: true

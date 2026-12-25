@@ -1,8 +1,9 @@
 # Lint gate suite
 
-The repository distributes two related layers:
+The repository distributes three related layers:
 
 - `ruff-base.toml` defines the shared ruff rule and formatter baseline.
+- `oxlint-base.json` defines the shared oxlint rules for React and TypeScript.
 - The `repostyle-*` hooks and `repostyle[gates]` extra pin third-party tools at one version for every consuming repository.
 
 ## Extend the ruff base
@@ -14,6 +15,35 @@ target-version = "py311"
 ```
 
 Keep only repository-specific settings, such as the Python target and per-file ignores, in the consuming repository.
+
+## Extend the oxlint base
+
+Copy `oxlint-base.json` to the repository root, then extend it from the web package's `.oxlintrc.json`:
+
+```json
+{
+  "extends": ["../oxlint-base.json"]
+}
+```
+
+The base enforces the mechanical half of the [TypeScript guide](typescript.md). Keep these in the consuming repository, where the paths and framework are known:
+
+- Import boundaries, through `eslint/no-restricted-imports`.
+- `react/only-export-components`, which suits Vite but conflicts with the exports a Next.js page needs.
+- `import/no-default-export`, for a repository whose framework does not require default exports.
+- `vitest/no-restricted-vi-methods` with `mock` and `doMock`, for a repository that tests with fakes.
+
+List the files that already exceed `complexity`, `max-lines`, or `max-params` in an override that turns that one rule off, so new files meet the limit:
+
+```json
+{
+  "overrides": [
+    { "files": ["src/App.tsx"], "rules": { "eslint/max-lines": "off" } }
+  ]
+}
+```
+
+Remove a file from the list once it meets the limit. `complexity` counts branches (cyclomatic complexity), so its scores differ from RS012's cognitive complexity.
 
 ## Pair Java with its build-tool gates
 

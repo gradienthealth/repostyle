@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`repostyle` is a stdlib-only linter for repository conventions that ruff cannot express. It publishes the `repostyle` CLI, a pre-commit hook, `ruff-base.toml`, and optional third-party gate hooks.
+`repostyle` is a stdlib-only linter for repository conventions that ruff cannot express. It publishes the `repostyle` CLI, a pre-commit hook, `ruff-base.toml`, `oxlint-base.json`, and optional third-party gate hooks.
 
 The rule implementation is authoritative. Read a check function's docstring before changing its behavior; [docs/rules.md](docs/rules.md) is the user-facing index, not a second specification.
 
@@ -51,7 +51,8 @@ Ruff and repostyle own mechanical style. Follow [docs/judgment-conventions.md](d
 - Keep the README focused on installation, first use, and navigation.
 - Put rule ids and severities in `docs/rules.md`.
 - Put runner options in `docs/configuration.md`.
-- Put ruff and third-party gate setup in `docs/gates.md`.
+- Put ruff, oxlint, and third-party gate setup in `docs/gates.md`.
+- Put TypeScript conventions in `docs/typescript.md`.
 - Put contributor workflows in `docs/development.md`.
 - Update one owning page instead of repeating detail across several files.
 
