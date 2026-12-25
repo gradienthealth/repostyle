@@ -57,7 +57,6 @@ def _is_unclaimed(_path: Path) -> bool:
 
 
 def _no_lines(_source: str) -> frozenset[int]:
-    """Returns no lines, for a language whose comments are always editable."""
     return frozenset()
 
 
@@ -84,7 +83,7 @@ class Language(NamedTuple):
     block_spans: SpanScanner = _no_spans
     """Yields the inclusive line span of each block a directive can cover."""
     unfixable_lines: LineSetScanner = _no_lines
-    """Returns the lines `--fix` leaves alone, whatever a rule finds there."""
+    """Returns the 1-based lines of a source that `--fix` must not edit."""
     is_test_file: PathPredicate = _is_unclaimed
     """Reports whether a path holds tests in this language's layout."""
     fill_columns: int = 79

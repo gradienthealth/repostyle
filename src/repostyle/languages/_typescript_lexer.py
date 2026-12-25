@@ -33,26 +33,23 @@ def lex_typescript(source: str, *, has_jsx: bool) -> tuple[TypeScriptToken, ...]
 
     A template literal's text is a `template` token and a JSX tag's or
     element's text is a `jsx` token. The braces that embed code in either are
-    `embed` tokens, so a `{` or `}` `op` token always belongs to the code. Each
-    punctuation character is its own `op` token, so `=>` is two. An
-    unterminated construct runs to the end of its line or the source rather
+    `embed` tokens, so a `{` or `}` `op` token always belongs to the code. An
+    `op` token is one character, except `++`, `--`, and `<<`, so `=>` is two.
+    An unterminated construct runs to the end of its line or the source rather
     than raising.
 
     Args:
         has_jsx: Whether `source` is a `.tsx` file. Elsewhere a `<` where a
             value is expected opens a type assertion or type parameters.
-
-    Returns:
-        Every token in source order, without whitespace.
     """
     return _lex(source, has_jsx=has_jsx)[0]
 
 
 def is_cleanly_lexed(source: str, *, has_jsx: bool) -> bool:
-    """Reports whether every bracket, literal, and comment in `source` closes.
+    """Reports whether every bracket, string, template, and comment closes.
 
-    A misread `/`, `<`, or quote almost always leaves one of them open, so an
-    unclean read means the tokens cannot be trusted to edit by.
+    A misread `/`, `<`, or quote usually leaves one open, so the tokens of an
+    unclean source cannot be trusted to edit by.
     """
     tokens, is_closed = _lex(source, has_jsx=has_jsx)
     open_brackets: list[str] = []
@@ -77,7 +74,7 @@ _STRING_END_PATTERN = re.compile(r"""^(["']).*\1$""", re.DOTALL)
 
 @lru_cache(maxsize=128)
 def _lex(source: str, *, has_jsx: bool) -> tuple[tuple[TypeScriptToken, ...], bool]:
-    """Returns the tokens of `source` and whether its last construct closed."""
+    """Returns the tokens and whether braces, templates, and comments close."""
     lexer = _Lexer(source, has_jsx=has_jsx)
     tokens = tuple(lexer.run())
     is_comment_open = (
@@ -300,7 +297,6 @@ class _Lexer:
             self._condition_parentheses.append(self._is_condition_keyword)
             self._is_operand_next = True
         elif bracket == ")":
-            # A statement follows the condition of an `if` or a loop
             is_condition = self._condition_parentheses[-1:] == [True]
             del self._condition_parentheses[-1:]
             self._is_operand_next = is_condition
@@ -308,7 +304,7 @@ class _Lexer:
             self._is_operand_next = self._closed_mode == "block"
 
     def _track_operand(self, token: TypeScriptToken) -> None:
-        """Records whether a value can follow `token`, the one just read."""
+        """Records whether a value can follow `token`."""
         text = token.text
         if token.kind == "op" and text in {"(", ")", "}"}:
             self._track_bracket(text)
@@ -380,7 +376,6 @@ _CLOSING_TAG_PATTERN = re.compile(r"<\s*/[^>]*>")
 
 _CHILD_TEXT_PATTERN = re.compile(r"[^<{]+")
 
-# Each follows a value as readily as it precedes one, so it changes nothing
 _PREFIX_OR_POSTFIX = frozenset({"!", "++", "--"})
 
 # The `>` ends an arrow or a generic return type

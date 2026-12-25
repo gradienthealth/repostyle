@@ -60,8 +60,8 @@ class _JsdocSegmenter:
     """Groups JSDoc lines into summary, body, bullet, and tag units.
 
     Feed lines in order with `consume`, call `close` after the last, then read
-    `units` and `caption_ends`, the column on each block-tag line where the
-    tag's description starts.
+    `units` and `caption_ends`, the column where a block tag's caption ends on
+    each line it covers.
     """
 
     def __init__(self) -> None:
@@ -129,8 +129,8 @@ class _JsdocSegmenter:
     def _consume_verbatim(self, text: str) -> bool:
         """Tracks tables, reporting whether `text` is blank or holds no prose.
 
-        A table's header row reads as prose until the delimiter row beneath it,
-        which takes it back out of the open unit.
+        A table's header row reads as prose until the delimiter row beneath it
+        removes it from the open unit.
         """
         if _TABLE_DELIMITER_PATTERN.match(text):
             _ = self._open.pop() if self._open else None
@@ -224,8 +224,8 @@ def _caption_end(text: str) -> int:
 def _type_end(text: str, start: int) -> int:
     """Returns the end of the `{type}` after `start`, or `start` without one.
 
-    A type nests braces, as `{{x: number}}` does. One that never closes takes
-    the rest of the text, so none of it reads as prose.
+    A type can nest braces, as `{{x: number}}` does. One that never closes
+    takes the rest of the text.
     """
     opening = _TYPE_OPENING_PATTERN.match(text, start)
     if opening is None:
@@ -255,8 +255,8 @@ def _inline_tag_text(match: re.Match[str]) -> str:
 
 _INLINE_TAG_PATTERN = re.compile(r"\{@\w+\s*([^{}]*)\}")
 
-# An inline tag, or a code span closed by as many backticks as opened it. A
-# span can wrap onto the next line but not across a blank one.
+# Markdown closes a code span with as many backticks as opened it, and lets it
+# wrap onto the next line but not across a blank one.
 _CODE_PATTERN = re.compile(
     r"\{@\w+\s*[^{}]*\}|(?<!`)(`+)(?!`)(?:(?!\n\s*\n).)+?(?<!`)\1(?!`)", re.DOTALL
 )

@@ -36,12 +36,7 @@ from repostyle.rules.fill._reflow import DOC_FILL_COLUMNS
 def fix_double_space_in_comments(
     path: Path, source: str, skip_lines: frozenset[int] = EMPTY_LINES
 ) -> str:
-    """Collapses sentence-ending double spaces in comments.
-
-    Returns:
-        The source with double spaces collapsed, unchanged when nothing
-        matches.
-    """
+    """Collapses double spaces between sentences in non-directive comments."""
     if path.suffix not in COMMENT_SUFFIXES:
         return source
     source_lines = source.splitlines()
@@ -138,7 +133,7 @@ _PEP263_CODING_PATTERN = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*[-_.a-zA-Z0-9
 
 
 def comment_double_space_faults(path: Path, source: str) -> Iterator[Violation]:
-    """Yields double-space violations from comment lines."""
+    """Yields a violation per double space in a non-directive comment."""
     for comment in extract_comments(path, source):
         if is_directive_comment(comment_text(comment.string)):
             continue

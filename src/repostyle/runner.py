@@ -343,11 +343,9 @@ def lint_package(
 def fix_path(path: Path, enabled: AbstractSet[str]) -> bool:
     """Applies each enabled fixable rule to `path` in place, reporting change.
 
-    The fixers run in `FIXERS` order, each handed the output of the last. A
-    whole-file ignore directive leaves the file untouched for that rule, and a
-    line or block suppression leaves its lines untouched. An unreadable file,
-    one in a language repostyle does not read, and one holding a line break
-    other than a newline, such as a form feed, are left alone.
+    Lines suppressed for a rule, and lines the language marks unfixable, are
+    left alone. So is an unreadable file, one in a language repostyle does not
+    read, and one holding an unusual line break, such as a form feed.
     """
     if not enabled & FIXABLE_RULES or path.suffix not in LINTABLE_SUFFIXES:
         return False
@@ -372,11 +370,11 @@ def fix_path(path: Path, enabled: AbstractSet[str]) -> bool:
 
 
 def _has_unusual_line_breaks(source: str) -> bool:
-    """Reports whether `str.splitlines` splits `source` at more than newlines.
+    """Reports whether `source` breaks a line other than by newline or return.
 
-    A lexer counts newlines alone, while the fixers index the lines
-    `splitlines` returns. Where the two disagree, a fixer handed a comment's
-    line number would edit some other line.
+    A comment's line number counts newlines alone, while a fixer indexes the
+    lines `str.splitlines` returns, so in such a file it could edit the wrong
+    line.
     """
     return _UNUSUAL_LINE_BREAK_PATTERN.search(source) is not None
 

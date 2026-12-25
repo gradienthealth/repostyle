@@ -189,7 +189,7 @@ def extract_folded_runs(path: Path, source: str) -> tuple[tuple[int, ...], ...]:
 
 
 def unfixable_lines(path: Path, source: str) -> frozenset[int]:
-    """Returns the lines of `source` that its language bars `--fix` from."""
+    """Returns the 1-based lines of `source` that `--fix` must not edit."""
     language = language_for(path)
     return frozenset() if language is None else language.unfixable_lines(source)
 

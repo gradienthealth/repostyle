@@ -55,11 +55,11 @@ def typescript_block_spans(
 
 
 def typescript_unfixable_lines(source: str, *, has_jsx: bool = False) -> frozenset[int]:
-    """Returns the lines of TypeScript `source` that no fixer may edit.
+    """Returns the 1-based lines of `source` whose comments must not be edited.
 
-    The lexer can misread syntax it does not know, and a string misread as a
-    comment must not be rewritten. Only a comment that starts its own line, in
-    a file that lexed cleanly, is safe to edit; a comment after code is not.
+    The lexer can misread code as a comment, so a comment is safe to rewrite
+    only when it starts its own line in a file that lexes cleanly. A file that
+    does not lex cleanly returns every line.
     """
     lines = source.split("\n")
     if not is_cleanly_lexed(source, has_jsx=has_jsx):
@@ -116,7 +116,6 @@ class _StatementScanner:
         if following.kind == "ident":
             return following.text not in _CONTINUATIONS
         if following.text in _GROUP_OPENERS:
-            # `function f(): { a: A } {` stays on its line
             is_new_line = following.line > self._tokens[index].line
             return is_new_line and self._frames[-1].keyword in _BLOCK_KEYWORDS
         return following.kind in {"doc_comment", "regex"} or following.text == "}"
@@ -142,7 +141,6 @@ _GROUP_DEPTHS = {"(": 1, "[": 1, ")": -1, "]": -1}
 
 _GROUP_OPENERS = frozenset({"(", "[", "{"})
 
-# Keywords whose statement ends at its own closing brace
 _BLOCK_KEYWORDS = frozenset(
     {"async", "class", "enum", "for", "function", "if", "interface", "while"}
 )
