@@ -54,7 +54,7 @@ def is_cleanly_lexed(source: str, *, has_jsx: bool) -> bool:
     tokens, is_closed = _lex(source, has_jsx=has_jsx)
     open_brackets: list[str] = []
     for token in tokens:
-        if token.kind == "string" and not _STRING_END_PATTERN.search(token.text):
+        if token.kind == "string" and not _CLOSED_STRING_PATTERN.fullmatch(token.text):
             return False
         if token.kind != "op":
             continue
@@ -69,7 +69,7 @@ def is_cleanly_lexed(source: str, *, has_jsx: bool) -> bool:
 
 _BRACKET_PAIRS = {"{": "}", "(": ")", "[": "]"}
 
-_STRING_END_PATTERN = re.compile(r"""^(["']).*\1$""", re.DOTALL)
+_CLOSED_STRING_PATTERN = re.compile(r"""(["'])(?:\\.|(?!\1)[^\\])*\1""", re.DOTALL)
 
 
 @lru_cache(maxsize=128)

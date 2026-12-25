@@ -85,7 +85,9 @@ class _StatementScanner:
         token = self._tokens[index]
         frame = self._frames[-1]
         if frame.start is None:
-            frame.start, frame.keyword = token.line, token.text
+            frame.start, frame.keyword = token.line, ""
+        if not frame.keyword and not _is_modifier(token):
+            frame.keyword = token.text
         if token.kind != "op":
             return
         frame.depth += _GROUP_DEPTHS.get(token.text, 0)
@@ -117,7 +119,7 @@ class _StatementScanner:
             return following.text not in _CONTINUATIONS
         if following.text in _GROUP_OPENERS:
             is_new_line = following.line > self._tokens[index].line
-            return is_new_line and self._frames[-1].keyword in _BLOCK_KEYWORDS
+            return is_new_line and self._frames[-1].keyword in _BRACE_ENDED_KEYWORDS
         return following.kind in {"doc_comment", "regex"} or following.text == "}"
 
     def _text_after(self, index: int) -> str:
@@ -130,7 +132,7 @@ class _Frame:
     start: int | None
     """1-based line the open statement starts on, `None` between statements."""
     keyword: str
-    """The open statement's first token."""
+    """The open statement's first token after its JSDoc and modifiers."""
     depth: int
     """How many parentheses and square brackets are open."""
 
@@ -139,11 +141,29 @@ class _Frame:
 _GROUP_DEPTHS = {"(": 1, "[": 1, ")": -1, "]": -1}
 
 
+def _is_modifier(token: TypeScriptToken) -> bool:
+    return token.kind == "doc_comment" or token.text in _MODIFIERS
+
+
 _GROUP_OPENERS = frozenset({"(", "[", "{"})
 
-_BLOCK_KEYWORDS = frozenset(
-    {"async", "class", "enum", "for", "function", "if", "interface", "while"}
+_BRACE_ENDED_KEYWORDS = frozenset(
+    {
+        "async",
+        "class",
+        "enum",
+        "for",
+        "function",
+        "if",
+        "interface",
+        "namespace",
+        "switch",
+        "try",
+        "while",
+    }
 )
+
+_MODIFIERS = frozenset({"abstract", "declare", "default", "export"})
 
 _CONTINUATIONS = frozenset(
     {

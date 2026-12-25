@@ -172,6 +172,8 @@ class TestTypeScriptBlockSpans:
             ("if (ok)\n  run();\nelse {\n  stop();\n}\n", (1, 5)),
             ("do {\n  run();\n} while (ok);\n", (1, 3)),
             ("function f() {}\n(() => {\n  run();\n})();\n", (1, 1)),
+            ("/** F. */\nexport function f() {}\n(() => {\n  run();\n})();\n", (1, 2)),
+            ("try {\n} finally {\n}\n(() => {\n  run();\n})();\n", (1, 3)),
             ("function f(): { a: A } {\n  run();\n}\n", (1, 3)),
         ],
         ids=[
@@ -179,6 +181,8 @@ class TestTypeScriptBlockSpans:
             "else_after_unbraced_if",
             "do_while",
             "call_after_function",
+            "call_after_documented_export",
+            "call_after_try",
             "object_return_type",
         ],
     )
@@ -348,8 +352,15 @@ class TestTypeScriptFixSafety:
         found = lint_path(tmp_path / "widget.tsx", frozenset({"RS050"}))
         assert [violation.line for violation in found] == [1]
 
-    def test_OwnLineCommentInAnUncleanFile_IsNotRewritten(self, tmp_path: Path) -> None:
-        source = "// Uses GCP\nrun((1);\n"
+    @pytest.mark.parametrize(
+        "code",
+        ["run((1);", 'const a = "abc\\"'],
+        ids=["bracket", "string_ending_in_an_escaped_quote"],
+    )
+    def test_OwnLineCommentInAnUncleanFile_IsNotRewritten(
+        self, tmp_path: Path, code: str
+    ) -> None:
+        source = f"// Uses GCP\n{code}\n"
         assert _fixed(tmp_path, source) == source
 
     @pytest.mark.parametrize(
