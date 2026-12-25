@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.57.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.56.0...repostyle-v0.57.0) (2026-12-25)
+
+
+### Features
+
+* **NO-ISSUE:** keep the standard's spelling of DICOM attribute names in TypeScript ([#271](https://github.com/gradienthealth/repostyle/issues/271)) ([0e90522](https://github.com/gradienthealth/repostyle/commit/0e9052232e0477dfcdecd7ee608a9bf729066ecf))
+
 ## [0.56.0](https://github.com/gradienthealth/repostyle/compare/repostyle-v0.55.0...repostyle-v0.56.0) (2026-12-25)
 
 
