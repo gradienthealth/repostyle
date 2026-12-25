@@ -26,7 +26,7 @@ def check_typescript_acronym_as_word(path: Path, source: str) -> Iterator[Violat
     a DICOM attribute keyword (`studyInstanceUID`), alone or among other words.
     """
     for name in _names(path, source):
-        if name.text.isupper():
+        if name.text.isupper() or not any(acronym_runs(name.text)):
             continue
         for run, word in acronym_runs(without_dicom_keywords(name.text)):
             yield Violation(
