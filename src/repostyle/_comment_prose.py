@@ -40,9 +40,8 @@ def commented_code_spans(path: Path, source: str) -> Iterator[tuple[int, int]]:
 
     One line that reads as Java or TypeScript marks its whole run, since the
     lines around it (`name,` or `Save` between two JSX tags) can read as prose
-    alone. A prose line that happens to look like code hides its run from the
-    prose rules, which costs a missed finding rather than a mangled statement.
-    A `#` comment never matches: `is_code_fragment` parses those.
+    alone. A prose line shaped like code marks its run too: skipping prose is
+    safer than rewriting code. A trailing comment is a run of its own.
     """
     for comment in extract_comments(path, source):
         if comment.is_trailing and _is_brace_code(comment.string):
@@ -109,7 +108,6 @@ def _is_brace_code(comment: str) -> bool:
     return _BRACE_CODE_PATTERN.search(code) is not None
 
 
-# A second comment closing a commented-out line: `// go(); // why`
 _TRAILING_NOTE_PATTERN = re.compile(r"\s+//.*$")
 
 _BRACE_CODE_PATTERN = re.compile(

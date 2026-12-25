@@ -340,7 +340,6 @@ def _comments(source: str) -> list[tuple[int, int, bool, str]]:
 
 
 def _fixed(directory: Path, source: str, name: str = "widget.tsx") -> str:
-    """Returns `source` after every fixer has run over it."""
     path = directory / name
     _ = path.write_text(source, encoding="utf-8")
     _ = fix_path(path, FIXABLE_RULES)

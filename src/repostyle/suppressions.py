@@ -15,8 +15,8 @@ folded (`>`) scalar in YAML, the span RS009 reads prose from. The directive
 covers its own line alone where no block follows it, and in a file that has
 neither: a TOML or shell file, or a Python file that does not parse.
 
-Commented-out Java and TypeScript is suppressed for the prose rules without a
-directive.
+Java and TypeScript commented out with `//` is suppressed for the prose rules
+without a directive.
 """
 
 import re
@@ -101,8 +101,7 @@ def _parse(path: Path, source: str) -> _Suppressions:
     return suppressions
 
 
-# The rules that grade or rewrite a comment's prose. They skip commented-out
-# code, which a rewrite would break for whoever restores it.
+# These skip commented-out code, which a fix would break
 _PROSE_RULES = frozenset(
     {
         RS_ACRONYM_CASING_IN_PROSE,

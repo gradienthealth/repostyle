@@ -61,15 +61,13 @@ def check_doc_fill(path: Path, source: str) -> Iterator[Violation]:
     lines, comment directives, preformatted lines, and lines carrying URLs are
     exempt, as is a unit with a backtick span hard-wrapped across lines;
     bullets and section entries wrap as hanging paragraphs. Docstrings are read
-    from Python only; comments are read from Python, TOML, YAML, and shell
-    alike. YAML prose is read too, from folded (`>`) block scalars, whose line
-    breaks fold to spaces so that a rewrap leaves the value unchanged; a
-    literal (`|`) scalar keeps its breaks as content and is left alone. A
-    folded scalar counts as prose only where it closes on terminal punctuation,
-    which leaves ragged prose that omits its closing period unenforced: RS030
-    does not reach a scalar either, reading `#` comments alone, and it cannot,
-    since the punctuation it looks for is the very signal that separates prose
-    from the `>` blocks holding an expression.
+    from Python only; comments are read from every language that has them,
+    except `/* */` block comments. YAML prose is read too, from folded (`>`)
+    block scalars, whose line breaks fold to spaces so that a rewrap leaves the
+    value unchanged; a literal (`|`) scalar keeps its breaks as content and is
+    left alone. A folded scalar counts as prose only where it closes on
+    terminal punctuation, since a `>` block can also hold an expression, so
+    ragged prose that omits its closing period is not flagged.
     """
     if path.suffix not in COMMENT_SUFFIXES:
         return
@@ -227,8 +225,8 @@ def _doc_comment_double_spaces(path: Path, source: str) -> Iterator[tuple[int, i
     """Yields `(lineno, column)` of each double space in doc-comment prose.
 
     The match is made on the source line and kept only where the blanked prose
-    line agrees with it, so the spaces a blanked `{@code}` tag or `*/` closer
-    leaves behind never read as a second space.
+    line agrees with it, so neither a double space inside code nor the spaces a
+    blanked tag leaves behind are reported.
     """
     source_lines = source.splitlines()
     for lineno, scanned in _doc_comment_scan_lines(path, source):

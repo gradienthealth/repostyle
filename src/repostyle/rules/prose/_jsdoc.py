@@ -36,7 +36,6 @@ class SegmentedJsdoc(NamedTuple):
 
 
 def jsdoc_comments(source: str, *, has_jsx: bool) -> Iterator[SegmentedJsdoc]:
-    """Yields each JSDoc comment in TypeScript `source`, segmented."""
     source_lines = source.split("\n")
     for token in lex_typescript(source, has_jsx=has_jsx):
         if token.kind == "doc_comment":
@@ -44,7 +43,6 @@ def jsdoc_comments(source: str, *, has_jsx: bool) -> Iterator[SegmentedJsdoc]:
 
 
 def _segment_jsdoc(token: TypeScriptToken, source_lines: list[str]) -> SegmentedJsdoc:
-    """Builds the segmented record of one JSDoc `token`."""
     lines = doc_comment_lines(token, source_lines)
     segmenter = _JsdocSegmenter()
     for line in lines:
@@ -135,17 +133,14 @@ class _JsdocSegmenter:
         return self._skips_to_blank
 
     def _paragraph_kind(self) -> str:
-        """Returns the kind of a paragraph opening here."""
         return "body" if self._summary_done else "summary"
 
     def _start(self, line: DocLine, kind: str) -> None:
-        """Closes the open unit and opens a `kind` unit at `line`."""
         self.close()
         self._open = [line]
         self._open_kind = kind
 
     def _start_tag(self, line: DocLine, tag: str) -> None:
-        """Closes the open unit and opens the block tag at `line`."""
         self.close()
         self._in_code_tag = tag not in _PROSE_TAGS and tag not in _PARAGRAPH_TAGS
         if self._in_code_tag:
@@ -159,8 +154,7 @@ _FENCE_PATTERN = re.compile(r"`{3,}|~{3,}")
 _TABLE_DELIMITER_PATTERN = re.compile(r"^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?$")
 
 
-# Any other tag holds a name, a value, or code. A tag that is not listed is
-# skipped, since a false finding on code costs more than missed prose.
+# An unlisted tag is skipped, since its body may be a name, a value, or code
 _PROSE_TAGS = frozenset(
     {
         "deprecated",
@@ -180,7 +174,6 @@ _PROSE_TAGS = frozenset(
     }
 )
 
-# A tag whose text is a paragraph of the comment itself
 _PARAGRAPH_TAGS = frozenset({"description", "summary"})
 
 # Markdown reads a paragraph indented this far as code

@@ -1,12 +1,7 @@
 """The documentation blocks of a source file, read the same in every language.
 
 A doc block is one unit's documentation: a Python docstring, a Java Javadoc
-comment, or a TypeScript JSDoc comment. A prose rule that grades only what the
-documentation says -- its mood, its punctuation, its spelling of a product name
--- reads these blocks instead of walking a language's syntax, so it reaches
-every language that contributes them. A rule that needs the documented code
-itself, such as the parameters an `Args:` section must name, still reads that
-language's syntax.
+comment, or a TypeScript JSDoc comment.
 """
 
 import ast
@@ -44,7 +39,10 @@ class DocBlock(NamedTuple):
     units: tuple[ProseUnit, ...]
     """The block's summary, body, entry, bullet, and `tag` units in order."""
     scan_lines: tuple[tuple[int, str], ...]
-    """Each prose line, full width, with code and captions blanked."""
+    """Each prose line, full width, with captions and markup blanked.
+
+    Backtick spans are left in place.
+    """
     is_comment: bool
     """Whether the block is a `/** */` comment, not a Python docstring."""
 
@@ -133,7 +131,6 @@ def _blank_entry_caption(line: str) -> str:
 def _comment_block(
     doc: SegmentedJavadoc | SegmentedJsdoc, prose_lines: Mapping[int, str]
 ) -> DocBlock:
-    """Builds the doc block of one segmented `/** */` comment."""
     summary = next((unit.text for unit in doc.units if unit.kind == "summary"), "")
     scanned = sorted({lineno for unit in doc.units for lineno in unit.linenos})
     return DocBlock(

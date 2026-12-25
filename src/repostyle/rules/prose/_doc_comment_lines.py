@@ -14,8 +14,7 @@ def doc_comment_lines(
 
     Each line's text starts after the `/**` opener or the `*` gutter and ends
     before the `*/` closer, so a column indexes the source line itself. The
-    relative indent counts the spaces past the gutter's single separator, the
-    indent a formatter gives a wrapped block-tag continuation.
+    relative indent counts the spaces past the gutter's single separator.
     """
     lines: list[DocLine] = []
     for offset in range(token.end_line - token.line + 1):
@@ -57,7 +56,6 @@ def blanked_prose_lines(
 
 
 def _blank_outside(line: str, doc_line: DocLine) -> str:
-    """Blanks every column of `line` outside the doc line's own text."""
     start = doc_line.column
     end = start + len(doc_line.text)
     return " " * start + line[start:end] + " " * (len(line) - end)

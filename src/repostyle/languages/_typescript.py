@@ -19,9 +19,7 @@ def typescript_comments(
 ) -> Iterator[CommentToken]:
     """Yields each `//` line comment in TypeScript `source`.
 
-    A `//` inside a string, a template literal, a regular expression, JSX text,
-    or a block comment is not a comment. Block comments, JSDoc, and the
-    `{/* */}` comments between JSX elements are not yielded.
+    Block comments are not yielded, JSDoc and JSX's `{/* */}` included.
     """
     lines = source.split("\n")
     for token in lex_typescript(source, has_jsx=has_jsx):
@@ -37,17 +35,13 @@ def typescript_block_spans(
 ) -> Iterator[tuple[int, int]]:
     """Yields the inclusive line span of each statement in `source`.
 
-    The spans are what a `style: ignore-block` directive can cover:
+    A declaration's span starts at its JSDoc or first decorator. An `if` runs
+    through its `else` branches, and a `try` through its `catch` and `finally`
+    blocks. A statement nested in a body yields its own span, and so does an
+    object literal that ends another one.
 
-    - A declaration runs from its JSDoc or first decorator through the `;` that
-      ends it or the `}` that closes its body.
-    - An `if` runs through its `else` branches, and a `try` through its `catch`
-      and `finally` blocks.
-    - A statement nested in a body yields its own span.
-
-    The braces of an object literal or a destructuring pattern end no
-    statement, since code continues after them. A statement written without its
-    `;` runs on into the next one, so formatted source is assumed.
+    Formatted source is assumed: a statement written without its `;` runs on
+    into the next one.
     """
     tokens = [
         token
@@ -104,7 +98,6 @@ class _StatementScanner:
         return following.kind in {"doc_comment", "regex"} or following.text == "}"
 
     def _text_after(self, index: int) -> str:
-        """Returns the text of the token after `index`, empty at the end."""
         following = index + 1
         return self._tokens[following].text if following < len(self._tokens) else ""
 

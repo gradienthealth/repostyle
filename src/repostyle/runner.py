@@ -342,13 +342,11 @@ def lint_package(
 def fix_path(path: Path, enabled: AbstractSet[str]) -> bool:
     """Applies each enabled fixable rule to `path` in place, reporting change.
 
-    A no-op unless a fixable rule is enabled and `path` is in a language
-    repostyle reads. The fixers run in `FIXERS` order, each handed the output
-    of the last. A comment fixer reaches every language with comments, and a
-    docstring fixer reaches Javadoc and JSDoc where its rule reads them. A
+    The fixers run in `FIXERS` order, each handed the output of the last. A
     whole-file ignore directive leaves the file untouched for that rule, and a
-    per-line suppression leaves its line untouched. A file holding a line break
-    other than a newline, such as a form feed, is left alone.
+    line or block suppression leaves its lines untouched. An unreadable file,
+    one in a language repostyle does not read, and one holding a line break
+    other than a newline, such as a form feed, are left alone.
     """
     if not enabled & FIXABLE_RULES or path.suffix not in LINTABLE_SUFFIXES:
         return False

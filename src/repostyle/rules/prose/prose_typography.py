@@ -117,7 +117,6 @@ def fix_nonstandard_dash_in_docstrings(
 
 
 def _dash_scanner(block: DocBlock) -> _LineScanner:
-    """Returns the dash scanner for a block's language."""
     return _comment_dashes if block.is_comment else nonstandard_dashes_in_prose
 
 

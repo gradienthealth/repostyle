@@ -126,8 +126,9 @@ def check_acronym_casing_in_docstrings(path: Path, source: str) -> Iterator[Viol
     word (`SMART`). A match is whole-word only, so a substring (`ID` in
     `identify`, `NAT` in `nation`), a hyphenated compound (`fhir-ingestor`),
     and a correctly-cased occurrence are left alone. So is code: a backtick
-    span, an inline `{@...}` tag, a URL, and the parameter caption leading an
-    `Args:` entry or a block tag, whose name the author spells.
+    span, an inline `{@...}` tag, a URL, a word after a `/` or before a `(`,
+    and the parameter caption leading an `Args:` entry or a block tag, whose
+    name the author spells.
     """
     for lineno, offset, found, canonical in _doc_acronym_faults(path, source):
         yield Violation(

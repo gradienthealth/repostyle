@@ -1,11 +1,7 @@
 """Splits TypeScript and JSX source into comment, literal, and code tokens.
 
-One regular expression cannot lex TypeScript: a template literal nests code, a
-`/` opens a regular expression or divides, and JSX text holds quotes and
-slashes that mean nothing. The lexer keeps a stack of the constructs it is
-inside and reads each character by the innermost one. It is not a parser, so it
-leaves each code token as an identifier, a number, or one punctuation
-character.
+It is not a parser: where a `/` or `<` is ambiguous, it decides from the
+surrounding text.
 """
 
 import bisect
@@ -38,9 +34,10 @@ def lex_typescript(source: str, *, has_jsx: bool) -> tuple[TypeScriptToken, ...]
 
     A template literal's text is a `template` token and a JSX tag's or
     element's text is a `jsx` token. The braces that embed code in either are
-    `embed` tokens, so a `{` or `}` `op` token always belongs to the code. An
+    `embed` tokens, so a `{` or `}` `op` token always belongs to the code. Each
+    punctuation character is its own `op` token, so `=>` is two. An
     unterminated construct runs to the end of its line or the source rather
-    than raising, so a file mid-edit still yields the tokens before the fault.
+    than raising.
 
     Args:
         has_jsx: Whether `source` is a `.tsx` file. Elsewhere a `<` where a
@@ -69,8 +66,7 @@ class _Lexer:
         self._previous: TypeScriptToken | None = None
         self._is_operand_next = True
         self._closed_mode = ""
-        # Whether each open `(` holds the condition of an `if` or a loop, which
-        # a statement follows.
+        # Whether each open `(` holds a condition, which a statement follows
         self._parentheses: list[bool] = []
         self._line_starts = [0, *(m.end() for m in re.finditer("\n", source))]
 
@@ -129,7 +125,6 @@ class _Lexer:
             self._previous = token
 
     def _match(self, pattern: re.Pattern[str]) -> re.Match[str] | None:
-        """Matches `pattern` at the current position."""
         return pattern.match(self._source, self._position)
 
     def _opens_block(self) -> bool:
@@ -148,7 +143,8 @@ class _Lexer:
         """Reports whether the `<` here opens a JSX element.
 
         A generic arrow function, `<T>(value: T) => value`, looks the same up
-        to its `>`, but only an element closes itself or has a closing tag.
+        to its `>`, but only an element closes itself or has a closing tag. An
+        element missing its closing tag is read as code.
         """
         opening = self._match(_ELEMENT_PATTERN)
         if opening is None:
@@ -175,7 +171,7 @@ class _Lexer:
         return not is_increment and token.text not in _OPERAND_ENDS
 
     def _precedes_operand_at_bracket(self, bracket: str, before: str) -> bool:
-        """Reports whether a value can follow a bracket that encloses code."""
+        """Reports whether a value can follow, recording or closing a `(`."""
         if bracket == "(":
             self._parentheses.append(before in _CONDITION_KEYWORDS)
             return True
@@ -184,7 +180,6 @@ class _Lexer:
         return self._closed_mode == "block"
 
     def _read_children(self) -> None:
-        """Reads JSX text, a child element, an embedded value, or the close."""
         character = self._source[self._position]
         if character == "{":
             self._modes.append("embed")
@@ -203,7 +198,6 @@ class _Lexer:
         self._emit("jsx", self._position + 1 if text is None else text.end())
 
     def _read_code(self) -> None:
-        """Reads one token of ordinary code."""
         character = self._source[self._position]
         if character == "`":
             self._modes.append("template")
@@ -227,7 +221,6 @@ class _Lexer:
         self._emit(self._brace_kind(match), match.end())
 
     def _read_tag(self) -> None:
-        """Reads one piece of a JSX opening tag, from its name to its `>`."""
         character = self._source[self._position]
         if character == "{":
             self._modes.append("embed")
@@ -254,7 +247,6 @@ class _Lexer:
             self._emit(match.lastgroup, match.end())
 
     def _read_template(self) -> None:
-        """Reads a template's text up to `${` or the closing backtick."""
         match = self._match(_TEMPLATE_TEXT_PATTERN)
         if match is not None:
             self._emit("template", match.end())
@@ -337,8 +329,7 @@ _CHILD_TEXT_PATTERN = re.compile(r"[^<{]+")
 # The `<` is the first half of a shift: `1 << bits` opens no element
 _OPERAND_ENDS = frozenset({"]", "<"})
 
-# What comes before a block where a value could come too: a statement's end, an
-# arrow, the `>` of a generic return type, or a keyword.
+# The `>` ends an arrow or a generic return type
 _BLOCK_OPENERS = frozenset({";", "{", "}", ")", ">", "do", "else"})
 
 _CONDITION_KEYWORDS = frozenset({"if", "for", "while", "with"})

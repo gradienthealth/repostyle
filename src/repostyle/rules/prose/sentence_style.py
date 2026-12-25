@@ -249,14 +249,11 @@ def check_docstring_temporal_markers(path: Path, source: str) -> Iterator[Violat
 
     A curated set of phrases -- naming what the code once did, or how a change
     was reached -- narrates the edit rather than the unit's present contract,
-    so it belongs in the commit message, not durable docstring prose. This is
-    the common source of an agent leaking the session's design discussion and
-    the diff's story into the code. A marker quoted inside a backtick span or a
-    `{@code}` tag is a referenced token, not narration, and is left alone. Each
-    prose unit -- summary, body paragraph, section entry, or block tag -- is
-    scanned; a code span, doctest, `Example:` block, or `<pre>` block is not.
-    This is the mechanical floor under review, which judges the ambiguous cases
-    this tight set deliberately leaves out.
+    so it belongs in the commit message, not the docstring. A marker quoted
+    inside a backtick span or a `{@code}` tag is a referenced token, not
+    narration, and is left alone. Each prose unit -- summary, body paragraph,
+    section entry, or block tag -- is scanned; a code span, doctest, `Example:`
+    block, or `<pre>` block is not. Ambiguous phrases are left out of the set.
     """
     for block in doc_blocks(path, source):
         for unit in block.units:

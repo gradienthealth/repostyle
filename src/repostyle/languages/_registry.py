@@ -74,8 +74,7 @@ JAVA: Final = Language(
     has_identifier_filenames=True,
 )
 
-# Opt-in for the same reason as Java. Prose fills to Prettier's 80 columns, and
-# each repository decides how to name its files.
+# Opt-in for the same reason as Java. Prettier's default width is 80 columns.
 TYPESCRIPT: Final = Language(
     "typescript",
     frozenset({".ts", ".mts", ".cts"}),
@@ -87,8 +86,7 @@ TYPESCRIPT: Final = Language(
     has_identifier_filenames=True,
 )
 
-# TypeScript with JSX. It shares the name `typescript`, so configuration and
-# rule tables treat the two as one language; only the lexing differs.
+# Shares the name `typescript`, so listing that language covers `.tsx` too
 TSX: Final = TYPESCRIPT._replace(
     suffixes=frozenset({".tsx"}),
     comments=partial(typescript_comments, has_jsx=True),
