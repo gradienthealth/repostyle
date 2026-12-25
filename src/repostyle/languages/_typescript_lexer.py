@@ -361,11 +361,12 @@ _REGEX_PATTERN = re.compile(
 )
 
 _ELEMENT_PATTERN = re.compile(
-    r"<\s*(?P<name>(?:[^\W\d]|\$)[\w$.:-]*)?(?!\s+extends\b)(?=[\s/>{<])"
+    r"<\s*(?P<name>(?:[^\W\d]|\$)[\w$.:-]*)?(?!\s+extends\s*[^\s=>/])(?=[\s/>{<])"
 )
 
 _TAG_SCAN_PATTERN = re.compile(
-    r"""/\*.*?\*/|//[^\n]*|"[^"]*"|'[^']*'|`(?:\\.|[^`\\])*`|=>|/>|[{}>]""",
+    r"""/\*.*?\*/|//[^\n]*|"[^"]*"|'[^']*'|`(?:\\.|[^`\\])*`|=>|/>|[{}>]"""
+    + rf"|(?<=[{{(,=:]){_REGEX_PATTERN.pattern}",
     re.DOTALL,
 )
 

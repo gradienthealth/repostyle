@@ -186,7 +186,7 @@ Omit the brackets to suppress every rule in the directive's scope. A block direc
 repostyle --fix .
 ```
 
-In TypeScript, `--fix` edits only a comment that starts its own line, and only in a file whose brackets, strings, and templates all close as repostyle reads them. repostyle does not parse TypeScript, so this keeps a construct it misreads from becoming an edit to code; the finding is still reported.
+In TypeScript, `--fix` edits only a comment that starts its own line, and only in a file whose brackets, strings, and templates all close as repostyle reads them. repostyle does not parse TypeScript, so this guards against editing code in a construct it misreads. The finding is still reported.
 
 A file that holds a line break other than a newline, such as a form feed or a Unicode line separator, is left alone.
 

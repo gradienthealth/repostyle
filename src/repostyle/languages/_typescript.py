@@ -116,8 +116,7 @@ class _StatementScanner:
         if following.kind == "ident":
             return following.text not in _CONTINUATIONS
         if following.text in _GROUP_OPENERS:
-            # `function f(): { a: A } {` keeps its line; a new statement does
-            # not
+            # `function f(): { a: A } {` stays on its line
             is_new_line = following.line > self._tokens[index].line
             return is_new_line and self._frames[-1].keyword in _BLOCK_KEYWORDS
         return following.kind in {"doc_comment", "regex"} or following.text == "}"
