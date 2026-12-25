@@ -18,7 +18,7 @@ Keep only repository-specific settings, such as the Python target and per-file i
 
 ## Extend the oxlint base
 
-Copy `oxlint-base.json` to the repository root, then extend it from the web package's `.oxlintrc.json`:
+Copy `oxlint-base.json` to the repository root, and `docs/typescript.md` too if the repository should carry the guide. Add the repository to the `STYLE_SYNC_REPOS` variable; the sync workflow then updates each shared file the repository already holds, and always writes `ruff-base.toml`. Extend the base from the web package's `.oxlintrc.json`:
 
 ```json
 {
@@ -26,10 +26,13 @@ Copy `oxlint-base.json` to the repository root, then extend it from the web pack
 }
 ```
 
+Pin oxlint to 1.97 or later. The base turns on whole rule categories, so an upgrade can add new findings.
+
 The base enforces the mechanical half of the [TypeScript guide](typescript.md). Keep these in the consuming repository, where the paths and framework are known:
 
 - Import boundaries, through `eslint/no-restricted-imports`.
 - `react/only-export-components`, which suits Vite but conflicts with the exports a Next.js page needs.
+- Exemptions for generated code, such as shadcn components in `components/ui/`.
 - `import/no-default-export`, for a repository whose framework does not require default exports.
 - `vitest/no-restricted-vi-methods` with `mock` and `doMock`, for a repository that tests with fakes.
 
@@ -43,7 +46,7 @@ List the files that already exceed `complexity`, `max-lines`, or `max-params` in
 }
 ```
 
-Remove a file from the list once it meets the limit. `complexity` counts branches (cyclomatic complexity), so its scores differ from RS012's cognitive complexity.
+Remove a file from the list once it meets the limit. Where a loop must await each step in order, suppress `no-await-in-loop` on that line and give the reason. `complexity` counts branches (cyclomatic complexity), so its scores differ from RS012's cognitive complexity.
 
 ## Pair Java with its build-tool gates
 

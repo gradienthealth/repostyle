@@ -96,5 +96,6 @@ jobs:
           body: |
             Automated sync of the shared style sources from gradienthealth/repostyle
             (ruff-base.toml, plus judgment-conventions.md, typescript.md, and
-            oxlint-base.json where the repo keeps them). These are read-only mirrors -- change them upstream in repostyle, not here.
+            oxlint-base.json where the repo keeps them). These are
+            read-only mirrors -- change them upstream in repostyle, not here.
           delete-branch: true

@@ -2,7 +2,7 @@
 
 Conventions for TypeScript and React code. They follow the [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html) and the house Python style, and this page wins where they differ.
 
-A convention marked **oxlint** fails lint in a repository that extends [`oxlint-base.json`](gates.md#extend-the-oxlint-base). Review upholds the rest. Prettier owns layout.
+A convention marked **oxlint** fails lint in a repository that extends [`oxlint-base.json`](https://github.com/gradienthealth/repostyle/blob/main/docs/gates.md#extend-the-oxlint-base). Review upholds the rest. Prettier owns layout.
 
 ## Doc comments
 
@@ -30,7 +30,7 @@ export function boxesTouchingEdge(
 
 - Write a task as `TODO(PROC-123): message`, with a ticket.
 - Split a file or name a function instead of adding a `// -----` divider.
-- Give the reason in an empty `catch` (**oxlint**) and after `@ts-expect-error` (**oxlint**).
+- Comment an empty `catch` and describe every `@ts-expect-error` (**oxlint**). Give the reason, which review checks.
 
 ## Names
 
@@ -51,20 +51,27 @@ export function boxesTouchingEdge(
 - Put a module's main exports near the top and its private helpers below them. Declare a constant before the code that reads it at load time.
 - Keep a function's complexity at or below 15 and a module at or below 500 code lines, or 800 for tests (**oxlint**).
 
+## React
+
+- Compute a value during render when props and state determine it. Use an effect only to synchronize with something outside React, and an event handler to respond to a user action.
+- Follow the rules of hooks and list every effect dependency (**oxlint**).
+
 ## Types
 
-- Use `unknown` and narrow it instead of `any` (**oxlint**).
+- Do not write `any` (**oxlint**). Use `unknown` and narrow it.
+- Validate data from a server, storage, or a URL where it enters the program. An `as` assertion does not check it.
 - Check for a missing value instead of asserting with `!` (**oxlint**, outside tests).
-- Import types with `import type` (**oxlint**).
+- Mark type-only imports with `type` (**oxlint**).
 - Use `interface` for an object's shape, and `type` for unions, tuples, and mapped types.
 - Model states that exclude each other as a discriminated union rather than several booleans or optional fields.
 - Take `readonly` arrays as parameters, and return a new value instead of changing an argument.
 
 ## Tests
 
-- Name a test for the behavior it checks, as a present-tense phrase: `it("closes the dialog after a successful upload")`. Leave out "should", "correctly", and "properly" (**oxlint**).
+- Name a test for the behavior it checks, as a present-tense phrase: `it("closes the dialog after a successful upload")`. Leave out "should", "correctly", and "properly" (**oxlint**, in Vitest tests).
 - Name `describe` for the function, component, or state under test.
-- Keep assertions out of branches and `catch` blocks, where they can be skipped (**oxlint**).
+- Keep assertions out of branches and `catch` blocks, where they can be skipped (**oxlint**, in Vitest tests). For a union, match the whole shape: `expect(hit).toMatchObject({ kind: "resize", handle: "se" })`.
 - Prefer a fake passed in as an argument to `vi.mock`. Mock a module only when the code under test gives no other way in.
 - Find an element by role, then by label or text. Use a test ID when the user sees nothing to select by.
-- Wait on an assertion such as `await expect(dialog).toBeVisible()`, not on a fixed delay. To check that nothing happens, use fake timers, or wait for a later event that proves the chance has passed.
+- Wait for a condition, not a fixed delay. In Playwright, `await expect(dialog).toBeVisible()` retries. In Testing Library, use `await screen.findByRole("dialog")`, or `waitFor` around an assertion that must become true.
+- To check that nothing happens, use fake timers, or wait for a later event that proves the chance has passed.

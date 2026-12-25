@@ -19,7 +19,19 @@
     "react/react-in-jsx-scope": "off",
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
-    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
+    "react/exhaustive-effect-dependencies": "off",
+    "import/no-unassigned-import": [
+      "error",
+      {
+        "allow": [
+          "**/*.css",
+          "server-only",
+          "client-only",
+          "@testing-library/jest-dom",
+          "@testing-library/jest-dom/**"
+        ]
+      }
+    ],
     "import/no-cycle": "error",
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "error",
@@ -58,15 +70,6 @@
           "error",
           { "disallowedWords": ["should", "correctly", "properly"] }
         ]
-      }
-    },
-    {
-      "files": ["**/components/ui/**"],
-      "rules": {
-        "eslint/complexity": "off",
-        "eslint/max-lines": "off",
-        "eslint/max-params": "off",
-        "typescript/no-non-null-assertion": "off"
       }
     }
   ]
