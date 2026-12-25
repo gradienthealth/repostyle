@@ -20,6 +20,7 @@
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
     "react/exhaustive-effect-dependencies": "off",
+    "react/memo-dependencies": "off",
     "import/no-unassigned-import": [
       "error",
       {
@@ -44,6 +45,7 @@
       { "ts-expect-error": "allow-with-description" }
     ],
     "jsdoc/require-hyphen-before-param-description": "error",
+    "jsdoc/require-property-type": "off",
     "eslint/no-empty": "error",
     "vitest/require-mock-type-parameters": "off",
     "vitest/valid-expect": ["error", { "maxArgs": 2 }],
@@ -56,7 +58,7 @@
   },
   "overrides": [
     {
-      "files": ["**/*.{test,spec}.{ts,tsx}"],
+      "files": ["**/*.{test,spec}.{ts,tsx,mts,cts}"],
       "rules": {
         "typescript/no-non-null-assertion": "off",
         "eslint/no-await-in-loop": "off",

@@ -33,6 +33,7 @@ The base enforces the mechanical half of the [TypeScript guide](typescript.md). 
 - Import boundaries, through `eslint/no-restricted-imports`.
 - `react/only-export-components`, which suits Vite but conflicts with the exports a Next.js page needs.
 - Exemptions for generated code, such as shadcn components in `components/ui/`.
+- `react/rules-of-hooks` turned off for Playwright fixture files, whose `use` callback it mistakes for a hook.
 - `import/no-default-export`, for a repository whose framework does not require default exports.
 - `vitest/no-restricted-vi-methods` with `mock` and `doMock`, for a repository that tests with fakes.
 

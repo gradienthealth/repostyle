@@ -54,7 +54,7 @@ export function boxesTouchingEdge(
 ## React
 
 - Compute a value during render when props and state determine it. Use an effect only to synchronize with something outside React, and an event handler to respond to a user action.
-- Follow the rules of hooks and list every effect dependency (**oxlint**).
+- Follow the rules of hooks and include every reactive value an effect reads in its dependency array (**oxlint**).
 
 ## Types
 
