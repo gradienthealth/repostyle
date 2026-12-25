@@ -46,7 +46,7 @@ Run `repostyle explain RSnnn` for a rule's full contract, rationale, examples, a
 
 ## Prose and comments
 
-These rules inspect docstrings and comments. Comment checks also cover TOML, YAML, and shell files, and `//` comments in Java files when a repository enables Java, unless the rule says otherwise.
+These rules inspect docstrings and comments. Comment checks also cover TOML, YAML, and shell files, and `//` comments in Java and TypeScript files when a repository enables the language, unless the rule says otherwise.
 
 | Rule | Default | Check |
 | -- | -- | -- |
@@ -152,6 +152,16 @@ A repository that lists `java` under `languages` gets these rules on its Java so
 - **RS069, RS070, and RS071** apply to Java alone. A documented record tags each component with `@param`, an empty `catch` block gives the reason it ignores the exception, and every test asserts with one library, Truth unless `assertion-library` names another.
 
 The other rules read Python syntax and do not read Java.
+
+## TypeScript coverage
+
+A repository that lists `typescript` under `languages` gets these rules on its TypeScript and TSX sources. They cover the prose that oxlint does not read; [the TypeScript guide](typescript.md) covers the rest.
+
+- **RS009, RS022, RS030, RS037, RS038, RS045, RS049, RS050, RS053, RS054, RS055, and RS061** read `//` comments, filling to Prettier's 80 columns rather than 79. Block comments, including `{/* */}` between JSX elements, are not read. The prose rules skip a run of comments with a line that looks like commented-out code, in Java as well. The match is by pattern, so check a `--fix` diff that touches one. RS022 and RS055 still read those runs.
+- **RS023, RS030, RS034, RS045, RS049, RS050, RS054, and RS061** read JSDoc the way they read a docstring. A `{@link}` tag counts as a code span, while fenced code, `#` headings, tables, and block tags such as `@example` that hold no prose are skipped. RS054's JSDoc dash is the spaced em dash `—`, since editors render JSDoc as Markdown; `//` comments keep the house `--`.
+- **RS033** exempts a TypeScript file, since each repository chooses its own file names.
+
+RS009 does not fill JSDoc, and no rule reads TypeScript names or statements.
 
 ## Severity
 

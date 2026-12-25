@@ -44,11 +44,19 @@ from repostyle.languages._registry import (
     PYTHON,
     SHELL,
     TOML,
+    TSX,
+    TYPESCRIPT,
     YAML,
     block_spans,
     extract_comments,
     extract_folded_runs,
     language_for,
+    unfixable_lines,
+)
+from repostyle.languages._typescript_lexer import (
+    TYPESCRIPT_COMMENT_KINDS,
+    TypeScriptToken,
+    lex_typescript,
 )
 
 __all__ = [
@@ -64,6 +72,9 @@ __all__ = [
     "PYTHON",
     "SHELL",
     "TOML",
+    "TSX",
+    "TYPESCRIPT",
+    "TYPESCRIPT_COMMENT_KINDS",
     "YAML",
     "CommentToken",
     "JavaDeclaration",
@@ -72,6 +83,7 @@ __all__ = [
     "JavaToken",
     "Language",
     "ParseFailure",
+    "TypeScriptToken",
     "block_spans",
     "comment_at",
     "comment_marker",
@@ -83,7 +95,9 @@ __all__ = [
     "java_imports",
     "language_for",
     "lex_java",
+    "lex_typescript",
     "parse_python",
     "python_parse_failure",
+    "unfixable_lines",
     "walk_tree",
 ]

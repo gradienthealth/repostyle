@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from repostyle._ast_helpers import walk_tree
+from repostyle._prose_text import blank_prose_spans
 from repostyle._python_source import parse_python
 from repostyle._source_edits import EMPTY_LINES, join_source_lines
 from repostyle.languages import COMMENT_SUFFIXES
@@ -49,7 +50,8 @@ from repostyle.rules.prose import doc_blocks
 def check_doc_fill(path: Path, source: str) -> Iterator[Violation]:
     """Docstring and comment paragraphs must fill to their language's column.
 
-    The column is 79, except in Java, which fills to google-java-format's 100.
+    The column is 79, except in Java, which fills to google-java-format's 100,
+    and in TypeScript, which fills to Prettier's 80.
 
     A paragraph line may not end while the next line's first word still fits
     within the limit, and may not run past the limit while a break is
@@ -59,15 +61,13 @@ def check_doc_fill(path: Path, source: str) -> Iterator[Violation]:
     lines, comment directives, preformatted lines, and lines carrying URLs are
     exempt, as is a unit with a backtick span hard-wrapped across lines;
     bullets and section entries wrap as hanging paragraphs. Docstrings are read
-    from Python only; comments are read from Python, TOML, YAML, and shell
-    alike. YAML prose is read too, from folded (`>`) block scalars, whose line
-    breaks fold to spaces so that a rewrap leaves the value unchanged; a
-    literal (`|`) scalar keeps its breaks as content and is left alone. A
-    folded scalar counts as prose only where it closes on terminal punctuation,
-    which leaves ragged prose that omits its closing period unenforced: RS030
-    does not reach a scalar either, reading `#` comments alone, and it cannot,
-    since the punctuation it looks for is the very signal that separates prose
-    from the `>` blocks holding an expression.
+    from Python only; comments are read from every language that has them,
+    except `/* */` block comments. YAML prose is read too, from folded (`>`)
+    block scalars, whose line breaks fold to spaces so that a rewrap leaves the
+    value unchanged; a literal (`|`) scalar keeps its breaks as content and is
+    left alone. A folded scalar counts as prose only where it closes on
+    terminal punctuation, since a `>` block can also hold an expression, so
+    ragged prose that omits its closing period is not flagged.
     """
     if path.suffix not in COMMENT_SUFFIXES:
         return
@@ -165,7 +165,7 @@ def check_double_space_after_period(path: Path, source: str) -> Iterator[Violati
 
     A `.`, `!`, or `?` followed by two or more spaces is the old typewriter
     convention. The check reads every comment, every Python string-literal
-    statement, and the prose of every Javadoc comment.
+    statement, and the prose of every Javadoc and JSDoc comment.
     """
     if path.suffix not in COMMENT_SUFFIXES:
         return
@@ -174,7 +174,7 @@ def check_double_space_after_period(path: Path, source: str) -> Iterator[Violati
         return
     source_lines = source.splitlines()
     yield from docstring_double_space_faults(tree, source_lines)
-    for lineno, start in _javadoc_double_spaces(path, source):
+    for lineno, start in _doc_comment_double_spaces(path, source):
         yield Violation(
             lineno,
             start + 1,
@@ -189,8 +189,8 @@ def fix_double_space_in_docstrings(
 ) -> str:
     """Collapses each flagged double space outside comments, RS061's doc fix.
 
-    A Python string-literal statement and the prose of a Javadoc comment are
-    rewritten; comments have a fixer of their own.
+    A Python string-literal statement and the prose of a Javadoc or JSDoc
+    comment are rewritten; other comments have a fixer of their own.
 
     Returns:
         The source with each such space collapsed, unchanged when nothing
@@ -209,7 +209,7 @@ def fix_double_space_in_docstrings(
         if fixed != line:
             source_lines[lineno - 1] = fixed
             changed = True
-    for lineno, start in sorted(_javadoc_double_spaces(path, source), reverse=True):
+    for lineno, start in sorted(_doc_comment_double_spaces(path, source), reverse=True):
         if lineno in skip_lines:
             continue
         line = source_lines[lineno - 1]
@@ -219,6 +219,29 @@ def fix_double_space_in_docstrings(
     if not changed:
         return source
     return join_source_lines(source, source_lines)
+
+
+def _doc_comment_double_spaces(path: Path, source: str) -> Iterator[tuple[int, int]]:
+    """Yields `(lineno, column)` of each double space in doc-comment prose.
+
+    The match is made on the source line and kept only where the blanked prose
+    line agrees with it, so neither a double space inside code nor the spaces a
+    blanked tag leaves behind are reported.
+    """
+    source_lines = source.splitlines()
+    for lineno, scanned in _doc_comment_scan_lines(path, source):
+        line = source_lines[lineno - 1]
+        prose = blank_prose_spans(scanned)
+        for match in DOUBLE_SPACE_RE.finditer(line):
+            if prose[match.start() : match.end()] == match.group():
+                yield lineno, match.start()
+
+
+def _doc_comment_scan_lines(path: Path, source: str) -> Iterator[tuple[int, str]]:
+    """Yields each blanked prose line of the file's `/** */` comments."""
+    for block in doc_blocks(path, source):
+        if block.is_comment:
+            yield from block.scan_lines
 
 
 def _docstring_linenos(path: Path, source: str) -> Iterator[int]:
@@ -231,25 +254,3 @@ def _docstring_linenos(path: Path, source: str) -> Iterator[int]:
             continue
         start = node.value.lineno
         yield from range(start, (node.value.end_lineno or start) + 1)
-
-
-def _javadoc_double_spaces(path: Path, source: str) -> Iterator[tuple[int, int]]:
-    """Yields `(lineno, column)` of each double space in Javadoc prose.
-
-    The match is made on the source line and kept only where the blanked prose
-    line agrees with it, so the spaces a blanked `{@code}` tag or `*/` closer
-    leaves behind never read as a second space.
-    """
-    source_lines = source.splitlines()
-    for lineno, prose in _javadoc_scan_lines(path, source):
-        line = source_lines[lineno - 1]
-        for match in DOUBLE_SPACE_RE.finditer(line):
-            if prose[match.start() : match.end()] == match.group():
-                yield lineno, match.start()
-
-
-def _javadoc_scan_lines(path: Path, source: str) -> Iterator[tuple[int, str]]:
-    """Yields each blanked Javadoc prose line, none for a non-Java file."""
-    for block in doc_blocks(path, source):
-        if block.is_javadoc:
-            yield from block.scan_lines

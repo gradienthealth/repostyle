@@ -26,16 +26,16 @@ def check_disfavored_gcp_term_in_docstrings(
 ) -> Iterator[Violation]:
     """Flags a disfavored Google Cloud product or brand name in documentation.
 
-    Docstrings and Javadoc are read alike. A whole-word occurrence of a term in
-    RS050's curated map (`GCP`, `GCS`, `Google Cloud Platform`, `Big Query`,
-    `PubSub`, ...) is flagged and, under `--fix`, rewritten to its current form
-    (`Google Cloud`, `Cloud Storage`, `Pub/Sub`, ...). The match is whole-word
-    and case-insensitive, so a substring (`GCS` in `GCSError`) and a term glued
-    to a hyphen are left alone. So is a term in code: a backtick span
-    (`gcp.storage`), a Javadoc `{@code}` or `{@link}` tag, a URL, or the
-    parameter caption leading an `Args:` entry or a block tag. Only unambiguous
-    substitutions are mapped; a bare `Storage` or `Monitoring`, an ordinary
-    English word, is left to review.
+    Docstrings, Javadoc, and JSDoc are read alike. A whole-word occurrence of a
+    term in RS050's curated map (`GCP`, `GCS`, `Google Cloud Platform`,
+    `Big Query`, `PubSub`, ...) is flagged and, under `--fix`, rewritten to its
+    current form (`Google Cloud`, `Cloud Storage`, `Pub/Sub`, ...). The match
+    is whole-word and case-insensitive, so a substring (`GCS` in `GCSError`)
+    and a term glued to a hyphen are left alone. So is a term in code: a
+    backtick span (`gcp.storage`), a Javadoc `{@code}` or `{@link}` tag, a URL,
+    or the parameter caption leading an `Args:` entry or a block tag. Only
+    unambiguous substitutions are mapped; a bare `Storage` or `Monitoring`, an
+    ordinary English word, is left to review.
     """
     for lineno, offset, found, preferred in _doc_faults(
         doc_blocks(path, source), disfavored_gcp_terms_in_prose
@@ -69,22 +69,22 @@ def fix_disfavored_gcp_term_in_docstrings(
 def check_nonstandard_dash_in_docstrings(
     path: Path, source: str
 ) -> Iterator[Violation]:
-    """Flags a nonstandard sentence dash in a docstring or Javadoc.
+    """Flags a nonstandard sentence dash in a docstring or doc comment.
 
     Prose sets a clause off with the house sentence dash: the spaced double
     hyphen ` -- ` in a Python docstring, and the spaced em dash ` — ` in
-    Javadoc, which renders as HTML, where ` -- ` would show as two hyphens. Any
-    other dash doing sentence work is flagged and, under `--fix`, rewritten to
-    the standard form: an em dash glued or half-spaced, a spaced en dash, a
-    letter-flanked spaced hyphen, and a double hyphen where it is not the
-    standard. An occurrence inside a backtick span (`git log -- path`), a
-    Javadoc code tag, or a URL is left alone, as are an unspaced en dash (an
-    `RSnnn` or numeric range) and a hyphen not flanked by letters (arithmetic,
-    a negative number, a CLI flag, a bullet marker), so only a dash doing
-    sentence work fires.
+    Javadoc and JSDoc, which render as HTML and Markdown, where ` -- ` would
+    show as two hyphens. Any other dash doing sentence work is flagged and,
+    under `--fix`, rewritten to the standard form: an em dash glued or
+    half-spaced, a spaced en dash, a letter-flanked spaced hyphen, and a double
+    hyphen where it is not the standard. An occurrence inside a backtick span
+    (`git log -- path`), a `{@code}` tag, or a URL is left alone, as are an
+    unspaced en dash (an `RSnnn` or numeric range) and a hyphen not flanked by
+    letters (arithmetic, a negative number, a CLI flag, a bullet marker), so
+    only a dash doing sentence work fires.
     """
     for block in doc_blocks(path, source):
-        standard = _JAVADOC_DASH if block.is_javadoc else STANDARD_SENTENCE_DASH
+        standard = _COMMENT_DASH if block.is_comment else STANDARD_SENTENCE_DASH
         for lineno, offset, found, _ in _doc_faults((block,), _dash_scanner(block)):
             yield Violation(
                 lineno,
@@ -117,12 +117,11 @@ def fix_nonstandard_dash_in_docstrings(
 
 
 def _dash_scanner(block: DocBlock) -> _LineScanner:
-    """Returns the dash scanner for a block's language."""
-    return _javadoc_dashes if block.is_javadoc else nonstandard_dashes_in_prose
+    return _comment_dashes if block.is_comment else nonstandard_dashes_in_prose
 
 
-def _javadoc_dashes(line: str) -> Iterator[tuple[int, str, str]]:
-    """Yields `(offset, found, replacement)` per nonstandard Javadoc dash.
+def _comment_dashes(line: str) -> Iterator[tuple[int, str, str]]:
+    """Yields `(offset, found, replacement)` per nonstandard doc-comment dash.
 
     The standard is a spaced em dash. At a wrap point the dash keeps only the
     space on its prose side, so a dash ending or opening a line is standard as
@@ -130,7 +129,7 @@ def _javadoc_dashes(line: str) -> Iterator[tuple[int, str, str]]:
     """
     masked = blank_prose_spans(line)
     found: set[tuple[int, str]] = set()
-    for pattern in _JAVADOC_DASH_PATTERNS:
+    for pattern in _COMMENT_DASH_PATTERNS:
         for match in pattern.finditer(masked):
             found.add((match.start(), match.group()))
     for offset, text in sorted(found):
@@ -147,9 +146,9 @@ def _javadoc_dashes(line: str) -> Iterator[tuple[int, str, str]]:
             yield offset, text, replacement
 
 
-_JAVADOC_DASH = " — "
+_COMMENT_DASH = " — "
 
-_JAVADOC_DASH_PATTERNS = (
+_COMMENT_DASH_PATTERNS = (
     re.compile(r" ?— ?"),
     re.compile(r" – "),  # noqa: RUF001
     re.compile(r"(?<=[A-Za-z]) - (?=[A-Za-z])"),

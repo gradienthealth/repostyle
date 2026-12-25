@@ -10,7 +10,10 @@
   entry: repostyle
   language: python
   language_version: python3.14
-  types_or: [python, markdown, toml, yaml, shell, java]
+  # By suffix, as repostyle picks a language; pre-commit has no type for `.mts`
+  # or `.cts`.
+  files: '\.(py|md|toml|ya?ml|sh|java|ts|tsx|mts|cts)$'
+  types: [text]
   # One process for every file: repostyle spreads the files over its own
   # workers and runs the whole-package rules once, where each of pre-commit's
   # parallel batches would rerun them over the whole repo.

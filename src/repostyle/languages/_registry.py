@@ -1,7 +1,7 @@
 """The registered languages and the per-file dispatch over their hooks."""
 
 from collections.abc import Iterator
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import Final
 
@@ -14,6 +14,12 @@ from repostyle.languages._python import (
 )
 from repostyle.languages._shell import shell_comments
 from repostyle.languages._toml import toml_comments
+from repostyle.languages._typescript import (
+    is_typescript_test_file,
+    typescript_block_spans,
+    typescript_comments,
+    typescript_unfixable_lines,
+)
 from repostyle.languages._yaml import folded_runs, folded_scalars, yaml_comments
 
 PYTHON: Final = Language(
@@ -69,7 +75,37 @@ JAVA: Final = Language(
     has_identifier_filenames=True,
 )
 
-LANGUAGES: Final[tuple[Language, ...]] = (PYTHON, MARKDOWN, TOML, YAML, SHELL, JAVA)
+# Opt-in for the same reason as Java. Prettier's default width is 80 columns.
+TYPESCRIPT: Final = Language(
+    "typescript",
+    frozenset({".ts", ".mts", ".cts"}),
+    is_default=False,
+    comments=typescript_comments,
+    block_spans=typescript_block_spans,
+    unfixable_lines=typescript_unfixable_lines,
+    is_test_file=is_typescript_test_file,
+    fill_columns=80,
+    has_identifier_filenames=True,
+)
+
+# Shares the name `typescript`, so listing that language covers `.tsx` too
+TSX: Final = TYPESCRIPT._replace(
+    suffixes=frozenset({".tsx"}),
+    comments=partial(typescript_comments, has_jsx=True),
+    block_spans=partial(typescript_block_spans, has_jsx=True),
+    unfixable_lines=partial(typescript_unfixable_lines, has_jsx=True),
+)
+
+LANGUAGES: Final[tuple[Language, ...]] = (
+    PYTHON,
+    MARKDOWN,
+    TOML,
+    YAML,
+    SHELL,
+    JAVA,
+    TYPESCRIPT,
+    TSX,
+)
 
 DEFAULT_LANGUAGES: Final = frozenset(
     language.name for language in LANGUAGES if language.is_default
@@ -150,6 +186,12 @@ def extract_folded_runs(path: Path, source: str) -> tuple[tuple[int, ...], ...]:
     if language_for(path) is not YAML:
         return ()
     return tuple(folded_runs(source))
+
+
+def unfixable_lines(path: Path, source: str) -> frozenset[int]:
+    """Returns the 1-based lines of `source` that `--fix` must not edit."""
+    language = language_for(path)
+    return frozenset() if language is None else language.unfixable_lines(source)
 
 
 def language_for(path: Path) -> Language | None:

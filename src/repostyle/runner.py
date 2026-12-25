@@ -1,6 +1,7 @@
 """Resolves the enabled-rule set from config and lints paths with it."""
 
 import copy
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from pathlib import Path
@@ -22,7 +23,7 @@ from repostyle._discovery import (
 )
 from repostyle._scan import scan
 from repostyle.baseline import DEFAULT_BASELINE_NAME
-from repostyle.languages import LANGUAGES, python_parse_failure
+from repostyle.languages import LANGUAGES, python_parse_failure, unfixable_lines
 from repostyle.rules import (
     ALL_RULE_IDS,
     ASSERTION_LIBRARIES,
@@ -342,18 +343,17 @@ def lint_package(
 def fix_path(path: Path, enabled: AbstractSet[str]) -> bool:
     """Applies each enabled fixable rule to `path` in place, reporting change.
 
-    A no-op unless a fixable rule is enabled and `path` is a Python, markdown,
-    TOML, YAML, or shell file. The fixers run in `FIXERS` order, each handed
-    the output of the last; a comment fixer reaches every language the matching
-    check reads, while a docstring fixer acts on Python alone. A whole-file
-    ignore directive leaves the file untouched for that rule, and a per-line
-    suppression leaves its line untouched.
+    Lines suppressed for a rule, and lines the language marks unfixable, are
+    left alone. So is an unreadable file, one in a language repostyle does not
+    read, and one holding an unusual line break, such as a form feed.
     """
     if not enabled & FIXABLE_RULES or path.suffix not in LINTABLE_SUFFIXES:
         return False
     try:
         source = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
+        return False
+    if _has_unusual_line_breaks(source):
         return False
     original = source
     for rule_id, fixer in FIXERS:
@@ -362,8 +362,21 @@ def fix_path(path: Path, enabled: AbstractSet[str]) -> bool:
         file_suppressed, skip = suppressed_lines(path, source, rule_id)
         if file_suppressed:
             continue
-        source = fixer(path, source, skip)
+        source = fixer(path, source, skip | unfixable_lines(path, source))
     if source == original:
         return False
     _ = path.write_text(source, encoding="utf-8")
     return True
+
+
+def _has_unusual_line_breaks(source: str) -> bool:
+    """Reports whether `source` breaks a line other than by newline or return.
+
+    A comment's line number counts newlines alone, while a fixer indexes the
+    lines `str.splitlines` returns, so in such a file it could edit the wrong
+    line.
+    """
+    return _UNUSUAL_LINE_BREAK_PATTERN.search(source) is not None
+
+
+_UNUSUAL_LINE_BREAK_PATTERN = re.compile("[\v\f\x1c-\x1e\x85\u2028\u2029]")

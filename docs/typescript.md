@@ -2,7 +2,7 @@
 
 Conventions for TypeScript and React code. They follow the [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html) and the house Python style, and this page wins where they differ. Each repository decides where files go and what they are called.
 
-A convention marked **oxlint** fails lint in a repository that extends [`oxlint-base.json`](https://github.com/gradienthealth/repostyle/blob/main/docs/gates.md#extend-the-oxlint-base). Reviewers check the rest. Prettier handles formatting.
+A convention marked **oxlint** fails lint in a repository that extends [`oxlint-base.json`](https://github.com/gradienthealth/repostyle/blob/main/docs/gates.md#extend-the-oxlint-base). Reviewers check the rest, with help from repostyle where a repository [enables it for TypeScript](https://github.com/gradienthealth/repostyle/blob/main/docs/rules.md#typescript-coverage). Prettier handles formatting.
 
 ## Doc comments
 

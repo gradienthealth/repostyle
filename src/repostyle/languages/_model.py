@@ -48,9 +48,16 @@ SpanScanner = Callable[[str], Iterator[tuple[int, int]]]
 PathPredicate = Callable[[Path], bool]
 
 
+LineSetScanner = Callable[[str], frozenset[int]]
+
+
 def _is_unclaimed(_path: Path) -> bool:
     """Reports no path as a test, for a language without test files."""
     return False
+
+
+def _no_lines(_source: str) -> frozenset[int]:
+    return frozenset()
 
 
 def _no_spans(_source: str) -> Iterator[tuple[int, int]]:
@@ -75,6 +82,8 @@ class Language(NamedTuple):
     """Yields the line comments of a source, or `None` for no comments."""
     block_spans: SpanScanner = _no_spans
     """Yields the inclusive line span of each block a directive can cover."""
+    unfixable_lines: LineSetScanner = _no_lines
+    """Returns the 1-based lines of a source that `--fix` must not edit."""
     is_test_file: PathPredicate = _is_unclaimed
     """Reports whether a path holds tests in this language's layout."""
     fill_columns: int = 79
