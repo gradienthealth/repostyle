@@ -1,14 +1,11 @@
 name: sync shared style files
 
-# ruff-base.toml (the shared ruff baseline), oxlint-base.json (the shared
-# oxlint baseline), docs/judgment-conventions.md (the judgment canon), and
-# docs/typescript.md (the TypeScript guide) are org-wide style sources.
-# Consumer repos vendor read-only copies: ruff-base.toml, extended from
-# pyproject.toml, in every repo, and each other file in the repos that already
-# keep it. When any of them changes on main, mint a gradienthealth-bot token,
-# copy them into each consumer repo, and open a pull request. Edit these here,
-# never the vendored copies -- the next sync overwrites them. The sync also
-# deletes the retired docs/gcp-naming.md.
+# Opens a pull request in each consumer repo when an org-wide style source
+# changes on main. Every repo gets ruff-base.toml, which its pyproject.toml
+# extends. A repo gets each of oxlint-base.json, docs/judgment-conventions.md,
+# and docs/typescript.md only if it already has a copy of that file. Edit these
+# files here, never the vendored copies -- the next sync overwrites them. The
+# sync also deletes the retired docs/gcp-naming.md.
 
 on:
   push:
@@ -75,8 +72,6 @@ jobs:
 
       - name: Copy the style sources into ${{ matrix.repo }}
         run: |
-          # Every repo takes ruff-base.toml; a repo gets each other file only if
-          # it already keeps a copy.
           for file in docs/judgment-conventions.md docs/typescript.md oxlint-base.json; do
             if [ -f "target/$file" ]; then
               cp "source/$file" "target/$file"

@@ -18,7 +18,9 @@ Keep only repository-specific settings, such as the Python target and per-file i
 
 ## Extend the oxlint base
 
-Copy `oxlint-base.json` to the repository root, and `docs/typescript.md` too if the repository should carry the guide. Add the repository to the `STYLE_SYNC_REPOS` variable; the sync workflow then updates each shared file the repository already holds, and always writes `ruff-base.toml`. Extend the base from the web package's `.oxlintrc.json`:
+Copy `oxlint-base.json` to the repository root. Copy `docs/typescript.md` too if the repository should carry the guide. Then add the repository to the `STYLE_SYNC_REPOS` variable. The sync workflow always writes `ruff-base.toml`, and updates the other shared files only where the repository already has a copy.
+
+Extend the base from the web package's `.oxlintrc.json`:
 
 ```json
 {
@@ -28,7 +30,7 @@ Copy `oxlint-base.json` to the repository root, and `docs/typescript.md` too if 
 
 Pin oxlint to 1.97 or later. The base turns on whole rule categories, so an upgrade can add new findings.
 
-The base enforces the mechanical half of the [TypeScript guide](typescript.md). Keep these in the consuming repository, where the paths and framework are known:
+The base enforces the conventions marked **oxlint** in the [TypeScript guide](typescript.md). Configure these in the consuming repository, because they depend on its paths, framework, or test setup:
 
 - Import boundaries, through `eslint/no-restricted-imports`.
 - `react/only-export-components`, which suits Vite but conflicts with the exports a Next.js page needs.
@@ -47,7 +49,9 @@ List the files that already exceed `complexity`, `max-lines`, or `max-params` in
 }
 ```
 
-Remove a file from the list once it meets the limit. Where a loop must await each step in order, suppress `no-await-in-loop` on that line and give the reason. `complexity` counts branches (cyclomatic complexity), so its scores differ from RS012's cognitive complexity.
+Remove a file from the list once it meets the limit.
+
+Where a loop must await each step in order, suppress `no-await-in-loop` on that line and give the reason. `complexity` counts branches (cyclomatic complexity), so its scores differ from RS012's cognitive complexity.
 
 ## Pair Java with its build-tool gates
 
