@@ -58,6 +58,7 @@ from repostyle.languages._typescript_lexer import (
     TypeScriptToken,
     lex_typescript,
 )
+from repostyle.languages._typescript_names import TypeScriptName, typescript_names
 
 __all__ = [
     "COMMENT_SUFFIXES",
@@ -83,6 +84,7 @@ __all__ = [
     "JavaToken",
     "Language",
     "ParseFailure",
+    "TypeScriptName",
     "TypeScriptToken",
     "block_spans",
     "comment_at",
@@ -98,6 +100,7 @@ __all__ = [
     "lex_typescript",
     "parse_python",
     "python_parse_failure",
+    "typescript_names",
     "unfixable_lines",
     "walk_tree",
 ]

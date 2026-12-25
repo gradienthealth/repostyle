@@ -3,7 +3,7 @@
 [RS001]
 name = "acronym-casing"
 summary = "A known acronym stays all-uppercase in a CapWords name (`FHIRClient`, not `FhirClient`)."
-rationale = "The check holds a fixed set of known acronyms (`API`, `FHIR`, `HTTP`, `ID`, `JWT`, `URL`, ...) to all-uppercase in a CapWords name, since a mixed-case acronym reads as an ordinary word. The set is general, so a domain repo extends it via `acronyms-extra` and drops a member via `acronyms-exclude` in `[tool.repostyle]`, rather than editing the shared list every repo inherits. Java follows its own convention instead: Google Java style writes every acronym as a word (`DicomScp`, `customerId`), so in a Java name any run of capitals standing as one word is flagged, known acronym or not."
+rationale = "The check holds a fixed set of known acronyms (`API`, `FHIR`, `HTTP`, `ID`, `JWT`, `URL`, ...) to all-uppercase in a CapWords name, since a mixed-case acronym reads as an ordinary word. The set is general, so a domain repo extends it via `acronyms-extra` and drops a member via `acronyms-exclude` in `[tool.repostyle]`, rather than editing the shared list every repo inherits. Java follows its own convention instead: Google Java style writes every acronym as a word (`DicomScp`, `customerId`), so in a Java name any run of capitals standing as one word is flagged, known acronym or not. TypeScript names follow Google's TypeScript style, which does the same (`userId`, `parseSseLines`)."
 examples = [{ bad = "class UidValidator: ...", good = "class UIDValidator: ...", note = "`UID` is not a built-in acronym; a DICOM repo teaches the rule with `acronyms-extra = [\"UID\"]`." }]
 signals = []
 reference = []
@@ -235,7 +235,7 @@ reference = []
 [RS030]
 name = "terminal-punctuation"
 summary = "A docstring or comment prose unit ends with terminal punctuation (`.`, `!`, or `?`); comments are checked in Python, TOML, YAML, and shell."
-rationale = "A Javadoc block tag is the exception. An `@param`, `@return`, or `@throws` description is a phrase without a period, as the JDK writes it, and once any tag in a comment runs to more than one sentence, every tag in that comment ends with a period, so the tags read alike."
+rationale = "A Javadoc block tag is the exception. An `@param`, `@return`, or `@throws` description is a phrase without a period, as the JDK writes it, and once any tag in a comment runs to more than one sentence, every tag in that comment ends with a period, so the tags read alike. A JSDoc block tag always ends with punctuation."
 examples = []
 signals = []
 reference = []
@@ -371,7 +371,7 @@ reference = []
 [RS047]
 name = "lowercase-entry-description"
 summary = "An `Args:`/`Returns:`/`Raises:`/`Yields:` entry description opens with a capital letter (`bar: A bar.`, not `bar: a bar.`)."
-rationale = "The house treats each Google-section entry description as a full sentence, so it opens with a capital just as RS030 requires it to close with a period -- the two rules are the opening-capital and closing-period halves of one convention. ChromiumOS's Python style guide requires docstring content, including argument descriptions, to be full sentences with proper capitalization and punctuation, and Google's own `Args:` examples are capitalized. No ruff or pydocstyle rule enforces entry-description capitalization, so it is a genuine gap. The check stays near zero-false-positive: only a lowercase ASCII prose letter fires, and a description opening with a backtick code span, an inherently-lowercase code token (a parameter name or a dotted path like `json.dumps`), a digit, or any other non-letter is left alone. Java follows its own convention instead: a Javadoc `@param`, `@return`, or `@throws` description is a lowercase phrase completing its tag, as the JDK and Google's Java code write it, so in Java the check flags a description opening on a capitalized article or similar sentence opener (`The`, `A`, `If`)."
+rationale = "The house treats each Google-section entry description as a full sentence, so it opens with a capital just as RS030 requires it to close with a period -- the two rules are the opening-capital and closing-period halves of one convention. ChromiumOS's Python style guide requires docstring content, including argument descriptions, to be full sentences with proper capitalization and punctuation, and Google's own `Args:` examples are capitalized. No ruff or pydocstyle rule enforces entry-description capitalization, so it is a genuine gap. The check stays near zero-false-positive: only a lowercase ASCII prose letter fires, and a description opening with a backtick code span, an inherently-lowercase code token (a parameter name or a dotted path like `json.dumps`), a digit, or any other non-letter is left alone. Java follows its own convention instead: a Javadoc `@param`, `@return`, or `@throws` description is a lowercase phrase completing its tag, as the JDK and Google's Java code write it, so in Java the check flags a description opening on a capitalized article or similar sentence opener (`The`, `A`, `If`). A JSDoc tag description opens with a capital, as in Python."
 examples = [{ bad = "Args:\n    bar: a bar.", good = "Args:\n    bar: A bar.", note = "" }, { bad = "Raises:\n    NotFoundError: if a foo is not found.", good = "Raises:\n    NotFoundError: If a foo is not found.", note = "" }]
 signals = []
 reference = []

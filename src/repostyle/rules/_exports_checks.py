@@ -340,3 +340,21 @@ from repostyle.rules.testing.testing_reuse import (
 from repostyle.rules.testing.testing_reuse import (
     check_test_parametrization_candidate as check_test_parametrization_candidate,
 )
+from repostyle.rules.typescript import (
+    check_jsdoc_tag_casing as check_jsdoc_tag_casing,
+)
+from repostyle.rules.typescript import (
+    check_jsdoc_tag_punctuation as check_jsdoc_tag_punctuation,
+)
+from repostyle.rules.typescript import (
+    check_typescript_acronym_as_word as check_typescript_acronym_as_word,
+)
+from repostyle.rules.typescript import (
+    check_typescript_banned_abbreviation as check_typescript_banned_abbreviation,
+)
+from repostyle.rules.typescript import (
+    check_typescript_export_comment as check_typescript_export_comment,
+)
+from repostyle.rules.typescript import (
+    check_typescript_sleepy_test as check_typescript_sleepy_test,
+)

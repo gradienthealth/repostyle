@@ -96,6 +96,7 @@ from repostyle.rules.structure.visibility import (
 from repostyle.rules.testing.testing_reuse import (
     check_shared_test_helper,
 )
+from repostyle.rules.typescript import RULES as TYPESCRIPT_RULES
 
 # A package rule sees every first-party file at once and yields its findings
 # keyed by path, rather than the single-file `RuleCheck` contract in `_checks`.
@@ -112,6 +113,7 @@ RULES: Final[RuleTable] = {
 # guard of its own; the checks in RULES see every file and guard themselves.
 _LANGUAGE_RULES: dict[str, RuleTable] = {
     "java": JAVA_RULES,
+    "typescript": TYPESCRIPT_RULES,
 }
 
 
